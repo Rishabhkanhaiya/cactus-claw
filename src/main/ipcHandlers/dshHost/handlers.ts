@@ -16,6 +16,7 @@ import {
   type DshSessionRecovery,
 } from '../../../shared/dshEngine/hostConstants';
 import type { DshHostManager } from '../../libs/dsh/dshHostManager';
+import { openExternalSafely } from '../../security/externalUrl';
 import type { DshNodeToolchain } from '../../libs/dsh/dshProfileManager';
 import type {
   DshPluginBundleInfo,
@@ -307,7 +308,7 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
       await deps.openEcosystemWindow(url, typeof routeHash === 'string' ? routeHash : undefined);
       return { ok: true, url };
     }
-    await shell.openExternal(url);
+    await openExternalSafely(url, (safeUrl) => shell.openExternal(safeUrl));
     return { ok: true, url };
   });
 
