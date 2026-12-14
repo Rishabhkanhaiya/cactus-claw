@@ -5,6 +5,8 @@ import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { PgAuthStore } from './auth/store.js';
+import { registerBillingRoutes } from './billing/routes.js';
+import { PgBillingStore } from './billing/store.js';
 import { registerProxyRoutes } from './proxy/routes.js';
 import { PgProxyStore } from './proxy/store.js';
 
@@ -37,6 +39,17 @@ async function main(): Promise<void> {
       anthropic: env.ANTHROPIC_API_KEY,
       openai: env.OPENAI_API_KEY,
       gemini: env.GEMINI_API_KEY,
+    },
+  });
+
+  await registerBillingRoutes(app, {
+    store: new PgBillingStore(pool),
+    sessionSecret: env.SESSION_SECRET,
+    stripeSecretKey: env.STRIPE_SECRET_KEY,
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    stripePrices: {
+      pro: env.STRIPE_PRICE_PRO,
+      team: env.STRIPE_PRICE_TEAM,
     },
   });
 
