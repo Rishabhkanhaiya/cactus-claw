@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  ADMIN_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().url('DATABASE_URL must be a valid PostgreSQL connection URL'),
+  REDIS_URL: z.string().url('REDIS_URL must be a valid Redis connection URL'),
+  SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
+  INTERNAL_API_SECRET: z.string().min(32, 'INTERNAL_API_SECRET must be at least 32 characters'),
+});
+
+export type ServerEnv = z.infer<typeof EnvSchema>;
+
+/**
+ * Parse and validate environment variables, throwing immediately if any
+ * required setting or secret is missing or malformed.
+ */
+export function loadEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
+  const parsed = EnvSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `${i.path.join('.') || 'env'}: ${i.message}`)
+      .join('; ');
+    throw new Error(`[ServerEnv] Invalid configuration: ${issues}`);
+  }
+  return parsed.data;
+}
