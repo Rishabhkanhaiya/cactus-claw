@@ -1,89 +1,93 @@
 import Link from 'next/link';
-import { AppWindowPreview } from '@/components/AppWindowPreview';
+import { ScreenshotFrame } from '@/components/ScreenshotFrame';
 
 const SOLUTIONS = [
   {
     tag: 'Engineering',
-    title: 'Code Review & Refactoring Automation',
-    before: 'Engineers copy-paste diffs into web chats, lose repository context, and risk pasting proprietary code into unmonitored accounts.',
-    after: 'CactusClaw inspects the local repository directly, runs typechecks and test suites, and proposes minimal patches — without logging prompts on our servers.',
+    title: 'Code Review Automation',
+    before: 'Engineers paste diffs into web chats and lose local repository context.',
+    after: 'CactusClaw reads the repository directly, runs your test suite, and stages clean patches.',
   },
   {
     tag: 'Operations',
-    title: 'Document & Spreadsheet Workflows',
-    before: 'Analysts manually reformat CSV exports, reconcile reports across tools, and repeat the same cleanup steps every week.',
-    after: 'Local workspace skills parse, transform, and preview documents inside isolated renderers with deterministic outputs.',
+    title: 'Document Workflows',
+    before: 'Analysts manually clean CSV exports and repeat the same formatting steps every week.',
+    after: 'Local workspace skills transform files and preview outputs inside isolated renderers.',
   },
   {
     tag: 'Strategy',
-    title: 'Multi-Source Research Agents',
-    before: 'Teams open dozens of browser tabs and manually synthesize findings into scattered notes.',
-    after: 'Sandboxed browser and web-search tools gather structured findings into local markdown artifacts ready for review.',
+    title: 'Research Agents',
+    before: 'Teams juggle dozens of browser tabs to assemble one briefing note.',
+    after: 'Sandboxed browser tools collect findings into structured markdown ready for review.',
   },
   {
     tag: 'Automation',
-    title: 'Scheduled Ops & Monitoring Tasks',
-    before: 'Recurring checks rely on fragile one-off scripts or manual calendar reminders.',
-    after: 'Built-in scheduled task runners execute repeatable local workflows on a schedule with full auditability.',
+    title: 'Scheduled Ops Tasks',
+    before: 'Recurring checks depend on brittle scripts or manual reminders.',
+    after: 'Built-in scheduled runners execute repeatable workflows on your cadence.',
   },
 ];
 
 export default function SolutionsPage() {
   return (
-    <div className="mx-auto max-w-7xl px-6 py-16">
-      <div className="max-w-3xl">
-        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#F59E0B]">
-          Solutions
-        </p>
-        <h1 className="mt-2 font-display text-4xl font-bold tracking-tight text-[#F5F7FA] sm:text-5xl">
-          Practical workflows, before and after.
-        </h1>
-        <p className="mt-4 text-lg text-[#B4C0D0]">
-          How engineering, operations, and research teams replace manual copy-paste loops with controlled desktop automation.
-        </p>
-      </div>
+    <>
+      <section className="bg-[#FAFAF8] py-16">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6">
+          <div className="max-w-3xl">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#C2592B]">
+              Solutions
+            </p>
+            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-[#14171A] sm:text-5xl">
+              Real workflows, before and after.
+            </h1>
+            <p className="mt-4 text-lg text-[#5B6168]">
+              Replace manual copy-paste loops with controlled desktop automation.
+            </p>
+          </div>
+        </div>
+      </section>
 
-      <div className="mt-14 space-y-16">
-        {SOLUTIONS.map((sol, idx) => {
-          const reversed = idx % 2 === 1;
-          return (
-            <section
-              key={sol.title}
-              className="grid items-center gap-10 rounded-2xl border border-[#222C3C] bg-[#11161F] p-8 lg:grid-cols-12"
-            >
+      {SOLUTIONS.map((sol, idx) => {
+        const reversed = idx % 2 === 1;
+        const bgClass = idx % 2 === 0 ? 'bg-white' : 'bg-[#F2F3EF]';
+        return (
+          <section key={sol.title} className={`border-t border-[#E7E9E4] py-16 ${bgClass}`}>
+            <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-12">
               <div className={`lg:col-span-6 ${reversed ? 'lg:order-2' : ''}`}>
-                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#22C55E]">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#1E8E4F]">
                   {sol.tag}
                 </span>
-                <h2 className="mt-2 font-display text-2xl font-bold text-[#F5F7FA]">{sol.title}</h2>
+                <h2 className="mt-2 font-display text-2xl font-bold text-[#14171A]">{sol.title}</h2>
                 <div className="mt-5 space-y-4 text-sm">
-                  <div className="rounded-lg border border-[#222C3C] bg-[#090C10] p-4">
-                    <span className="font-mono text-xs font-semibold uppercase text-[#8B98AB]">Before</span>
-                    <p className="mt-1 text-[#B4C0D0]">{sol.before}</p>
+                  <div className="rounded-lg border border-[#E7E9E4] bg-[#FAFAF8] p-4">
+                    <span className="font-mono text-xs font-semibold uppercase text-[#5B6168]">Before</span>
+                    <p className="mt-1 text-[#5B6168]">{sol.before}</p>
                   </div>
-                  <div className="rounded-lg border border-[#22C55E]/35 bg-[#22C55E]/5 p-4">
-                    <span className="font-mono text-xs font-semibold uppercase text-[#22C55E]">After CactusClaw</span>
-                    <p className="mt-1 text-[#F5F7FA]">{sol.after}</p>
+                  <div className="rounded-lg border border-[#1E8E4F]/30 bg-[#1E8E4F]/5 p-4">
+                    <span className="font-mono text-xs font-semibold uppercase text-[#1E8E4F]">After CactusClaw</span>
+                    <p className="mt-1 text-[#14171A]">{sol.after}</p>
                   </div>
                 </div>
               </div>
 
               <div className={`lg:col-span-6 ${reversed ? 'lg:order-1' : ''}`}>
-                <AppWindowPreview compact />
+                <ScreenshotFrame title={sol.title} caption="Product screenshot — pending" />
               </div>
-            </section>
-          );
-        })}
-      </div>
+            </div>
+          </section>
+        );
+      })}
 
-      <div className="mt-14 flex gap-4">
-        <Link href="/demo" className="rounded-lg bg-[#22C55E] px-5 py-3 text-sm font-semibold text-[#052E16]">
-          Watch Walkthrough
-        </Link>
-        <Link href="/pricing" className="rounded-lg border border-[#222C3C] px-5 py-3 text-sm font-semibold text-[#F5F7FA]">
-          Compare Plans
-        </Link>
-      </div>
-    </div>
+      <section className="border-t border-[#E7E9E4] bg-white py-12">
+        <div className="mx-auto flex max-w-7xl flex-wrap gap-4 px-5 sm:px-6">
+          <Link href="/demo" className="inline-flex h-11 items-center rounded-lg bg-[#1E8E4F] px-6 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#17723F]">
+            Watch Walkthrough
+          </Link>
+          <Link href="/pricing" className="inline-flex h-11 items-center rounded-lg border border-[#E7E9E4] bg-white px-6 text-sm font-semibold text-[#14171A] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#F2F3EF]">
+            Compare Plans
+          </Link>
+        </div>
+      </section>
+    </>
   );
 }

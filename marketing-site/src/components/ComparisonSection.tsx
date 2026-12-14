@@ -1,81 +1,84 @@
-import { Check, Minus } from 'lucide-react';
+import { Minus } from 'lucide-react';
+import { CheckBadge } from '@/components/CheckBadge';
 
 const ROWS = [
   {
-    feature: 'Local file, terminal & repo execution',
-    cactus: 'Direct sandboxed workspace tools',
-    manual: 'Manual copy-paste across apps',
-    chatbot: 'No local filesystem or shell',
+    feature: 'Local file & shell execution',
+    cactus: 'Sandboxed workspace tools',
+    manual: 'Manual copy-paste',
+    chatbot: 'Browser-only',
   },
   {
-    feature: 'API key security',
-    cactus: 'Server-side custody only',
+    feature: 'API key custody',
+    cactus: 'Held on server',
     manual: 'N/A',
-    chatbot: 'Often requires user BYO keys',
+    chatbot: 'Often BYO key',
   },
   {
-    feature: 'Prompt & response privacy',
-    cactus: 'Metered without storing prompts',
-    manual: 'Depends on tool',
-    chatbot: 'Prompts logged in cloud history',
+    feature: 'Prompt history',
+    cactus: 'Never stored',
+    manual: 'Local only',
+    chatbot: 'Logged in cloud',
   },
   {
-    feature: 'Scheduled & multi-step workflows',
-    cactus: 'Built-in local task runner + skills',
-    manual: 'Custom scripts & cron jobs',
-    chatbot: 'Single-turn web chat only',
+    feature: 'Scheduled tasks',
+    cactus: 'Built-in runner',
+    manual: 'Custom cron scripts',
+    chatbot: 'Single-turn chat',
   },
   {
-    feature: 'Team spend caps & audit controls',
-    cactus: 'Per-plan caps & admin console',
-    manual: 'No central governance',
-    chatbot: 'Limited per-seat visibility',
+    feature: 'Spend caps & audit logs',
+    cactus: 'Enforced per plan',
+    manual: 'None',
+    chatbot: 'Limited visibility',
   },
 ];
 
 export function ComparisonSection() {
   return (
-    <section className="mx-auto max-w-7xl px-6 py-20">
-      <div className="max-w-2xl">
-        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#F59E0B]">
-          Why teams switch
-        </p>
-        <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F7FA] sm:text-4xl">
-          Built for real work — not another browser chat box.
-        </h2>
-      </div>
+    <section className="border-y border-[#E7E9E4] bg-white py-20">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6">
+        <div className="max-w-2xl">
+          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#C2592B]">
+            Comparison
+          </p>
+          <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#14171A] sm:text-4xl">
+            Why teams leave browser chat behind.
+          </h2>
+        </div>
 
-      <div className="mt-10 overflow-x-auto rounded-xl border border-[#222C3C] bg-[#11161F]">
-        <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-[#222C3C] bg-[#18202C] text-xs uppercase tracking-wider text-[#8B98AB]">
-              <th className="px-5 py-4 font-semibold">Capability</th>
-              <th className="px-5 py-4 font-semibold text-[#22C55E]">CactusClaw</th>
-              <th className="px-5 py-4 font-semibold">Doing it manually</th>
-              <th className="px-5 py-4 font-semibold">Generic web chatbot</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#222C3C]">
-            {ROWS.map((row) => (
-              <tr key={row.feature} className="hover:bg-[#18202C]/40">
-                <td className="px-5 py-4 font-medium text-[#F5F7FA]">{row.feature}</td>
-                <td className="px-5 py-4 text-[#F5F7FA]">
-                  <span className="inline-flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-[#22C55E]" />
-                    {row.cactus}
-                  </span>
-                </td>
-                <td className="px-5 py-4 text-[#8B98AB]">{row.manual}</td>
-                <td className="px-5 py-4 text-[#8B98AB]">
-                  <span className="inline-flex items-center gap-2">
-                    <Minus className="h-4 w-4 shrink-0 text-[#8B98AB]" />
-                    {row.chatbot}
-                  </span>
-                </td>
+        <div className="mt-10 overflow-x-auto rounded-xl border border-[#E7E9E4] bg-white shadow-[0_1px_3px_rgba(20,23,26,0.05)]">
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E7E9E4] bg-[#F2F3EF] text-xs uppercase tracking-wider text-[#5B6168]">
+                <th className="px-5 py-4 font-semibold">Capability</th>
+                <th className="px-5 py-4 font-semibold text-[#1E8E4F]">CactusClaw</th>
+                <th className="px-5 py-4 font-semibold">Manual work</th>
+                <th className="px-5 py-4 font-semibold">Web chatbot</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#E7E9E4]">
+              {ROWS.map((row) => (
+                <tr key={row.feature} className="hover:bg-[#FAFAF8]">
+                  <td className="px-5 py-4 font-medium text-[#14171A]">{row.feature}</td>
+                  <td className="px-5 py-4 text-[#14171A]">
+                    <span className="inline-flex items-center gap-2.5">
+                      <CheckBadge />
+                      {row.cactus}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-[#5B6168]">{row.manual}</td>
+                  <td className="px-5 py-4 text-[#5B6168]">
+                    <span className="inline-flex items-center gap-2">
+                      <Minus className="h-4 w-4 shrink-0 text-[#5B6168]" />
+                      {row.chatbot}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );

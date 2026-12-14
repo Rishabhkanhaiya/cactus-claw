@@ -7,16 +7,14 @@
 }
 
 :root {
-  --canvas: #090c10;
-  --surface: #11161f;
-  --surface-elevated: #18202c;
-  --border-subtle: #222c3c;
-  --text-primary: #f5f7fa;
-  --text-secondary: #b4c0d0;
-  --text-muted: #8b98ab;
-  --accent-emerald: #22c55e;
-  --accent-emerald-deep: #15803d;
-  --accent-amber: #f59e0b;
+  --canvas: #fafaf8;
+  --surface-alt: #f2f3ef;
+  --surface-card: #ffffff;
+  --border-subtle: #e7e9e4;
+  --text-primary: #14171a;
+  --text-secondary: #5b6168;
+  --accent-primary: #1e8e4f;
+  --accent-secondary: #c2592b;
 }
 
 html {
@@ -27,11 +25,12 @@ html {
 
 body {
   font-family: var(--font-sans);
+  font-weight: 400;
   background-color: var(--canvas);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, .font-display {
+h1, h2 {
   font-family: var(--font-display);
 }
