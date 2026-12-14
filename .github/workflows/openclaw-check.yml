@@ -64,8 +64,10 @@ jobs:
               }
               let hasError = false;
               for (const [target, meta] of Object.entries(runtimes)) {
-                if (!meta || typeof meta.url !== 'string' || !/^https:\/\//.test(meta.url)) {
-                  console.error('❌ Runtime ' + target + ' has invalid url');
+                const hasUrl = meta && typeof meta.url === 'string' && /^https:\/\//.test(meta.url);
+                const hasFilename = meta && typeof meta.filename === 'string' && meta.filename.endsWith('.tar.gz');
+                if (!hasUrl && !hasFilename) {
+                  console.error('❌ Runtime ' + target + ' has invalid url or filename');
                   hasError = true;
                 }
                 if (!meta || typeof meta.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(meta.sha256)) {

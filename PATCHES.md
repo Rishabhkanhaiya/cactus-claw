@@ -48,6 +48,7 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `public/*` | Step A | Delete unused NetEase/China-only channel & connector images | — |
 | `src/shared/featureFlags.ts`, `src/renderer/components/skills/SkillsManager.tsx`, `src/renderer/components/kits/KitsManager.tsx` | Step A | Disable `ENABLE_EXPERT_PLAZA_UI` and `ENABLE_ONLINE_MARKETPLACE` in release | Keeps local skills working without store errors |
 | `src/brand.ts`, `package.json` | Step A | Env-driven brand domain/URLs + `scripts/verify-release-brand.cjs` release guard | Fails release build (`CACTUS_RELEASE_BUILD=1`) if `example.com` remains |
+| `.github/workflows/openclaw-check.yml` | Step A | Accept `dsh.runtimes[target].filename` when `url` is env-driven via `CACTUS_RUNTIME_CDN_BASE_URL` | Fixes CI check after removing `nosdn.127.net` URLs |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.
