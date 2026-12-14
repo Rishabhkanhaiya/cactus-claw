@@ -3,6 +3,8 @@ import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
+import { registerAccountRoutes } from './account/routes.js';
+import { PgAccountStore } from './account/store.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { PgAuthStore } from './auth/store.js';
 import { registerBillingRoutes } from './billing/routes.js';
@@ -50,6 +52,15 @@ async function main(): Promise<void> {
     stripePrices: {
       pro: env.STRIPE_PRICE_PRO,
       team: env.STRIPE_PRICE_TEAM,
+    },
+  });
+
+  await registerAccountRoutes(app, {
+    store: new PgAccountStore(pool),
+    sessionSecret: env.SESSION_SECRET,
+    checkRedis: async () => {
+      const pong = await redis.ping();
+      if (pong !== 'PONG') throw new Error(`Unexpected Redis PING response: ${pong}`);
     },
   });
 
