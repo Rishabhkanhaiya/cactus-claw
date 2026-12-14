@@ -282,6 +282,9 @@ import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AgentManager } from './agentManager';
 import { APP_ID, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
+import { buildCspDirectives } from './security/csp';
+import { openExternalSafely } from './security/externalUrl';
+import { sanitizeWebviewPreferences } from './security/webviewGuard';
 import {
   createLocalFileProtocolResponse,
   getLocalFileProtocolPath,
@@ -15600,7 +15603,7 @@ if (!gotTheLock) {
 
   ipcMain.handle(ShellIpc.OpenExternal, async (_event, url: string) => {
     try {
-      await shell.openExternal(url);
+      await openExternalSafely(url, (safeUrl) => shell.openExternal(safeUrl));
       return { success: true };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
@@ -16275,23 +16278,14 @@ if (!gotTheLock) {
       }
 
       const devPort = process.env.ELECTRON_START_URL?.match(/:(\d+)/)?.[1] || '5175';
-      // Local Word shaping needs WASM compilation, without enabling JavaScript eval.
-      const wordWasmSource = wordPanel.isDocument(details.url, details.webContentsId)
-        ? " 'wasm-unsafe-eval'" : '';
-      const cspDirectives = [
-        "default-src 'self'",
-        isDev
-          ? `script-src 'self'${wordWasmSource} 'unsafe-inline' http://localhost:${devPort} ws://localhost:${devPort}`
-          : `script-src 'self'${wordWasmSource}`,
-        "style-src 'self' 'unsafe-inline' https:",
-        `img-src 'self' data: blob: https: http: ${ArtifactPreviewProtocol.LocalFile}: ${SKIN_PRIVILEGED_SCHEME.scheme}:`,
-        // 允许连接到所有域名，不做限制
-        'connect-src *',
-        "font-src 'self' data: blob: https:",
-        `media-src 'self' data: blob: file: https: http: ${ArtifactPreviewProtocol.LocalFile}:`,
-        "worker-src 'self' blob:",
-        "frame-src 'self' file: http://127.0.0.1:*",
-      ];
+      const cspDirectives = buildCspDirectives({
+        isDev,
+        devPort,
+        wordWasm: wordPanel.isDocument(details.url, details.webContentsId),
+        localFileScheme: ArtifactPreviewProtocol.LocalFile,
+        skinScheme: SKIN_PRIVILEGED_SCHEME.scheme,
+        serverBaseUrl: process.env.CACTUS_SERVER_BASE_URL,
+      });
 
       callback({
         responseHeaders: {
@@ -16364,6 +16358,11 @@ if (!gotTheLock) {
       enableLargerThanScreen: false,
     });
     const createdMainWindow = mainWindow;
+    createdMainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      if (!sanitizeWebviewPreferences(webPreferences, params.src)) {
+        event.preventDefault();
+      }
+    });
 
     // 设置 macOS Dock 图标（开发模式下 Electron 默认图标不是应用 Logo）
     if (isMac && isDev) {
