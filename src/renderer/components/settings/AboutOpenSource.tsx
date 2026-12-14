@@ -1,6 +1,7 @@
 import { StarIcon } from '@heroicons/react/24/solid';
-import React from 'react';
+import React, { useState } from 'react';
 
+import { BRAND } from '../../../brand';
 import {
   DSH_ENGINE_NAME,
   DSH_OPEN_SOURCE_REPO_URL,
@@ -35,38 +36,100 @@ const openExternalLink = (url: string): void => {
 };
 
 /** Info-card rows for the repository and license; rendered inside the About card. */
-export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }) => (
-  <>
-    <div className={infoRowClassName}>
-      <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutSourceCode')}</span>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onAction(AboutOpenSourceAction.OpenRepo);
-          openExternalLink(OPEN_SOURCE_REPO_URL);
-        }}
-        className={infoRowLinkClassName}
-      >
-        {OPEN_SOURCE_REPO_URL}
-      </button>
-    </div>
-    <div className={infoRowClassName}>
-      <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutLicense')}</span>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onAction(AboutOpenSourceAction.OpenLicense);
-          openExternalLink(OPEN_SOURCE_LICENSE_URL);
-        }}
-        className={infoRowLinkClassName}
-      >
-        {i18nService.t('aboutLicenseMit')}
-      </button>
-    </div>
-  </>
-);
+export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }) => {
+  const [licensesOpen, setLicensesOpen] = useState(false);
+
+  return (
+    <>
+      <div className={infoRowClassName}>
+        <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutSourceCode')}</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAction(AboutOpenSourceAction.OpenRepo);
+            openExternalLink(OPEN_SOURCE_REPO_URL);
+          }}
+          className={infoRowLinkClassName}
+        >
+          {OPEN_SOURCE_REPO_URL}
+        </button>
+      </div>
+      <div className={infoRowClassName}>
+        <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>Open Source Licenses</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAction(AboutOpenSourceAction.OpenLicense);
+            setLicensesOpen(true);
+          }}
+          className={infoRowLinkClassName}
+        >
+          View Licenses (MIT &amp; Third-Party)
+        </button>
+      </div>
+
+      {licensesOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setLicensesOpen(false)}
+        >
+          <div
+            className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-base font-semibold text-foreground">Open Source Licenses</h3>
+              <button
+                type="button"
+                onClick={() => setLicensesOpen(false)}
+                className="rounded-md px-2 py-1 text-xs text-secondary hover:bg-surface-raised hover:text-foreground"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs text-secondary">
+              <div className="rounded-lg border border-border bg-surface-raised/50 p-3">
+                <p className="font-medium text-foreground">{BRAND.name}</p>
+                <p className="mt-1">
+                  Based on {BRAND.originName} (MIT License, Copyright (c) 2026 {BRAND.originAuthor}).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openExternalLink(OPEN_SOURCE_LICENSE_URL)}
+                  className="mt-1.5 text-left text-primary underline"
+                >
+                  {OPEN_SOURCE_LICENSE_URL}
+                </button>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-raised/50 p-3">
+                <p className="font-medium text-foreground">{DSH_ENGINE_NAME} &amp; OpenClaw</p>
+                <p className="mt-1">
+                  Bundled agent runtime components licensed under the MIT License.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openExternalLink(DSH_OPEN_SOURCE_REPO_URL)}
+                  className="mt-1.5 text-left text-primary underline"
+                >
+                  {DSH_OPEN_SOURCE_REPO_URL}
+                </button>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-raised/50 p-3">
+                <p className="font-medium text-foreground">Third-Party Dependencies</p>
+                <p className="mt-1">
+                  {BRAND.name} bundles open-source packages (MIT, Apache-2.0, BSD, ISC, SIL OFL 1.1).
+                  Full notices are included in NOTICE.md and THIRD_PARTY_LICENSES.md.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
 
 /** Permanent invitation to star or fork the repository, shown below the About card. */
 export const AboutOpenSourceStarPrompt: React.FC<AboutOpenSourceProps> = ({ onAction }) => (

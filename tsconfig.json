@@ -22,6 +22,6 @@
       "@/*": ["src/renderer/*"]
     }
   },
-  "include": ["src/renderer", "src/common", "src/shared"],
+  "include": ["src/brand.ts", "src/renderer", "src/common", "src/shared"],
   "references": [{ "path": "./tsconfig.node.json" }]
 } 

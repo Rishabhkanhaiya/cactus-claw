@@ -281,7 +281,7 @@ import { type ShellGetBrowserAppsInput, ShellIpc, ShellOpenFailureReason } from 
 import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AgentManager } from './agentManager';
-import { APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
+import { APP_ID, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
 import {
   createLocalFileProtocolResponse,
   getLocalFileProtocolPath,
@@ -5322,14 +5322,14 @@ if (!gotTheLock) {
   if (!app.isPackaged) {
     // The OS does not inherit our shell environment. Replay the profile before
     // acquiring the single-instance lock, and the renderer URL for cold launches.
-    app.setAsDefaultProtocolClient('lobsterai', process.execPath, buildDevelopmentProtocolArgs({
+    app.setAsDefaultProtocolClient(APP_ID, process.execPath, buildDevelopmentProtocolArgs({
       entryPoint: path.resolve(process.argv[1]),
       userDataDir: app.getPath('userData'),
       isDev,
       serverUrl: DEV_SERVER_URL,
     }));
   } else {
-    app.setAsDefaultProtocolClient('lobsterai');
+    app.setAsDefaultProtocolClient(APP_ID);
   }
 
   const authLoginAttempt = new AuthLoginAttempt();
@@ -5506,7 +5506,7 @@ if (!gotTheLock) {
     }
 
     // Check for deep link in command line args (Windows/Linux)
-    const deepLink = commandLine.find(arg => arg.startsWith('lobsterai://'));
+    const deepLink = commandLine.find(arg => arg.startsWith(`${APP_ID}://`));
     if (deepLink) {
       handleDeepLink(deepLink);
     }
@@ -17740,7 +17740,7 @@ if (!gotTheLock) {
 
     // Windows/Linux cold start: parse deep link from process.argv.
     // The router buffers it because the renderer is not ready yet after createWindow().
-    const coldStartDeepLink = process.argv.find(arg => arg.startsWith('lobsterai://'));
+    const coldStartDeepLink = process.argv.find(arg => arg.startsWith(`${APP_ID}://`));
     if (coldStartDeepLink) {
       handleDeepLink(coldStartDeepLink);
     }
