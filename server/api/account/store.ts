@@ -34,11 +34,21 @@ export interface ErrorReportInput {
   errorMessage: string;
 }
 
+export interface PublicReleaseInfo {
+  version: string;
+  platform: string;
+  downloadUrl: string;
+  sha256: string;
+  releaseNotes: string;
+  createdAt: string;
+}
+
 export interface AccountStore {
   exportUserData(userId: string): Promise<AccountExportData | null>;
   deleteUserAccount(userId: string): Promise<boolean>;
   recordErrorReport(input: ErrorReportInput): Promise<{ id: string }>;
   checkDatabase(): Promise<boolean>;
+  listPublicReleases?(): Promise<PublicReleaseInfo[]>;
 }
 
 export class PgAccountStore implements AccountStore {
@@ -160,5 +170,31 @@ export class PgAccountStore implements AccountStore {
   async checkDatabase(): Promise<boolean> {
     await this.pool.query('SELECT 1');
     return true;
+  }
+
+  async listPublicReleases(): Promise<PublicReleaseInfo[]> {
+    const res = await this.pool.query<{
+      version: string;
+      platform: string;
+      download_url: string;
+      sha256: string;
+      release_notes: string;
+      created_at: Date;
+    }>(
+      `SELECT version, platform, COALESCE(download_url, '') AS download_url,
+              COALESCE(sha256, '') AS sha256, COALESCE(release_notes, '') AS release_notes, created_at
+       FROM client_releases
+       WHERE status = 'active'
+       ORDER BY created_at DESC
+       LIMIT 20`,
+    );
+    return res.rows.map((r) => ({
+      version: r.version,
+      platform: r.platform,
+      downloadUrl: r.download_url,
+      sha256: r.sha256,
+      releaseNotes: r.release_notes,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
   }
 }

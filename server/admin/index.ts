@@ -25,7 +25,9 @@ async function main(): Promise<void> {
   await registerAdminRoutes(app, {
     store: new PgAdminStore(pool),
     adminApiSecret: env.ADMIN_API_SECRET,
+    sessionSecret: env.SESSION_SECRET,
     allowedIps: env.ADMIN_ALLOWED_IPS,
+    isProduction: env.NODE_ENV === 'production',
   });
 
   const shutdown = async () => {

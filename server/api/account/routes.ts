@@ -59,6 +59,11 @@ export async function registerAccountRoutes(
     });
   });
 
+  app.get('/v1/public/releases', async (_req, reply) => {
+    const releases = deps.store.listPublicReleases ? await deps.store.listPublicReleases() : [];
+    return reply.send({ releases });
+  });
+
   app.get('/v1/account/export', async (req, reply) => {
     const auth = await authenticateRequest(req, reply, deps.sessionSecret);
     if (!auth) return;
