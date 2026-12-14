@@ -44,3 +44,21 @@
 ## Cloudflare & Firewall (Staging / Production)
 - Proxy `api.<domain>` and `admin.<domain>` through Cloudflare (Full Strict TLS, WAF, DDoS).
 - Restrict server firewall ports `80` and `443` to Cloudflare IP ranges only.
+
+## Desktop Release Code Signing & Notarization Secrets
+Release builds (`CACTUS_RELEASE_BUILD=1`, used by `.github/workflows/release.yml` on `v*` tags) **fail** if required signing or notarization credentials are missing.
+
+### Windows (Authenticode EV or Standard Code-Signing Cert)
+- `CSC_LINK`: Base64-encoded `.pfx` / `.p12` certificate (or path/URL to it) for Windows code signing.
+- `CSC_KEY_PASSWORD`: Password protecting `CSC_LINK`.
+- `WIN_CSC_TIMESTAMP_SERVER` *(optional)*: RFC 3161 timestamp server URL (defaults to `http://timestamp.digicert.com`).
+
+### macOS (Developer ID Application + `notarytool`)
+- `CSC_LINK`: Base64-encoded `.p12` Developer ID Application certificate exported from Keychain.
+- `CSC_KEY_PASSWORD`: Password protecting `CSC_LINK`.
+- `APPLE_ID`: Apple Developer account email used for notarization.
+- `APPLE_APP_SPECIFIC_PASSWORD`: App-specific password generated at `appleid.apple.com` for `notarytool`.
+- `APPLE_TEAM_ID`: 10-character Apple Developer Team ID.
+
+### Release Integrity Manifest Publishing
+- `ADMIN_API_SECRET`: Used by CI/release tooling to publish the signed build's `version`, `build_hash`, and `asar_hash` to `POST /admin/releases`.

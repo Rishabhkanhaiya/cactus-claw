@@ -1,6 +1,7 @@
 const { notarize } = require('@electron/notarize');
 const path = require('path');
 const { verifyMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');
+const { assertReleaseSigningEnv, isReleaseBuild } = require('./signingGuard.cjs');
 
 // This afterSign hook owns notarization and stapling. Keep mac.notarize=false
 // in electron-builder.json so inherited APPLE_* credentials do not also trigger
@@ -28,16 +29,22 @@ exports.default = async function notarizing(context) {
   // against a provisioning profile. Catch non-launchable apps before uploading.
   verifyMacWebAuthnEntitlements(appPath);
 
+  // Fail hard on release builds if Apple Developer credentials or CSC_LINK are missing.
+  assertReleaseSigningEnv('darwin');
+
   if (!process.env.APPLE_ID || !process.env.APPLE_APP_SPECIFIC_PASSWORD) {
-    console.warn('⚠️  跳过公证: 未设置 APPLE_ID 或 APPLE_APP_SPECIFIC_PASSWORD');
-    console.warn('   如需启用公证，请创建 .env 文件并配置 Apple Developer 凭据');
-    console.warn('   参考 .env.example 模板');
+    if (isReleaseBuild()) {
+      throw new Error('APPLE_ID and APPLE_APP_SPECIFIC_PASSWORD are required for release notarization.');
+    }
+    console.warn('⚠️  Skipping macOS notarization: APPLE_ID or APPLE_APP_SPECIFIC_PASSWORD is not set.');
     return;
   }
 
   if (!process.env.APPLE_TEAM_ID) {
-    console.warn('⚠️  跳过公证: 未设置 APPLE_TEAM_ID');
-    console.warn('   公证需要 APPLE_TEAM_ID');
+    if (isReleaseBuild()) {
+      throw new Error('APPLE_TEAM_ID is required for release notarization.');
+    }
+    console.warn('⚠️  Skipping macOS notarization: APPLE_TEAM_ID is not set.');
     return;
   }
 

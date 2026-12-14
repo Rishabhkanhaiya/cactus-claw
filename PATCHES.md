@@ -52,6 +52,7 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `src/main/main.ts`, `src/main/ipcHandlers/dshHost/handlers.ts` | Step B | Replace `connect-src *` with `buildCspDirectives`; validate `shell.openExternal` via `openExternalSafely`; enforce `will-attach-webview` via `sanitizeWebviewPreferences` | Implemented in `src/main/security/` |
 | `src/main/main.ts` | Step C | Encrypt `auth_tokens` via Electron `safeStorage` (`src/main/auth/secureTokenStore.ts`) instead of plaintext SQLite `kv` | — |
 | `scripts/electron-builder-config.cjs` | Step F | Rename installer `artifactName` to `CactusClaw-*` and configure generic `publish` feed for `updates.<domain>` | — |
+| `package.json`, `scripts/electron-builder-config.cjs`, `scripts/electron-builder-hooks.cjs`, `scripts/notarize.js`, `src/main/main.ts`, `AUDIT.md` | Step H | Add Electron Fuses + ASAR integrity, standard `CSC_LINK` signing/notarization guards, production DevTools lock, selective obfuscation, and client fingerprint headers | Implemented in `scripts/fuses.cjs`, `signingGuard.cjs`, `obfuscate-brand.cjs`, `generate-build-fingerprint.cjs`, `src/main/security/` |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.

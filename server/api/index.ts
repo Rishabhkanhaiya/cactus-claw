@@ -9,6 +9,7 @@ import { registerAuthRoutes } from './auth/routes.js';
 import { PgAuthStore } from './auth/store.js';
 import { registerBillingRoutes } from './billing/routes.js';
 import { PgBillingStore } from './billing/store.js';
+import { PgClientIntegrityStore, registerClientIntegrityHook } from './integrity/middleware.js';
 import { registerProxyRoutes } from './proxy/routes.js';
 import { PgProxyStore } from './proxy/store.js';
 
@@ -27,6 +28,13 @@ async function main(): Promise<void> {
       const pong = await redis.ping();
       if (pong !== 'PONG') throw new Error(`Unexpected Redis PING response: ${pong}`);
     },
+  });
+
+  registerClientIntegrityHook(app, {
+    store: new PgClientIntegrityStore(pool),
+    enforce: env.CLIENT_INTEGRITY_ENFORCE === 'true',
+    minVersion: env.MIN_CLIENT_VERSION,
+    sessionSecret: env.SESSION_SECRET,
   });
 
   await registerAuthRoutes(app, {

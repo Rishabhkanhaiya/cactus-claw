@@ -19,6 +19,8 @@ const EnvSchema = z.object({
   STRIPE_PRICE_TEAM: z.string().optional(),
   ADMIN_API_SECRET: z.string().min(32).optional(),
   ADMIN_ALLOWED_IPS: z.string().default('127.0.0.1,::1,::ffff:127.0.0.1'),
+  CLIENT_INTEGRITY_ENFORCE: z.enum(['true', 'false']).default('false'),
+  MIN_CLIENT_VERSION: z.string().default('0.0.0'),
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;

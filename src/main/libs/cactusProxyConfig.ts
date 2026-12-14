@@ -1,3 +1,5 @@
+import { getActiveClientFingerprintHeaders } from '../security/clientFingerprint';
+
 export interface CactusProxyTarget {
   baseUrl: string;
   headers: Record<string, string>;
@@ -17,6 +19,7 @@ export function buildCactusAiProxyTarget(
   return {
     baseUrl: `${trimmedBase}/v1/ai`,
     headers: {
+      ...getActiveClientFingerprintHeaders(),
       authorization: `Bearer ${accessToken.trim()}`,
     },
   };
