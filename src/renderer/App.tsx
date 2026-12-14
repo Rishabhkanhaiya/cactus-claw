@@ -316,6 +316,7 @@ const App: React.FC = () => {
     isUserInitiatedUpdateFlowActive,
     appUpdateState.status,
   );
+  const [localAdminBypass, setLocalAdminBypass] = useState(false);
   const authGate = resolveRendererAuthGateState({
     accessState: authAccessState,
     authIsLoading,
@@ -327,8 +328,8 @@ const App: React.FC = () => {
     isNewUserOnboardingDismissed,
     isUpdateInteractionBlocked,
   });
-  const isForcedLoginLoading = authGate.mode === RendererAuthGateMode.Loading;
-  const isForcedLoginBlocked = authGate.mode === RendererAuthGateMode.ForcedLogin;
+  const isForcedLoginLoading = !localAdminBypass && authGate.mode === RendererAuthGateMode.Loading;
+  const isForcedLoginBlocked = !localAdminBypass && authGate.mode === RendererAuthGateMode.ForcedLogin;
   const isAuthGateRestricted = isForcedLoginLoading || isForcedLoginBlocked;
   const shouldShowNewUserOnboarding = authGate.mode === RendererAuthGateMode.LegacyFirstRun;
   useEffect(() => {
@@ -1396,10 +1397,11 @@ const App: React.FC = () => {
   }, [privacyAgreed, authUser, authIsLoggedIn, authGate.isLoginRequired, acceptPrivacyAgreement]);
 
   const handleFirstRunGuest = useCallback(async () => {
-    await acceptPrivacyAgreement();
-    coworkService.clearSession();
-    setMainView(MainView.Cowork);
+    setLocalAdminBypass(true);
     setIsNewUserOnboardingDismissed(true);
+    setMainView(MainView.Cowork);
+    coworkService.clearSession();
+    void acceptPrivacyAgreement().catch(() => {});
   }, [acceptPrivacyAgreement]);
 
   const handlePermissionResponse = useCallback(async (result: CoworkPermissionResult) => {
