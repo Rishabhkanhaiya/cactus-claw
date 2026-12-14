@@ -60,12 +60,16 @@ jobs:
         run: ${{ matrix.dist_cmd }}
 
       - name: Upload signed installers to S3/R2
-        if: ${{ secrets.AWS_ACCESS_KEY_ID != '' && vars.R2_BUCKET_URL != '' }}
+        if: ${{ vars.R2_BUCKET_URL != '' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ vars.R2_ENDPOINT }}
         run: |
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then
+            echo "Skipping S3/R2 upload: AWS_ACCESS_KEY_ID secret not configured."
+            exit 0
+          fi
           aws s3 sync release/ "${{ vars.R2_BUCKET_URL }}/${{ matrix.platform }}/${{ github.ref_name }}/" --exclude "*.blockmap" --no-progress
 
       - name: Upload release artifacts
