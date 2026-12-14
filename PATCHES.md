@@ -43,6 +43,11 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `src/renderer/App.tsx`, `src/renderer/components/login/FirstRunLoginIntroduction.tsx` | Phase 4 | Add "Enter as Admin (Local Mode)" bypass and `BRAND` name/terms URL | — |
 | `src/renderer/components/window/WindowsAppTitleBar.tsx`, `src/renderer/components/cowork/ChatLoginExperienceModal.tsx` | Phase 3 | Replace remaining `LobsterAI` UI strings with `BRAND.name` (`CactusClaw`) | — |
 | `public/logo.png`, `build/icons/**`, `resources/tray/**` | Phase 3 | Replace LobsterAI icons with transparent CactusClaw mascot logo (PNG, ICO, ICNS, tray) | — |
+| `SKILLs/skills.config.json` | Step A | Remove Anthropic-licensed skills (`docx`, `pdf`, `pptx`, `xlsx`) | Deleted corresponding `SKILLs/` directories |
+| `package.json`, `scripts/verify-dsh-runtime-urls.cjs`, `src/main/computerUse/computerUseRuntime.ts`, `computerUseKit.ts`, `src/shared/computerUse/constants.ts`, `src/main/skills/marketplaceTrust.ts`, `src/shared/agent/expertAssets.ts`, `presetAvatar.ts`, `src/shared/imageCreation/constants.ts`, `src/shared/pptCreation/constants.ts`, `src/shared/skin/kit.ts` | Step A | Remove all `*.nosdn.127.net` and `shared.ydstatic.com` URLs; make runtime tarballs & SHA-256 env-configurable | Uses `CACTUS_RUNTIME_CDN_BASE_URL` and `CACTUS_ASSET_CDN_HOST` |
+| `public/*` | Step A | Delete unused NetEase/China-only channel & connector images | — |
+| `src/shared/featureFlags.ts`, `src/renderer/components/skills/SkillsManager.tsx`, `src/renderer/components/kits/KitsManager.tsx` | Step A | Disable `ENABLE_EXPERT_PLAZA_UI` and `ENABLE_ONLINE_MARKETPLACE` in release | Keeps local skills working without store errors |
+| `src/brand.ts`, `package.json` | Step A | Env-driven brand domain/URLs + `scripts/verify-release-brand.cjs` release guard | Fails release build (`CACTUS_RELEASE_BUILD=1`) if `example.com` remains |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.

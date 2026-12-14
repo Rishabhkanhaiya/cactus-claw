@@ -40,7 +40,11 @@ export const emptyImageCreationCatalog = (): ImageCreationCatalog => ({
   schemaVersion: 1, version: 'unconfigured', enabled: false, expertPresetId: 'image-creation-partner', examples: [],
 });
 
-const IMAGE_CDN_HOSTS = new Set(['shared.ydstatic.com', 'ydhardwarecommon.nosdn.127.net', 'ydschool-video.nosdn.127.net']);
+const IMAGE_CDN_HOSTS = new Set<string>(
+  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+    ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
+    : [],
+);
 export function isImageExampleUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {

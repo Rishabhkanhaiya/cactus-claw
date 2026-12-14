@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 
 import type { SkillSecurityReport as SkillSecurityReportData } from '../../../main/libs/skillSecurity/skillSecurityTypes';
-import { ENABLE_OPENCLAW_SKILL_SYNC } from '../../../shared/featureFlags';
+import { ENABLE_ONLINE_MARKETPLACE, ENABLE_OPENCLAW_SKILL_SYNC } from '../../../shared/featureFlags';
 import { isHostnameOnDomain } from '../../../shared/url/hostname';
 import {
   DSH_PLUGINS_CHANGED_EVENT,
@@ -202,6 +202,12 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
   }, [dispatch]);
 
   useEffect(() => {
+    if (!ENABLE_ONLINE_MARKETPLACE) {
+      setMarketplaceSkills([]);
+      setMarketTags([]);
+      setIsLoadingMarketplace(false);
+      return;
+    }
     let isActive = true;
     setIsLoadingMarketplace(true);
     skillService.fetchMarketplaceSkills().then((data) => {
@@ -1482,20 +1488,22 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
               {i18nService.t('skillGroupMineEmptyHint')}
             </p>
             <div className={`flex flex-wrap items-center gap-2 ${compactMineGuide ? '' : 'justify-center'}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  reportSkillAction('empty_guide_action', {
-                    source: 'skills_manager',
-                    targetAction: SkillTab.Marketplace,
-                  });
-                  setActiveTab(SkillTab.Marketplace);
-                }}
-                className={mineGuideButtonClass}
-              >
-                <ArrowDownTrayIcon className="h-3.5 w-3.5 text-secondary" />
-                {i18nService.t('skillGroupMineEmptyMarket')}
-              </button>
+              {ENABLE_ONLINE_MARKETPLACE && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reportSkillAction('empty_guide_action', {
+                      source: 'skills_manager',
+                      targetAction: SkillTab.Marketplace,
+                    });
+                    setActiveTab(SkillTab.Marketplace);
+                  }}
+                  className={mineGuideButtonClass}
+                >
+                  <ArrowDownTrayIcon className="h-3.5 w-3.5 text-secondary" />
+                  {i18nService.t('skillGroupMineEmptyMarket')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

@@ -13,7 +13,13 @@ export const ENABLE_OPENCLAW_SKILL_SYNC = false;
 /**
  * Whether to show Expert Plaza entry points in the renderer.
  */
-export const ENABLE_EXPERT_PLAZA_UI = true;
+export const ENABLE_EXPERT_PLAZA_UI = false;
+
+/**
+ * Whether to show online Kits / Skills / Connectors marketplace tabs.
+ * Disabled in release until a dedicated CactusClaw store backend is live.
+ */
+export const ENABLE_ONLINE_MARKETPLACE = false;
 
 /** Release switch for account cloud sync and phone access, including saved opt-ins. */
 export const ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC = true;

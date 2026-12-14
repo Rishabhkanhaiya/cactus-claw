@@ -9,6 +9,8 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 
+import { ENABLE_ONLINE_MARKETPLACE } from '@shared/featureFlags';
+
 import { i18nService } from '../../services/i18n';
 import { kitService } from '../../services/kit';
 import { compareVersions, resolveLocalizedText } from '../../services/skill';
@@ -173,7 +175,9 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
   const [hasCatalogError, setHasCatalogError] = useState(false);
   const loadRequestId = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<KitTab>(KitTab.Marketplace);
+  const [activeTab, setActiveTab] = useState<KitTab>(
+    ENABLE_ONLINE_MARKETPLACE ? KitTab.Marketplace : KitTab.Installed,
+  );
   const [selectedKit, setSelectedKit] = useState<MarketplaceKit | null>(null);
   const [operatingKitId, setOperatingKitId] = useState<string | null>(null);
   const [operationType, setOperationType] = useState<KitOperationType | null>(null);
@@ -186,7 +190,9 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
     setIsLoading(true);
     try {
       const [catalog, installed] = await Promise.all([
-        kitService.fetchMarketplaceCatalog({ forceRefresh }),
+        ENABLE_ONLINE_MARKETPLACE
+          ? kitService.fetchMarketplaceCatalog({ forceRefresh })
+          : Promise.resolve({ kits: [], error: null }),
         kitService.getInstalledKits(),
       ]);
       if (requestId !== loadRequestId.current) return;
@@ -766,18 +772,20 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
 
         {/* Marketplace / Installed tabs */}
         <div className="flex items-center border-b border-border">
-          <button
-            type="button"
-            onClick={() => handleTabChange(KitTab.Marketplace)}
-            className={`relative px-2.5 pb-2.5 pt-0.5 ${MANAGEMENT_TITLE_TEXT} font-semibold transition-colors ${
-              activeTab === KitTab.Marketplace ? 'text-foreground' : 'text-secondary hover:text-foreground'
-            }`}
-          >
-            {i18nService.t('kitMarketplace')}
-            <div className={`absolute bottom-[-1px] left-0 right-0 h-0.5 rounded-full transition-colors ${
-              activeTab === KitTab.Marketplace ? 'bg-primary' : 'bg-transparent'
-            }`} />
-          </button>
+          {ENABLE_ONLINE_MARKETPLACE && (
+            <button
+              type="button"
+              onClick={() => handleTabChange(KitTab.Marketplace)}
+              className={`relative px-2.5 pb-2.5 pt-0.5 ${MANAGEMENT_TITLE_TEXT} font-semibold transition-colors ${
+                activeTab === KitTab.Marketplace ? 'text-foreground' : 'text-secondary hover:text-foreground'
+              }`}
+            >
+              {i18nService.t('kitMarketplace')}
+              <div className={`absolute bottom-[-1px] left-0 right-0 h-0.5 rounded-full transition-colors ${
+                activeTab === KitTab.Marketplace ? 'bg-primary' : 'bg-transparent'
+              }`} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleTabChange(KitTab.Installed)}

@@ -14,11 +14,8 @@ export interface MarketplaceDownloadTrust {
 }
 
 const TRUSTED_OFFICIAL_MARKETPLACE_DOMAINS: readonly string[] = [
-  'nosdn.127.net',
-  'youdao.com',
-  '126.net',
-  '127.net',
-];
+  ...(process.env.CACTUS_MARKETPLACE_CDN_HOST ? [process.env.CACTUS_MARKETPLACE_CDN_HOST.trim()] : []),
+].filter(Boolean);
 
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
 
