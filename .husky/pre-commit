@@ -1,2 +1,8 @@
 sh apps/ios/.githooks/pre-commit || exit $?
-sh apps/android/.githooks/pre-commit
+sh apps/android/.githooks/pre-commit || exit $?
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --verbose || exit $?
+else
+  echo "Warning: gitleaks is not installed locally; install gitleaks to enable local secret scanning."
+fi
