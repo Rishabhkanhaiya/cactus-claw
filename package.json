@@ -1,9 +1,10 @@
 {
-  "name": "lobsterai",
+  "name": "cactus-claw",
+  "description": "Cactus Claw Desktop AI Assistant",
   "private": true,
   "author": {
-    "name": "LobsterAI",
-    "email": "lobsterai.project@rd.netease.com"
+    "name": "Cactus Claw",
+    "email": "support@cactusclaw.example.com"
   },
   "license": "MIT",
   "version": "2026.12.11",

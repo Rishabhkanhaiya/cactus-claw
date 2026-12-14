@@ -1,3 +1,5 @@
+import { BRAND } from '../../brand';
+
 export const FeedbackUiEvent = { Open: 'feedback:open' } as const;
 export const FeedbackIpc = { Submit: 'feedback:submit' } as const;
 export const FeedbackCategory = {
@@ -22,7 +24,7 @@ export const FEEDBACK_LIMITS = {
   logBytes: 50 * 1024 * 1024,
 } as const;
 export const FEEDBACK_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
-export const FEEDBACK_PRIVACY_URL = 'https://c.youdao.com/dict/hardware/lobsterai/privacy.html';
+export const FEEDBACK_PRIVACY_URL = BRAND.privacyUrl;
 
 export interface FeedbackInput {
   requestId: string;

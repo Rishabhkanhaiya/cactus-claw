@@ -1,7 +1,8 @@
 {
-  "appId": "com.lobsterai.app",
-  "productName": "LobsterAI",
-  "executableName": "LobsterAI",
+  "appId": "com.cactusclaw.app",
+  "productName": "Cactus Claw",
+  "executableName": "CactusClaw",
+  "copyright": "Copyright © 2026 Cactus Claw. Based on LobsterAI (MIT, NetEase Youdao).",
   "directories": {
     "output": "release"
   },
