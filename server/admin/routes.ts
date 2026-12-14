@@ -302,6 +302,12 @@ export async function registerAdminRoutes(
       return reply.status(403).send({ error: 'Forbidden: IP address not allow-listed' });
     }
 
+    // Allow the static HTML dashboard shell at GET /admin (returns zero data;
+    // all /admin/* API routes below strictly require x-admin-secret).
+    if (req.method === 'GET' && (req.url === '/admin' || req.url === '/admin/')) {
+      return;
+    }
+
     const secretHeader = req.headers['x-admin-secret'];
     const providedSecret = typeof secretHeader === 'string' ? secretHeader : '';
     if (
@@ -311,6 +317,10 @@ export async function registerAdminRoutes(
     ) {
       return reply.status(401).send({ error: 'Unauthorized: invalid admin secret' });
     }
+  });
+
+  app.get('/admin', async (_req, reply) => {
+    return reply.type('text/html; charset=utf-8').send(ADMIN_DASHBOARD_HTML);
   });
 
   app.get('/admin/users', async (req, reply) => {
@@ -402,3 +412,86 @@ export async function registerAdminRoutes(
     return reply.send({ logs });
   });
 }
+
+const ADMIN_DASHBOARD_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CactusClaw Admin</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f1117; color: #e5e7eb; margin: 0; padding: 24px; }
+    h1, h2 { margin: 0 0 12px; }
+    .card { background: #181c24; border: 1px solid #2a3140; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input, button, select { padding: 8px 12px; border-radius: 6px; border: 1px solid #374151; background: #111827; color: #f9fafb; }
+    button { background: #16a34a; border-color: #16a34a; cursor: pointer; font-weight: 600; }
+    button.sec { background: #2563eb; border-color: #2563eb; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #2a3140; }
+    .muted { color: #9ca3af; font-size: 13px; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>CactusClaw Admin Dashboard</h1>
+  <div class="card">
+    <div class="row">
+      <input id="secret" type="password" placeholder="Paste ADMIN_API_SECRET" style="min-width: 340px;" />
+      <button onclick="connectAdmin()">Connect &amp; Refresh</button>
+      <span id="status" class="muted">Enter ADMIN_API_SECRET from server/.env</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Users &amp; Plans</h2>
+    <table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Plan</th><th>Created</th><th>Change Plan</th></tr></thead><tbody id="usersBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Tamper &amp; Abuse Logs</h2>
+    <table><thead><tr><th>Time</th><th>User</th><th>IP</th><th>Version</th><th>Reason</th><th>Path</th></tr></thead><tbody id="tamperBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Admin Audit Logs</h2>
+    <table><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>IP</th></tr></thead><tbody id="auditBody"></tbody></table>
+  </div>
+  <script>
+    const secretEl = document.getElementById('secret');
+    secretEl.value = sessionStorage.getItem('cactus_admin_secret') || '';
+    function headers() { return { 'x-admin-secret': secretEl.value.trim(), 'content-type': 'application/json' }; }
+    function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    async function connectAdmin() {
+      const s = secretEl.value.trim();
+      if (!s) return;
+      sessionStorage.setItem('cactus_admin_secret', s);
+      const st = document.getElementById('status');
+      st.textContent = 'Loading...';
+      try {
+        const [uRes, tRes, aRes] = await Promise.all([
+          fetch('/admin/users', { headers: headers() }),
+          fetch('/admin/tamper-logs', { headers: headers() }),
+          fetch('/admin/audit-logs', { headers: headers() }),
+        ]);
+        if (!uRes.ok) { st.innerHTML = '<span class="err">Auth failed (' + uRes.status + ')</span>'; return; }
+        const { users } = await uRes.json();
+        const { logs: tamperLogs } = await tRes.json();
+        const { logs: auditLogs } = await aRes.json();
+        st.textContent = 'Connected (' + users.length + ' users)';
+        document.getElementById('usersBody').innerHTML = users.map(u =>
+          '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.role) + '</td><td><strong>' + esc(u.plan) + '</strong></td><td>' + esc(u.createdAt) + '</td>' +
+          '<td><button class="sec" onclick="setPlan(\\'' + esc(u.id) + '\\',\\'free\\')">Free</button> <button class="sec" onclick="setPlan(\\'' + esc(u.id) + '\\',\\'pro\\')">Pro</button> <button onclick="setPlan(\\'' + esc(u.id) + '\\',\\'team\\')">Team</button></td></tr>'
+        ).join('');
+        document.getElementById('tamperBody').innerHTML = (tamperLogs || []).map(l =>
+          '<tr><td>' + esc(l.createdAt) + '</td><td>' + esc(l.userId) + '</td><td>' + esc(l.ipAddress) + '</td><td>' + esc(l.clientVersion) + '</td><td>' + esc(l.reason) + '</td><td>' + esc(l.path) + '</td></tr>'
+        ).join('');
+        document.getElementById('auditBody').innerHTML = (auditLogs || []).map(l =>
+          '<tr><td>' + esc(l.createdAt) + '</td><td>' + esc(l.adminEmail) + '</td><td>' + esc(l.action) + '</td><td>' + esc(l.targetUserId) + '</td><td>' + esc(l.ipAddress) + '</td></tr>'
+        ).join('');
+      } catch (e) { st.innerHTML = '<span class="err">' + esc(e) + '</span>'; }
+    }
+    async function setPlan(id, plan) {
+      await fetch('/admin/users/' + encodeURIComponent(id) + '/plan', { method: 'POST', headers: headers(), body: JSON.stringify({ plan }) });
+      await connectAdmin();
+    }
+    if (secretEl.value) connectAdmin();
+  </script>
+</body>
+</html>`;
