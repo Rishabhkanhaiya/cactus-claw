@@ -3,6 +3,7 @@
  * 后续新增的业务接口也应在此文件中配置。
  */
 
+import { BRAND } from '../../brand';
 import { isValidLlmTraceId } from '../../shared/cowork/llmTurnUsage';
 import { configService } from './config';
 
@@ -10,19 +11,12 @@ export const isTestModeEnabled = () => {
   return configService.getConfig().app?.testMode === true;
 };
 
-// 自动更新
-export const getUpdateCheckUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/update'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/update';
+// Update endpoints disabled until Phase 15
+export const getUpdateCheckUrl = () => '';
 
-// 手动检查更新
-export const getManualUpdateCheckUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/update-manual'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/update-manual';
+export const getManualUpdateCheckUrl = () => '';
 
-export const getFallbackDownloadUrl = () => isTestModeEnabled()
-  ? 'https://lobsterai.inner.youdao.com/#/download-list'
-  : 'https://lobsterai.youdao.com/#/download-list';
+export const getFallbackDownloadUrl = () => `${BRAND.websiteUrl}/download`;
 
 export const MobileAppEntryKind = {
   OfficialSite: 'official_site',
@@ -34,15 +28,9 @@ export interface MobileAppEntry {
   url: string;
 }
 
-// Public mobile entry stays independent of the desktop API/test environment.
-const MOBILE_OFFICIAL_SITE_URL = 'https://lobsterai.youdao.com/';
+const MOBILE_OFFICIAL_SITE_URL = BRAND.websiteUrl;
 
-/**
- * H5 landing page encoded in the "Connect your phone" QR code. The page opens
- * the mobile app when it is installed and otherwise routes to the matching app
- * store.
- */
-const MOBILE_APP_LANDING_URL = 'https://c.youdao.com/dict/hardware/lobsterai/m-download.html';
+const MOBILE_APP_LANDING_URL = `${BRAND.websiteUrl}/mobile`;
 
 export const resolveMobileAppEntry = (landingUrl: string): Readonly<MobileAppEntry> => {
   const candidate = landingUrl.trim();
@@ -62,24 +50,14 @@ const MOBILE_APP_ENTRY = resolveMobileAppEntry(MOBILE_APP_LANDING_URL);
 
 export const getMobileAppEntry = (): Readonly<MobileAppEntry> => MOBILE_APP_ENTRY;
 
-// Skill 商店
-export const getSkillStoreUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/skill-store'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/skill-store';
+export const getSkillStoreUrl = () => '';
 
-// Kit 商店
-export const getKitStoreUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/kit-store'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/kit-store';
+export const getKitStoreUrl = () => '';
 
-// 登录地址
-export const getLoginOvermindUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/login-url'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/login-url';
+export const getLoginOvermindUrl = () => '';
 
-// Portal 页面
-const PORTAL_BASE_TEST = 'https://lobsterai.inner.youdao.com/portal#';
-const PORTAL_BASE_PROD = 'https://lobsterai.youdao.com/portal#';
+const PORTAL_BASE_TEST = `${BRAND.websiteUrl}/portal#`;
+const PORTAL_BASE_PROD = `${BRAND.websiteUrl}/portal#`;
 
 const getPortalBase = () => isTestModeEnabled() ? PORTAL_BASE_TEST : PORTAL_BASE_PROD;
 
