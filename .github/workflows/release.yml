@@ -1,0 +1,78 @@
+name: Release Build & Sign
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CACTUS_RELEASE_BUILD: '1'
+
+jobs:
+  build-and-sign:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+            dist_cmd: npm run dist:mac
+          - os: windows-latest
+            platform: win
+            dist_cmd: npm run dist:win
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts && npx patch-package --error-on-fail
+
+      - name: Verify release brand & runtime URLs
+        env:
+          CACTUS_BRAND_DOMAIN: ${{ vars.CACTUS_BRAND_DOMAIN }}
+          CACTUS_RUNTIME_CDN_BASE_URL: ${{ vars.CACTUS_RUNTIME_CDN_BASE_URL }}
+        run: |
+          node scripts/verify-release-brand.cjs
+          node scripts/verify-dsh-runtime-urls.cjs
+
+      - name: Typecheck, build & unit tests
+        run: |
+          npx tsc
+          npm run compile:electron
+          npx vitest run src/brand.test.ts src/main/security/security.test.ts src/main/auth/auth.test.ts src/main/libs/cactusProxyConfig.test.ts src/main/updates/updaterConfig.test.ts
+
+      - name: Build & sign installer
+        env:
+          CACTUS_BRAND_DOMAIN: ${{ vars.CACTUS_BRAND_DOMAIN }}
+          CACTUS_UPDATE_FEED_URL: ${{ vars.CACTUS_UPDATE_FEED_URL }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: ${{ matrix.dist_cmd }}
+
+      - name: Upload signed installers to S3/R2
+        if: ${{ secrets.AWS_ACCESS_KEY_ID != '' && vars.R2_BUCKET_URL != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ vars.R2_ENDPOINT }}
+        run: |
+          aws s3 sync release/ "${{ vars.R2_BUCKET_URL }}/${{ matrix.platform }}/${{ github.ref_name }}/" --exclude "*.blockmap" --no-progress
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.yml

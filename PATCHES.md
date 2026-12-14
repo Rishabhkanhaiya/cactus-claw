@@ -51,6 +51,7 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `.github/workflows/openclaw-check.yml` | Step A | Accept `dsh.runtimes[target].filename` when `url` is env-driven via `CACTUS_RUNTIME_CDN_BASE_URL` | Fixes CI check after removing `nosdn.127.net` URLs |
 | `src/main/main.ts`, `src/main/ipcHandlers/dshHost/handlers.ts` | Step B | Replace `connect-src *` with `buildCspDirectives`; validate `shell.openExternal` via `openExternalSafely`; enforce `will-attach-webview` via `sanitizeWebviewPreferences` | Implemented in `src/main/security/` |
 | `src/main/main.ts` | Step C | Encrypt `auth_tokens` via Electron `safeStorage` (`src/main/auth/secureTokenStore.ts`) instead of plaintext SQLite `kv` | — |
+| `scripts/electron-builder-config.cjs` | Step F | Rename installer `artifactName` to `CactusClaw-*` and configure generic `publish` feed for `updates.<domain>` | — |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.
