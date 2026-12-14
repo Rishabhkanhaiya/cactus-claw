@@ -1,8 +1,10 @@
+import path from 'node:path';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
+import { applySecurityHeaders, registerSpaFallback } from '../shared/staticServe.js';
 import { registerAccountRoutes } from './account/routes.js';
 import { PgAccountStore } from './account/store.js';
 import { registerAuthRoutes } from './auth/routes.js';
@@ -70,6 +72,15 @@ async function main(): Promise<void> {
       const pong = await redis.ping();
       if (pong !== 'PONG') throw new Error(`Unexpected Redis PING response: ${pong}`);
     },
+  });
+
+  app.addHook('onRequest', async (_req, reply) => {
+    applySecurityHeaders(reply);
+  });
+
+  registerSpaFallback(app, {
+    distDir: path.resolve(process.cwd(), '..', 'web', 'dist'),
+    skipPrefixes: ['/v1/', '/healthz', '/readyz', '/status'],
   });
 
   const shutdown = async () => {
