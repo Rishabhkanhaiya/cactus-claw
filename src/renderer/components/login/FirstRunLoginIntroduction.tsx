@@ -80,7 +80,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
   };
 
   const continueAsGuest = async () => {
-    if (forced || !onContinueAsGuest || continuing) return;
+    if (!onContinueAsGuest || continuing) return;
     setContinuing(true);
     setContinueFailed(false);
     try {
