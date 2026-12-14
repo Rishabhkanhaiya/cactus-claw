@@ -80,7 +80,7 @@ async function main(): Promise<void> {
 
   registerSpaFallback(app, {
     distDir: path.resolve(process.cwd(), '..', 'web', 'dist'),
-    skipPrefixes: ['/v1/', '/healthz', '/readyz', '/status'],
+    skipPrefixes: ['/v1/', '/api/', '/healthz', '/readyz', '/status'],
   });
 
   const shutdown = async () => {
