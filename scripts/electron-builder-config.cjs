@@ -125,13 +125,23 @@ delete config.extraResources;
 
 config.dmg = {
   ...(config.dmg || {}),
-  artifactName: `LobsterAI-darwin-\${arch}-\${version}-${keyfrom}.\${ext}`,
+  artifactName: `CactusClaw-darwin-\${arch}-\${version}-${keyfrom}.\${ext}`,
 };
 
 config.nsis = {
   ...(config.nsis || {}),
-  artifactName: `LobsterAI-Setup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
+  artifactName: `CactusClaw-Setup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
 };
+
+const updateFeedUrl = (process.env.CACTUS_UPDATE_FEED_URL || '').trim().replace(/\/+$/, '')
+  || `https://updates.${(process.env.CACTUS_BRAND_DOMAIN || 'cactusclaw.example.com').trim()}`;
+
+config.publish = [
+  {
+    provider: 'generic',
+    url: updateFeedUrl,
+  },
+];
 
 if (isWebInstallerEnabled()) {
   // Build the web installer alongside the full one: both targets share the
@@ -143,7 +153,7 @@ if (isWebInstallerEnabled()) {
   };
   config.nsisWeb = {
     appPackageUrl: resolveWebPackageUrl(keyfrom),
-    artifactName: `LobsterAI-WebSetup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
+    artifactName: `CactusClaw-WebSetup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
   };
   console.log(`[WebInstaller] nsis-web target enabled, app package url: ${config.nsisWeb.appPackageUrl}`);
 }
