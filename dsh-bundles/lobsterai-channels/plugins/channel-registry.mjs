@@ -4,35 +4,17 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { DingTalkChannelDriver } from './drivers/dingtalk.mjs';
 import { DiscordChannelDriver } from './drivers/discord.mjs';
-import { FeishuChannelDriver } from './drivers/feishu.mjs';
-import { PopoChannelDriver } from './drivers/popo.mjs';
-import { QQChannelDriver } from './drivers/qq.mjs';
 import { TelegramChannelDriver } from './drivers/telegram.mjs';
-import { WeComChannelDriver } from './drivers/wecom.mjs';
-import { WeixinChannelDriver } from './drivers/weixin.mjs';
 
 export const RETAINED_IM_PLATFORMS = Object.freeze([
-  'feishu',
-  'weixin',
-  'dingtalk',
-  'wecom',
-  'qq',
   'telegram',
   'discord',
-  'popo',
 ]);
 
 const DRIVER_FACTORIES = Object.freeze({
-  feishu: (opts) => new FeishuChannelDriver(opts),
-  weixin: (opts) => new WeixinChannelDriver(opts),
-  dingtalk: (opts) => new DingTalkChannelDriver(opts),
-  wecom: (opts) => new WeComChannelDriver(opts),
-  qq: (opts) => new QQChannelDriver(opts),
   telegram: (opts) => new TelegramChannelDriver(opts),
   discord: (opts) => new DiscordChannelDriver(opts),
-  popo: (opts) => new PopoChannelDriver(opts),
 });
 
 export function instanceKey(platform, instanceId) {

@@ -995,29 +995,42 @@ class ProviderRegistryImpl {
     return unique;
   }
 
+  private isDevCustomProviderEnabled(): boolean {
+    if (typeof process !== 'undefined' && process.env) {
+      return process.env.NODE_ENV === 'development' || process.env.CACTUS_DEV_CUSTOM_PROVIDER === '1';
+    }
+    return false;
+  }
+
+  private filterGlobalProviders(ids: readonly string[]): readonly string[] {
+    const devCustom = this.isDevCustomProviderEnabled();
+    return ids.filter(id => {
+      if (id === ProviderName.LobsteraiServer) return false;
+      if (id === ProviderName.Custom && !devCustom) return false;
+      return true;
+    });
+  }
+
   /**
    * Provider IDs for Chinese locale display:
-   * CHINA providers first, then GLOBAL providers (priority global providers in
-   * enPriority order first, followed by remaining global providers).
+   * Only global providers (China-only presets removed; custom gated by dev flag).
    * Local providers (ollama, lm-studio) are always pushed to the end.
    */
   idsForZhLocale(): readonly string[] {
-    const china = this.idsByRegion('china');
     const priority = this.enPriorityIds();
     const global = this.idsByRegion('global');
-    return this.orderLocalProvidersLast([...china, ...priority, ...global]);
+    return this.orderLocalProvidersLast(this.filterGlobalProviders([...priority, ...global]));
   }
 
   /**
    * Provider IDs for English locale display:
-   * EN_PRIORITY providers first (sorted by enPriority), then CHINA, then remaining GLOBAL.
+   * Only global providers (China-only presets removed; custom gated by dev flag).
    * Local providers (ollama, lm-studio) are always pushed to the end.
    */
   idsForEnLocale(): readonly string[] {
     const priority = this.enPriorityIds();
-    const china = this.idsByRegion('china');
     const global = this.idsByRegion('global');
-    return this.orderLocalProvidersLast([...priority, ...china, ...global]);
+    return this.orderLocalProvidersLast(this.filterGlobalProviders([...priority, ...global]));
   }
 }
 

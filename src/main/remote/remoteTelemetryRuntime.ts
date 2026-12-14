@@ -17,12 +17,7 @@ interface Options {
   getTarget(): { ready?: boolean; dataSpaceId?: string; dataGeneration?: string; targetId?: string | null; connectionAttemptId?: string };
   fetch(url: string, signal: AbortSignal): Promise<{ ok: boolean; status: number; retryAfter?: string | null }>;
 }
-const environments: Record<string, 'production' | 'test'> = {
-  'https://lobsterai-server.youdao.com': 'production',
-  'https://lobsterai-server-dev.inner.youdao.com': 'test',
-  'https://lobsterai-server.inner.youdao.com': 'test',
-  'https://lobsterai-server-test.youdao.com': 'test',
-};
+const environments: Record<string, 'production' | 'test'> = {};
 
 /** Cache configuration outside message/token paths; business callbacks only copy this snapshot. */
 export function initializeRemoteTelemetry(options: Options) {

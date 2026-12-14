@@ -25,6 +25,17 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `src/renderer/components/Settings.tsx` | Phase 3 | Use `BRAND` constants for About email, docs, community, terms URLs | — |
 | `src/renderer/components/settings/AboutOpenSource.tsx` | Phase 3 | Add in-app Open Source Licenses modal | Credits LobsterAI (MIT, NetEase Youdao), DSH, OpenClaw, and third-party packages |
 | `src/renderer/services/i18n.ts` | Phase 3 | Rebrand user-visible renderer i18n strings | — |
+| `src/main/libs/endpoints.ts` | Phase 4 | Remove NetEase/Youdao server, update, store, and portal URLs | Uses `CACTUS_SERVER_BASE_URL` env or `BRAND.websiteUrl` |
+| `src/renderer/services/endpoints.ts` | Phase 4 | Remove `api-overmind.youdao.com`, `lobsterai.youdao.com`, `c.youdao.com` URLs | Uses `BRAND.websiteUrl` or disabled |
+| `src/shared/analytics/constants.ts` | Phase 4 | Disable `rlogs.youdao.com` analytics endpoint | Set to `''` |
+| `src/main/libs/mainLogReporter.ts` | Phase 4 | Disable analytics reporting when endpoint is empty | — |
+| `src/main/remote/remoteTelemetryRuntime.ts` | Phase 4 | Remove `lobsterai-server*.youdao.com` environment map | — |
+| `src/shared/neteaseMail/constants.ts` | Phase 4 | Disable `open.mail.163.com` and `mail.163.com` OAuth endpoints | — |
+| `src/shared/providers/constants.ts` | Phase 4 | Remove Chinese-only presets and `lobsterai-server` from locale lists; gate `custom` behind dev flag | — |
+| `src/shared/dshEngine/hostConstants.ts` | Phase 4 | Restrict `RETAINED_IM_PLATFORM_LIST` to `telegram` and `discord` | — |
+| `dsh-bundles/lobsterai-channels/plugins/channel-registry.mjs` | Phase 4 | Remove Feishu, Weixin, DingTalk, WeCom, QQ, POPO drivers | Deleted corresponding `drivers/*.mjs` files |
+| `package.json` | Phase 4 | Remove `@larksuiteoapi/node-sdk` and `@wecom/wecom-aibot-sdk` | — |
+| `SKILLs/skills.config.json` | Phase 4 | Remove China-only skills (`baidu-drive`, `pkulaw`, `connector-*`) | Deleted corresponding `SKILLs/` directories |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.

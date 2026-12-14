@@ -191,6 +191,9 @@ export class MainLogReporter {
   }
 
   private isUsageAnalyticsEnabled(): boolean {
+    if (!LogReporterEndpoint.YoudaoAnalyzer) {
+      return false;
+    }
     try {
       const config = this.options.store.get<{ usageAnalyticsEnabled?: boolean }>(
         LogReporterStoreKey.AppConfig,

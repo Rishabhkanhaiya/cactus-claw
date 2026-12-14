@@ -1,7 +1,7 @@
 export const NeteaseMail = {
   RegistryId: 'netease-mail',
-  ClientId: 'fa384257dd9b8c3612',
-  Endpoint: 'https://open.mail.163.com/api/mail/mcp',
+  ClientId: '',
+  Endpoint: '',
 } as const;
 
 export const NeteaseMailTool = {
@@ -111,8 +111,8 @@ export const NeteaseMailAuth = {
   CredentialType: 'oauth',
   Scope: NeteaseMailScope.Read,
   RedirectUri: 'http://localhost:8989/oauth/callback',
-  AuthorizeUrl: 'https://mail.163.com/fgw/mailsrv-oauth2-fapi/oauth2/v2/authorize',
-  TokenUrl: 'https://mail.163.com/fgw/mailsrv-oauth2-fapi/oauth2/token',
+  AuthorizeUrl: '',
+  TokenUrl: '',
   // Allow time for manual sign-in and MFA. Write confirmations still expire in five minutes.
   TimeoutMs: 900_000,
 } as const;

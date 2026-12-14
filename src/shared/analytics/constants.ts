@@ -1,5 +1,5 @@
 export const LogReporterEndpoint = {
-  YoudaoAnalyzer: 'https://rlogs.youdao.com/rlog.php',
+  YoudaoAnalyzer: '',
 } as const;
 
 export const LogReporterProduct = {

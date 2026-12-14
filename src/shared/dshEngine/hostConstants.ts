@@ -68,14 +68,8 @@ export const RetainedImPlatform = {
 export type RetainedImPlatform = typeof RetainedImPlatform[keyof typeof RetainedImPlatform];
 
 export const RETAINED_IM_PLATFORM_LIST: readonly RetainedImPlatform[] = [
-  RetainedImPlatform.Feishu,
-  RetainedImPlatform.Weixin,
-  RetainedImPlatform.DingTalk,
-  RetainedImPlatform.WeCom,
-  RetainedImPlatform.QQ,
   RetainedImPlatform.Telegram,
   RetainedImPlatform.Discord,
-  RetainedImPlatform.Popo,
 ];
 
 export const RetiredImPlatform = {
