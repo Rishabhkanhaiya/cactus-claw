@@ -63,6 +63,13 @@ export interface ComputerUseRuntimeDescriptor {
 /** Deployment target of the macOS helper (`.macOS(.v13)` in its Package.swift). */
 const MAC_HELPER_MINIMUM_OS_VERSION = '13.0';
 
+const resolveRuntimeCdnUrl = (envVar: string, archiveName: string): string => {
+  const direct = (process.env[envVar] || '').trim();
+  if (direct) return direct;
+  const base = (process.env.CACTUS_RUNTIME_CDN_BASE_URL || '').trim().replace(/\/+$/, '');
+  return base ? `${base}/${archiveName}` : '';
+};
+
 export const ComputerUseRuntimes = {
   [ComputerUseRuntimeTarget.WindowsX64]: {
     id: ComputerUseRuntimeId.BuiltIn,
@@ -70,9 +77,9 @@ export const ComputerUseRuntimes = {
     platform: ComputerUseRuntimePlatform.Windows,
     arch: ComputerUseRuntimeArch.X64,
     target: ComputerUseRuntimeTarget.WindowsX64,
-    archiveName: 'lobsterai-computer-use-runtime-win-x64-1.0.7.zip',
-    downloadUrl: 'https://ydhardwarebusiness.nosdn.127.net/806b908f1ba20905cc5c99495bccc69c.zip',
-    sha256: 'd43c15cd69e10f0fbffe62f6c5ec947b4e61c5df84efbce46b6f73e28c9de30e',
+    archiveName: 'cactusclaw-computer-use-runtime-win-x64-1.0.7.zip',
+    downloadUrl: resolveRuntimeCdnUrl('CACTUS_COMPUTER_USE_WIN_X64_URL', 'cactusclaw-computer-use-runtime-win-x64-1.0.7.zip'),
+    sha256: (process.env.CACTUS_COMPUTER_USE_WIN_X64_SHA256 || 'd43c15cd69e10f0fbffe62f6c5ec947b4e61c5df84efbce46b6f73e28c9de30e').trim(),
     sizeBytes: 540139,
   },
   [ComputerUseRuntimeTarget.MacArm64]: {
@@ -82,9 +89,9 @@ export const ComputerUseRuntimes = {
     arch: ComputerUseRuntimeArch.Arm64,
     target: ComputerUseRuntimeTarget.MacArm64,
     minimumOsVersion: MAC_HELPER_MINIMUM_OS_VERSION,
-    archiveName: 'lobsterai-computer-use-runtime-mac-arm64-0.2.2.zip',
-    downloadUrl: 'https://ydschool-video.nosdn.127.net/1791322101794lobsterai-computer-use-runtime-mac-arm64-0.2.2.zip',
-    sha256: 'c46dd2f4a7786840336240dbd7795676b6e39171006914926f026995f286e0b2',
+    archiveName: 'cactusclaw-computer-use-runtime-mac-arm64-0.2.2.zip',
+    downloadUrl: resolveRuntimeCdnUrl('CACTUS_COMPUTER_USE_MAC_ARM64_URL', 'cactusclaw-computer-use-runtime-mac-arm64-0.2.2.zip'),
+    sha256: (process.env.CACTUS_COMPUTER_USE_MAC_ARM64_SHA256 || 'c46dd2f4a7786840336240dbd7795676b6e39171006914926f026995f286e0b2').trim(),
     sizeBytes: 211696,
   },
   [ComputerUseRuntimeTarget.MacX64]: {
@@ -94,9 +101,9 @@ export const ComputerUseRuntimes = {
     arch: ComputerUseRuntimeArch.X64,
     target: ComputerUseRuntimeTarget.MacX64,
     minimumOsVersion: MAC_HELPER_MINIMUM_OS_VERSION,
-    archiveName: 'lobsterai-computer-use-runtime-mac-x64-0.2.2.zip',
-    downloadUrl: 'https://ydschool-video.nosdn.127.net/1791804279073lobsterai-computer-use-runtime-mac-x64-0.2.2.zip',
-    sha256: '01b0746b13e387860b873c11e9e86d625e334f3483f5e84e59e3d35c80dbd52b',
+    archiveName: 'cactusclaw-computer-use-runtime-mac-x64-0.2.2.zip',
+    downloadUrl: resolveRuntimeCdnUrl('CACTUS_COMPUTER_USE_MAC_X64_URL', 'cactusclaw-computer-use-runtime-mac-x64-0.2.2.zip'),
+    sha256: (process.env.CACTUS_COMPUTER_USE_MAC_X64_SHA256 || '01b0746b13e387860b873c11e9e86d625e334f3483f5e84e59e3d35c80dbd52b').trim(),
     sizeBytes: 221847,
   },
 } as const satisfies Record<ComputerUseRuntimeTarget, ComputerUseRuntimeDescriptor>;

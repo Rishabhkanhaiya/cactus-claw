@@ -1,5 +1,8 @@
-// Public CDN origins used by the expert configuration publisher (Luna NOS).
-const EXPERT_CDN_HOSTS = new Set(['shared.ydstatic.com', 'ydhardwarecommon.nosdn.127.net']);
+const EXPERT_CDN_HOSTS = new Set(
+  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+    ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
+    : [],
+);
 
 export function isExpertAssetUrl(value: string): boolean {
   try {

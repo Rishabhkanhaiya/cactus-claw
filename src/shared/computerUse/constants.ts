@@ -26,10 +26,19 @@ export type ComputerUseMcpServerName =
  */
 export const COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS = ASK_USER_QUESTION_TIMEOUT_MS + 60_000;
 
-// The macOS skill bundle only carries SKILL.md, so the arm64 and x64 runtimes share it.
+const resolveKitBundleUrl = (envVar: string, filename: string): string => {
+  if (typeof process !== 'undefined' && process.env) {
+    const direct = (process.env[envVar] || '').trim();
+    if (direct) return direct;
+    const base = (process.env.CACTUS_RUNTIME_CDN_BASE_URL || '').trim().replace(/\/+$/, '');
+    if (base) return `${base}/${filename}`;
+  }
+  return '';
+};
+
 export const ComputerUseKitBundle = {
-  MacOS: 'https://ydschool-video.nosdn.127.net/1791322104350lobsterai-computer-use-skill-mac-arm64-0.2.2.zip',
-  WindowsX64: 'https://ydhardwarebusiness.nosdn.127.net/2fa564627a3f1a0f3acedbc771d15f12.zip',
+  MacOS: resolveKitBundleUrl('CACTUS_COMPUTER_USE_SKILL_MAC_URL', 'cactusclaw-computer-use-skill-mac-arm64-0.2.2.zip'),
+  WindowsX64: resolveKitBundleUrl('CACTUS_COMPUTER_USE_SKILL_WIN_URL', 'cactusclaw-computer-use-skill-win-x64-0.2.2.zip'),
 } as const;
 export type ComputerUseKitBundle =
   typeof ComputerUseKitBundle[keyof typeof ComputerUseKitBundle];

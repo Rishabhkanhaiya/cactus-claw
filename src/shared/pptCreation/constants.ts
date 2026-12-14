@@ -41,7 +41,11 @@ export const emptyPptCatalog = (): PptCatalog => ({
   schemaVersion: 1, version: 'unconfigured', enabled: false, expertPresetId: 'powerpoint-deck-builder',
   recommendedModelPreset: ModelPresetId.Balanced, examples: [], templates: [],
 });
-const CDN_HOSTS = new Set(['shared.ydstatic.com', 'ydhardwarecommon.nosdn.127.net', 'ydhardwarebusiness.nosdn.127.net', 'ydschool-video.nosdn.127.net']);
+const CDN_HOSTS = new Set<string>(
+  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+    ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
+    : [],
+);
 export function isPptAssetUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {

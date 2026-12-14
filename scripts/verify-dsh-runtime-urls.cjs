@@ -68,19 +68,32 @@ if (targets.length === 0) {
 }
 
 (async () => {
+  const cdnBase = (process.env.CACTUS_RUNTIME_CDN_BASE_URL || '').trim().replace(/\/+$/, '');
   let failures = 0;
   for (const target of targets) {
     const expected = runtimes[target];
-    log(`Checking ${target} -> ${expected.url}`);
+    const envKey = target.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+    const resolvedUrl = (process.env[`CACTUS_DSH_RUNTIME_${envKey}_URL`] || '').trim()
+      || (expected.url || '').trim()
+      || (cdnBase && expected.filename ? `${cdnBase}/${expected.filename}` : '');
+    const expectedSha256 = (process.env[`CACTUS_DSH_RUNTIME_${envKey}_SHA256`] || expected.sha256 || '').trim().toLowerCase();
+
+    if (!resolvedUrl) {
+      console.error(`${LOG_TAG}   FAIL ${target}: no URL configured (set CACTUS_RUNTIME_CDN_BASE_URL or CACTUS_DSH_RUNTIME_${envKey}_URL)`);
+      failures += 1;
+      continue;
+    }
+
+    log(`Checking ${target} -> ${resolvedUrl}`);
     try {
-      const actual = await hashUrl(expected.url);
+      const actual = await hashUrl(resolvedUrl);
       if (actual.size !== expected.size) {
         console.error(`${LOG_TAG}   FAIL size: expected ${expected.size}, served ${actual.size}`);
         failures += 1;
         continue;
       }
-      if (actual.sha256 !== String(expected.sha256).toLowerCase()) {
-        console.error(`${LOG_TAG}   FAIL sha256: expected ${expected.sha256}, served ${actual.sha256}`);
+      if (actual.sha256 !== expectedSha256) {
+        console.error(`${LOG_TAG}   FAIL sha256: expected ${expectedSha256}, served ${actual.sha256}`);
         failures += 1;
         continue;
       }

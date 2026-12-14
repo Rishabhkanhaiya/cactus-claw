@@ -192,35 +192,28 @@ Baseline commit: `129c2f0e83e9bdc46fb06c1f61e492a113a9c9d8` (`baseline-upstream`
 
 ## 4. Bundled Skills (`SKILLs/`)
 
+*Removed in Step A*: `docx`, `pdf`, `pptx`, `xlsx` (Anthropic All-Rights-Reserved) and China-only skills (`baidu-drive`, `pkulaw`, `connector-feishu`, `connector-dingtalk`, `connector-wecom`) have been deleted from `SKILLs/` and `SKILLs/skills.config.json`.
+
 | Skill | License File / Source | License | Flag / Decision |
 |---|---|---|---|
-| `baidu-drive` | `SKILLs/baidu-drive/LICENSE` | `Apache-2.0` | **OK** (evaluate removal in Phase 4 if China-only) |
-| `frontend-design` | `SKILLs/frontend-design/LICENSE.txt` | `Apache-2.0` | **OK** (Keep) |
-| `skill-creator` | `SKILLs/skill-creator/LICENSE.txt` | `Apache-2.0` | **OK** (Keep) |
-| `imap-smtp-email` | `SKILLs/imap-smtp-email/package.json` | `MIT` | **OK** (Keep if email supported) |
-| `docx` | `SKILLs/docx/LICENSE.txt` | **Anthropic Proprietary (All rights reserved)** | **CRITICAL FLAG — REMOVE OR REPLACE**: Prohibits redistribution, copying, and derivative works outside Anthropic Services. |
-| `pdf` | `SKILLs/pdf/LICENSE.txt` | **Anthropic Proprietary (All rights reserved)** | **CRITICAL FLAG — REMOVE OR REPLACE**: Prohibits redistribution, copying, and derivative works outside Anthropic Services. |
-| `pptx` | `SKILLs/pptx/LICENSE.txt` | **Anthropic Proprietary (All rights reserved)** | **CRITICAL FLAG — REMOVE OR REPLACE**: Prohibits redistribution, copying, and derivative works outside Anthropic Services; also check `playwright`/`pptxgenjs`/`sharp` in `SKILLs/pptx/package.json`. |
-| `xlsx` | `SKILLs/xlsx/LICENSE.txt` | **Anthropic Proprietary (All rights reserved)** | **CRITICAL FLAG — REMOVE OR REPLACE**: Prohibits redistribution, copying, and derivative works outside Anthropic Services. |
-| `connector-dingtalk` | No skill-level LICENSE | Repo `MIT` | **OK** (remove in Phase 4 if China-only) |
-| `connector-feishu` | No skill-level LICENSE | Repo `MIT` | **OK** (remove in Phase 4 if China-only) |
-| `connector-wecom` | No skill-level LICENSE | Repo `MIT` | **OK** (remove in Phase 4 if China-only) |
-| `connector-github` | No skill-level LICENSE | Repo `MIT` | **OK** (Keep) |
-| `lobsterai-image-processing` | No skill-level LICENSE | Repo `MIT` | **OK** (Rebrand / Keep) |
-| `pkulaw` | No skill-level LICENSE | Repo `MIT` | **OK** (evaluate removal in Phase 4 if China-only) |
-| `web-search` | No skill-level LICENSE | Repo `MIT` | **OK** (audit endpoint in Phase 2/4) |
+| `frontend-design` | `SKILLs/frontend-design/LICENSE.txt` | `Apache-2.0` | **OK — Keep** |
+| `skill-creator` | `SKILLs/skill-creator/LICENSE.txt` | `Apache-2.0` | **OK — Keep** |
+| `imap-smtp-email` | `SKILLs/imap-smtp-email/package.json` | `MIT` | **OK — Keep** |
+| `connector-github` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
+| `lobsterai-image-processing` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
+| `web-search` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
 
 ---
 
-## 5. Bundled Assets, Fonts, Media & Runtimes
+## 5. Remaining Assets NOT Clearly MIT / Apache / BSD (For Decision)
 
-| Asset Category | Location | Apparent License | Flag / Decision |
+| Asset Category | Location | Apparent License | Decision Needed |
 |---|---|---|---|
-| **App & Tray Icons** | `build/icons/*`, `resources/tray/*`, `public/*.png`, `public/*.svg` | NetEase Youdao (`MIT` code, brand trademarks) | **Replace in Phase 3** (Rebrand icons & remove third-party/NetEase brand marks like `netease-bee.png`, `nim.png`, `popo.png`, etc.). |
-| **Office Fonts** | `src/renderer/assets/office-fonts/` (Caladea, Carlito, Liberation, NotoSansSC) | SIL OFL 1.1 / Apache-2.0 (see `resources/word-licenses/NOTICE.txt`) | **Keep** (preserve notices). |
-| **KaTeX Fonts** | `apps/android/.../fonts/KaTeX_*`, `apps/ios/.../fonts/KaTeX_*` | MIT / OFL (bundled with KaTeX) | **Keep**. |
-| **Custom Serif Font** | `src/renderer/assets/fonts/LobsterHomeSerif-Medium.woff2`, `apps/android/.../home_heading_sc_bold.otf` | Unclear / Brand-named | **FLAG — Verify or Replace** in Phase 3. |
-| **Sample Media** | `apps/android/app/src/androidTest/assets/portrait-preview.mp4`, `specs/features/artifacts/generated-video-share-web-demo/demo-video.mp4` | Repo `MIT` (internal demo/test assets) | **Review / Remove** if unused in desktop app. |
-| **Bundled Node Runtime** | `resources/node-runtime/` | Placeholders (`.keep`); downloaded/populated at build | **OK** (Node.js MIT). |
-| **Bundled Python Runtime** | `scripts/setup-python-runtime.js` | Python Embeddable `3.11.9` (PSF License) | **OK** (permissive). |
-| **Bundled MinGit** | `scripts/setup-mingit.js` | PortableGit `2.47.1` (GPL-2.0) | **FLAG — Review**: Distributed as separate executable/tool (`resources/mingit`), not linked into Electron app; verify GPL-2.0 notice/source-offer compliance if shipped in Windows installer. |
+| **Dual-licensed devDeps** | `dompurify@3.4.17` (`MPL-2.0 OR Apache-2.0`), `jszip@3.10.2` (`MIT OR GPL-3.0-or-later`) | Dual | **Keep** (elect `Apache-2.0` and `MIT`). |
+| **Weak-copyleft transitive deps** | 12 `MPL-2.0` + 1 `EPL-2.0` packages in `package-lock.json` | `MPL-2.0` / `EPL-2.0` | **Keep** (unmodified transitive deps). |
+| **Unknown transitive deps** | `khroma@2.1.0`, `qrcode-terminal@0.12.0` (under `npm`), `spawn-command@0.0.2` | `UNKNOWN` | **Verify** upstream license or prune `npm` from `asar`. |
+| **Office Fonts** | `src/renderer/assets/office-fonts/` (Caladea, Carlito, Liberation, NotoSansSC) | `SIL OFL 1.1` / `Apache-2.0` | **Keep** (not MIT/Apache/BSD for OFL, but commercially redistributable with attribution in `resources/word-licenses/NOTICE.txt`). |
+| **Custom / Android Serif Fonts** | `src/renderer/assets/fonts/LobsterHomeSerif-Medium.woff2`, `apps/android/.../home_heading_sc_bold.otf` | Unclear / Noto Serif SC subset | **Decide**: Verify OFL provenance (`src/renderer/assets/fonts/sources.json`) or replace with standard system/OFL font. |
+| **Sample Videos** | `apps/android/app/src/androidTest/assets/portrait-preview.mp4`, `specs/features/artifacts/generated-video-share-web-demo/demo-video.mp4` | Internal upstream demo media | **Remove** before shipping mobile/demo bundles. |
+| **Bundled MinGit** | `scripts/setup-mingit.js` (PortableGit `2.47.1`) | `GPL-2.0` | **Decide**: Separate executable in `resources/mingit`; include GPL-2.0 notice + source offer in Windows installer if bundled. |
+| **Bundled Python** | `scripts/setup-python-runtime.js` (`3.11.9` embeddable) | `PSF-2.0` | **Keep** (permissive). |
