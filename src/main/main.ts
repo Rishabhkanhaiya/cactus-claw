@@ -282,6 +282,11 @@ import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AgentManager } from './agentManager';
 import { APP_ID, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
+import {
+  clearSecureAuthTokens,
+  getSecureAuthTokens,
+  saveSecureAuthTokens,
+} from './auth/secureTokenStore';
 import { buildCspDirectives } from './security/csp';
 import { openExternalSafely } from './security/externalUrl';
 import { sanitizeWebviewPreferences } from './security/webviewGuard';
@@ -5906,11 +5911,11 @@ if (!gotTheLock) {
    * Helper: Persist auth tokens into the kv store.
    */
   const saveAuthTokens = (accessToken: string, refreshToken: string) => {
-    getStore().set('auth_tokens', { accessToken, refreshToken });
+    saveSecureAuthTokens(getStore(), safeStorage, { accessToken, refreshToken });
   };
 
   const getAuthTokens = (): { accessToken: string; refreshToken: string } | null => {
-    return getStore().get<{ accessToken: string; refreshToken: string }>('auth_tokens') || null;
+    return getSecureAuthTokens(getStore(), safeStorage);
   };
 
   const captureAuthStateSnapshot = (): AuthStateSnapshot | null => {
@@ -5930,7 +5935,7 @@ if (!gotTheLock) {
   );
 
   const clearAuthTokens = () => {
-    getStore().delete('auth_tokens');
+    clearSecureAuthTokens(getStore());
   };
 
   const getEnterpriseAccountHeaders = (): Record<string, string> => (
