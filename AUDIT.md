@@ -6,6 +6,20 @@
 
 ---
 
+## 0. Tamper-Resistance & Server-Side Enforcement Boundary
+
+> **Important**: Client-side controls raise the cost of casual modification; they do **not** make the desktop binary impossible to reverse-engineer or bypass on a user-controlled machine. Every real security, billing, and quota boundary lives on `server/api`.
+
+| Layer | Enforced Where | What It Does | Remaining Gap |
+|---|---|---|---|
+| **Electron Fuses & ASAR Integrity** | Client (`scripts/fuses.cjs`) | Disables `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, and `--inspect`; forces loading from `app.asar` and verifies the embedded ASAR header SHA-256 at startup. | Attacker with OS-level admin/debugger access can still patch the binary and strip fuses/signatures locally. |
+| **OS Code Signing & Notarization** | Build/OS (`scripts/signingGuard.cjs`, `scripts/notarize.js`) | Signs Windows binaries (`CSC_LINK` + RFC 3161 timestamp) and signs + notarizes macOS builds (`notarytool`); fails release builds if missing. | Protects distribution authenticity; does not stop a user from running an unsigned local copy if OS Gatekeeper/SmartScreen is bypassed. |
+| **Renderer Hardening** | Client (`src/main/security/devToolsGuard.ts`, `webviewGuard.ts`, `preload.ts`) | Disables DevTools and inspect shortcuts in production (`CACTUS_ENABLE_DEVTOOLS=1` override for maintainer debugging); enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, and `contextBridge`-only IPC. | Does not stop external OS-level memory inspection. |
+| **Selective Obfuscation** | Build (`scripts/obfuscate-brand.cjs`) | Obfuscates only CactusClaw-added modules (`brand.js`, `auth`, `security`, `updates`, `cactusProxyConfig.js`) while keeping upstream LobsterAI code readable. | Obfuscation only slows static inspection; determined reverse engineers can deobfuscate JS. |
+| **Version & Build/ASAR Fingerprint** | **Server** (`server/api/integrity/middleware.ts`, `client_releases`, `tamper_audit_logs`) | Requires `x-cactus-version`, `x-cactus-build-hash`, `x-cactus-asar-hash`, and `x-cactus-device-id` on `/v1/*`; rejects old versions (`426`) and unknown/tampered hashes (`403` + abuse audit log) against server-published `client_releases`. | An attacker who extracts headers from a valid signed release and replays them from a custom script can mimic the fingerprint, which is why per-user auth, rate limits, spend caps, and Stripe billing remain strictly enforced server-side. |
+
+---
+
 ## 1. Outbound Network & External Domains
 
 ### NetEase / Youdao & Telemetry Endpoints

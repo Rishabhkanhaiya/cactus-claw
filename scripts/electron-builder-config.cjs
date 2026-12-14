@@ -7,6 +7,7 @@ const { BuildEnv, PackagingEnv } = require('./build-env.cjs');
 const { readBuildKeyfrom } = require('./build-keyfrom.cjs');
 const { configureMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');
 const { packagingEnv } = require('./codown-config.cjs');
+const { assertReleaseSigningEnv } = require('./signingGuard.cjs');
 
 if (process.env[PackagingEnv.OutputDir]) {
   config.directories = { ...config.directories, output: path.resolve(process.env[PackagingEnv.OutputDir]) };
@@ -111,14 +112,16 @@ for (const platformName of ['mac', 'win']) {
 // Resolve explicit signing options consistently for direct and codown builds.
 configureMacWebAuthnEntitlements(config, packagingEnv(path.join(__dirname, '..')));
 
-// Sign every Windows binary electron-builder produces (LobsterAI.exe, the
-// uninstaller, the installer) through the internal Youdao signing service,
-// not just the final Setup.exe: the unsigned inner exe is what security
-// software freezes on first execution. The hook skips with a warning when
-// YD_SIGN_* credentials are absent, so local packaging still works.
+// Configure standard Authenticode signing (CSC_LINK / CSC_KEY_PASSWORD) with
+// RFC 3161 timestamping. Fail release builds if signing credentials are absent.
+assertReleaseSigningEnv(process.platform);
+
 config.win = {
   ...config.win,
-  sign: path.join(__dirname, 'win-sign.cjs'),
+  rfc3161TimeStampServer:
+    (process.env.WIN_CSC_TIMESTAMP_SERVER || '').trim() || 'http://timestamp.digicert.com',
+  timeStampServer:
+    (process.env.WIN_CSC_TIMESTAMP_SERVER || '').trim() || 'http://timestamp.digicert.com',
 };
 
 delete config.extraResources;

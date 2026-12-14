@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getActiveClientFingerprintHeaders } from '../security/clientFingerprint';
 
 export interface PkcePair {
   codeVerifier: string;
@@ -37,7 +38,10 @@ export async function exchangePkceCode(
   const base = serverBaseUrl.replace(/\/+$/, '');
   const resp = await fetchImpl(`${base}/v1/auth/pkce/token`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...getActiveClientFingerprintHeaders(),
+    },
     body: JSON.stringify({
       code: input.code,
       codeVerifier: input.codeVerifier,

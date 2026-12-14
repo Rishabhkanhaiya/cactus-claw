@@ -1,4 +1,10 @@
 import crypto from 'crypto';
+import { hardenWindowDevTools, isDevToolsAllowed } from './security/devToolsGuard';
+import {
+  collectClientFingerprint,
+  installApiFingerprintInterceptor,
+  setActiveClientFingerprint,
+} from './security/clientFingerprint';
 import {
   app,
   BrowserWindow,
@@ -16349,7 +16355,7 @@ if (!gotTheLock) {
         webSecurity: true,
         preload: PRELOAD_PATH,
         backgroundThrottling: false,
-        devTools: isDev,
+        devTools: isDevToolsAllowed(isDev),
         spellcheck: false,
         webviewTag: true,
         enableWebSQL: false,
@@ -16363,6 +16369,7 @@ if (!gotTheLock) {
       enableLargerThanScreen: false,
     });
     const createdMainWindow = mainWindow;
+    hardenWindowDevTools(createdMainWindow, isDev);
     createdMainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
       if (!sanitizeWebviewPreferences(webPreferences, params.src)) {
         event.preventDefault();
@@ -16422,7 +16429,7 @@ if (!gotTheLock) {
       webPreferences.sandbox = true;
       webPreferences.webSecurity = true;
       webPreferences.plugins = false;
-      webPreferences.devTools = isDev;
+      webPreferences.devTools = isDevToolsAllowed(isDev);
       delete webPreferences.preload;
 
       if (isDshEmbedWebview) {
@@ -17015,6 +17022,22 @@ if (!gotTheLock) {
     await app.whenReady();
     profiler.measure('app.whenReady');
     console.log('[Main] initApp: app is ready');
+
+    const clientFingerprint = collectClientFingerprint({
+      version: app.getVersion(),
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      distElectronDir: path.join(__dirname, '..'),
+      userDataDir: app.getPath('userData'),
+    });
+    setActiveClientFingerprint(clientFingerprint);
+    if (process.env.CACTUS_SERVER_BASE_URL) {
+      installApiFingerprintInterceptor(
+        session.defaultSession,
+        process.env.CACTUS_SERVER_BASE_URL,
+        clientFingerprint,
+      );
+    }
 
     // Immutable Vite deps cached before vite.config.ts switched them to no-cache
     // can stop the dev renderer from mounting. One-time; awaited before any window.

@@ -9,6 +9,9 @@ const { ensurePortablePythonRuntime, checkRuntimeHealth } = require('./setup-pyt
 const { configureBetterSqlite3Payload } = require('./better-sqlite3-payload.cjs');
 const { configureWindowsSkillsPayload } = require('./skill-payload.cjs');
 const { prepareMacSkills, verifyPackagedMacSkills } = require('./skill-mac-dependencies.cjs');
+const { applyCactusFuses } = require('./fuses.cjs');
+const { obfuscateBrandOutputs } = require('./obfuscate-brand.cjs');
+const { generateBuildFingerprint } = require('./generate-build-fingerprint.cjs');
 
 const HEAVY_PRUNED_PACKAGES = [
   '@deepseek-ai/libreoffice-kit-darwin-arm64',
@@ -439,6 +442,10 @@ function writeWindowsPayloadSizeFragment(context) {
 }
 
 async function beforePack(context) {
+  const projectDir = path.join(__dirname, '..');
+  const distElectronDir = path.join(projectDir, 'dist-electron');
+  obfuscateBrandOutputs(distElectronDir);
+  generateBuildFingerprint(projectDir, distElectronDir);
   configureBetterSqlite3Payload(context);
   ensureBundledDshRuntime(context);
   if (isMacTarget(context)) {
@@ -490,6 +497,8 @@ async function afterPack(context) {
       console.warn(`[electron-builder-hooks] App not found at ${appPath}, skipping macOS post-pack steps`);
     }
   }
+
+  await applyCactusFuses(context);
 }
 
 module.exports = {

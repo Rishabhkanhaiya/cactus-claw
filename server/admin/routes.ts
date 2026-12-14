@@ -22,6 +22,29 @@ export interface AdminAuditLogRow {
   createdAt: string;
 }
 
+export interface ClientReleaseRow {
+  id: string;
+  version: string;
+  platform: string;
+  buildHash: string;
+  asarHash: string;
+  status: 'active' | 'deprecated' | 'revoked';
+  createdAt: string;
+}
+
+export interface TamperLogRow {
+  id: string;
+  userId: string;
+  ipAddress: string;
+  deviceId: string;
+  clientVersion: string;
+  buildHash: string;
+  asarHash: string;
+  reason: string;
+  path: string;
+  createdAt: string;
+}
+
 export interface AdminStore {
   listUsers(limit?: number): Promise<AdminUserRow[]>;
   updateUserPlan(userId: string, plan: 'free' | 'pro' | 'team'): Promise<AdminUserRow | null>;
@@ -33,6 +56,14 @@ export interface AdminStore {
     metadata?: Record<string, unknown>;
   }): Promise<void>;
   listAuditLogs(limit?: number): Promise<AdminAuditLogRow[]>;
+  publishRelease?(input: {
+    version: string;
+    platform: string;
+    buildHash: string;
+    asarHash: string;
+    status: 'active' | 'deprecated' | 'revoked';
+  }): Promise<ClientReleaseRow>;
+  listTamperLogs?(limit?: number): Promise<TamperLogRow[]>;
 }
 
 export class PgAdminStore implements AdminStore {
@@ -137,6 +168,75 @@ export class PgAdminStore implements AdminStore {
       createdAt: new Date(r.created_at).toISOString(),
     }));
   }
+
+  async publishRelease(input: {
+    version: string;
+    platform: string;
+    buildHash: string;
+    asarHash: string;
+    status: 'active' | 'deprecated' | 'revoked';
+  }): Promise<ClientReleaseRow> {
+    const id = crypto.randomUUID();
+    const res = await this.pool.query<{
+      id: string;
+      version: string;
+      platform: string;
+      build_hash: string;
+      asar_hash: string;
+      status: 'active' | 'deprecated' | 'revoked';
+      created_at: Date;
+    }>(
+      `INSERT INTO client_releases (id, version, platform, build_hash, asar_hash, status)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (version, platform, build_hash, asar_hash)
+       DO UPDATE SET status = EXCLUDED.status
+       RETURNING id, version, platform, build_hash, asar_hash, status, created_at`,
+      [id, input.version, input.platform, input.buildHash, input.asarHash, input.status],
+    );
+    const row = res.rows[0];
+    return {
+      id: row.id,
+      version: row.version,
+      platform: row.platform,
+      buildHash: row.build_hash,
+      asarHash: row.asar_hash,
+      status: row.status,
+      createdAt: new Date(row.created_at).toISOString(),
+    };
+  }
+
+  async listTamperLogs(limit = 50): Promise<TamperLogRow[]> {
+    const res = await this.pool.query<{
+      id: string;
+      user_id: string;
+      ip_address: string;
+      device_id: string;
+      client_version: string;
+      build_hash: string;
+      asar_hash: string;
+      reason: string;
+      path: string;
+      created_at: Date;
+    }>(
+      `SELECT id, user_id, ip_address, device_id, client_version, build_hash, asar_hash, reason, path, created_at
+       FROM tamper_audit_logs
+       ORDER BY created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      ipAddress: r.ip_address,
+      deviceId: r.device_id,
+      clientVersion: r.client_version,
+      buildHash: r.build_hash,
+      asarHash: r.asar_hash,
+      reason: r.reason,
+      path: r.path,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
 }
 
 function normalizeIp(ip: string): string {
@@ -172,6 +272,14 @@ const updatePlanParamsSchema = z.object({
 
 const updatePlanBodySchema = z.object({
   plan: z.enum(['free', 'pro', 'team']),
+});
+
+const publishReleaseBodySchema = z.object({
+  version: z.string().trim().min(1).max(64),
+  platform: z.enum(['win32', 'darwin', 'linux', 'all']).default('all'),
+  buildHash: z.string().trim().regex(/^[a-f0-9]{64}$/),
+  asarHash: z.string().trim().regex(/^[a-f0-9]{64}$/),
+  status: z.enum(['active', 'deprecated', 'revoked']).default('active'),
 });
 
 export interface AdminRouteDeps {
@@ -261,6 +369,36 @@ export async function registerAdminRoutes(
     }
 
     const logs = await deps.store.listAuditLogs(query.data.limit ?? 50);
+    return reply.send({ logs });
+  });
+
+  app.post('/admin/releases', async (req, reply) => {
+    const body = publishReleaseBodySchema.safeParse(req.body);
+    if (!body.success || !deps.store.publishRelease) {
+      return reply.status(400).send({ error: 'Invalid release manifest payload' });
+    }
+    const adminEmail =
+      typeof req.headers['x-admin-email'] === 'string' && req.headers['x-admin-email'].trim()
+        ? req.headers['x-admin-email'].trim()
+        : 'release-ci@internal';
+
+    const release = await deps.store.publishRelease(body.data);
+    await deps.store.recordAuditLog({
+      adminEmail,
+      action: 'admin.release.publish',
+      ipAddress: normalizeIp(req.ip),
+      metadata: { version: release.version, platform: release.platform, status: release.status },
+    });
+
+    return reply.status(201).send({ release });
+  });
+
+  app.get('/admin/tamper-logs', async (req, reply) => {
+    const query = limitQuerySchema.safeParse(req.query);
+    if (!query.success || !deps.store.listTamperLogs) {
+      return reply.status(400).send({ error: 'Invalid query parameters' });
+    }
+    const logs = await deps.store.listTamperLogs(query.data.limit ?? 50);
     return reply.send({ logs });
   });
 }
