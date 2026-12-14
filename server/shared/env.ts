@@ -17,6 +17,8 @@ const EnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_PRO: z.string().optional(),
   STRIPE_PRICE_TEAM: z.string().optional(),
+  ADMIN_API_SECRET: z.string().min(32).optional(),
+  ADMIN_ALLOWED_IPS: z.string().default('127.0.0.1,::1,::ffff:127.0.0.1'),
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;

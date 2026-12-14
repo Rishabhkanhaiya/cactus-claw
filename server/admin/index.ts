@@ -3,6 +3,7 @@ import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
+import { PgAdminStore, registerAdminRoutes } from './routes.js';
 
 async function main(): Promise<void> {
   const env = loadEnv();
@@ -19,6 +20,12 @@ async function main(): Promise<void> {
       const pong = await redis.ping();
       if (pong !== 'PONG') throw new Error(`Unexpected Redis PING response: ${pong}`);
     },
+  });
+
+  await registerAdminRoutes(app, {
+    store: new PgAdminStore(pool),
+    adminApiSecret: env.ADMIN_API_SECRET,
+    allowedIps: env.ADMIN_ALLOWED_IPS,
   });
 
   const shutdown = async () => {
