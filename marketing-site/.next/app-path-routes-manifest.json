@@ -1,0 +1,16 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/legal/notice/page": "/legal/notice",
+  "/legal/terms/page": "/legal/terms",
+  "/legal/dpa/page": "/legal/dpa",
+  "/pricing/page": "/pricing",
+  "/download/page": "/download",
+  "/status/page": "/status",
+  "/security/page": "/security",
+  "/docs/page": "/docs",
+  "/solutions/page": "/solutions",
+  "/page": "/",
+  "/legal/privacy/page": "/legal/privacy",
+  "/product/page": "/product",
+  "/demo/page": "/demo"
+}
