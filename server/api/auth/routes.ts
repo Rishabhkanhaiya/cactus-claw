@@ -317,4 +317,55 @@ export async function registerAuthRoutes(app: FastifyInstance, opts: AuthRoutesO
     if (!revoked) return reply.code(404).send({ error: 'session_not_found' });
     return { revoked: true };
   });
+
+  app.post('/v1/auth/desktop-code', async (req, reply) => {
+    const claims = await authenticateRequest(req, reply, opts.sessionSecret);
+    if (!claims) return;
+    const code = generateOpaqueToken(24);
+    await opts.store.createPkceCode({
+      codeHash: hashToken(code),
+      userId: claims.sub,
+      codeChallenge: 'desktop-loopback',
+      redirectUri: 'http://127.0.0.1/auth/callback',
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      usedAt: null,
+    });
+    return { code };
+  });
+
+  app.post('/api/auth/exchange', async (req, reply) => {
+    const body = (req.body ?? {}) as { authCode?: string };
+    const authCode = typeof body.authCode === 'string' ? body.authCode.trim() : '';
+    if (!authCode) {
+      return reply.code(400).send({ code: 400, message: 'Missing authCode' });
+    }
+    const record = await opts.store.consumePkceCode(hashToken(authCode));
+    if (!record || record.codeChallenge !== 'desktop-loopback') {
+      return reply.code(400).send({ code: 400, message: 'Invalid or expired authCode' });
+    }
+    const user = await opts.store.findUserById(record.userId);
+    if (!user) {
+      return reply.code(401).send({ code: 401, message: 'User not found' });
+    }
+    const tokens = await issueSessionTokens(opts.store, user, opts.sessionSecret, req, 'Desktop');
+    const plan = (user as { plan?: string }).plan ?? 'free';
+    return {
+      code: 0,
+      data: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          nickname: user.email.split('@')[0],
+          role: user.role,
+          plan,
+        },
+        quota: {
+          plan,
+          status: 'active',
+        },
+      },
+    };
+  });
 }

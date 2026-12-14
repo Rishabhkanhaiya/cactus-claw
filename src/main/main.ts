@@ -9146,8 +9146,9 @@ if (!gotTheLock) {
     await Promise.all([stopAuthLocalCallback(), authLoginAttempt.waitForExchange()]);
     const isCurrent = () => authLoginAttempt.isCurrent(generation);
     if (!isCurrent()) return { success: false, reason: AuthLoginFailureReason.Cancelled };
+    const configuredBase = getServerApiBaseUrl();
     return openBrowserLogin({
-      baseUrl: loginUrl || `${getServerApiBaseUrl()}/login`,
+      baseUrl: configuredBase ? `${configuredBase}/portal#/login` : (loginUrl || `${configuredBase}/login`),
       openExternal: url => shell.openExternal(url),
       isCurrent,
       startLocalCallback: () => startAuthLocalCallback({

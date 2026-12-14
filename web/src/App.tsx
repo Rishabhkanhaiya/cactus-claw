@@ -100,6 +100,24 @@ export default function App() {
     }
   }, [page, token]);
 
+  const isPortal = page === 'portal';
+  const desktopState = hashParams.get('state') || '';
+
+  async function completeDesktopHandoff(accessToken: string) {
+    if (!safeDesktopRedirect) return;
+    const codeResp = await fetch('/v1/auth/desktop-code', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    const codeData = await codeResp.json().catch(() => ({}));
+    if (codeResp.ok && codeData.code) {
+      const target = new URL(safeDesktopRedirect);
+      target.searchParams.set('code', codeData.code);
+      if (desktopState) target.searchParams.set('state', desktopState);
+      window.location.href = target.toString();
+    }
+  }
+
   async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
     setAuthMsg('');
@@ -119,6 +137,9 @@ export default function App() {
       localStorage.setItem('cactus_web_token', data.accessToken);
       setToken(data.accessToken);
       setAuthMsg('Signed in.');
+      if (safeDesktopRedirect) {
+        await completeDesktopHandoff(data.accessToken);
+      }
     } else {
       setAuthMsg('Account created! You can now sign in.');
       setAuthMode('login');
@@ -151,9 +172,6 @@ export default function App() {
       setAuthMsg('Account deleted.');
     }
   }
-
-  const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || window.location.search);
-  const safeDesktopRedirect = isSafeLoopbackRedirect(hashParams.get('redirect_uri'));
 
   return (
     <>
@@ -303,6 +321,11 @@ export default function App() {
                   </>
                 ) : <p className="muted">Loading account...</p>}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                  {safeDesktopRedirect && (
+                    <button className="btn btn-primary" onClick={() => void completeDesktopHandoff(token)}>
+                      Continue to CactusClaw Desktop
+                    </button>
+                  )}
                   <button className="btn" onClick={handleExport}>Export My Data (JSON)</button>
                   <button className="btn" onClick={() => { localStorage.removeItem('cactus_web_token'); setToken(''); setAccount(null); }}>Sign Out</button>
                   <button className="btn btn-danger" onClick={handleDeleteAccount}>Delete Account</button>
