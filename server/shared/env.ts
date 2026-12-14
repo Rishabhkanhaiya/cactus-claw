@@ -10,6 +10,9 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().url('REDIS_URL must be a valid Redis connection URL'),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
   INTERNAL_API_SECRET: z.string().min(32, 'INTERNAL_API_SECRET must be at least 32 characters'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;

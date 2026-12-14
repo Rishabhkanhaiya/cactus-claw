@@ -5,6 +5,8 @@ import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { PgAuthStore } from './auth/store.js';
+import { registerProxyRoutes } from './proxy/routes.js';
+import { PgProxyStore } from './proxy/store.js';
 
 async function main(): Promise<void> {
   const env = loadEnv();
@@ -26,6 +28,16 @@ async function main(): Promise<void> {
   await registerAuthRoutes(app, {
     store: new PgAuthStore(pool),
     sessionSecret: env.SESSION_SECRET,
+  });
+
+  await registerProxyRoutes(app, {
+    store: new PgProxyStore(pool),
+    sessionSecret: env.SESSION_SECRET,
+    providerKeys: {
+      anthropic: env.ANTHROPIC_API_KEY,
+      openai: env.OPENAI_API_KEY,
+      gemini: env.GEMINI_API_KEY,
+    },
   });
 
   const shutdown = async () => {
