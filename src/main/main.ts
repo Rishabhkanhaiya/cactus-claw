@@ -2419,6 +2419,15 @@ let lastAuthGateSessionChangeReason: AuthSessionChangeReason | null = null;
 let authGateLifecycle: AuthGateLifecycleCoordinator | null = null;
 
 const getAuthAccessState = (): AuthAccessState => {
+  const serverAuthEnabled = Boolean(process.env.CACTUS_SERVER_BASE_URL);
+  if (!serverAuthEnabled) {
+    return {
+      policy: resolvedAuthAccessPolicy,
+      loginRequired: false,
+      blocked: false,
+      reason: null,
+    };
+  }
   if (!store) {
     const loginRequired = resolvedAuthAccessPolicy === AuthAccessPolicy.LoginRequired;
     return {

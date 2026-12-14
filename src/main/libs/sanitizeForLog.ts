@@ -92,9 +92,12 @@ export function serializeForLog(value: unknown, maxChars = LOG_PREVIEW_MAX_CHARS
 // Usage-analytics beacons are fire-and-forget and arrive dozens to hundreds of
 // times a day; the reporter already writes its own one-line trace per event,
 // so the generic request/response logging would only duplicate it.
-const ANALYTICS_ENDPOINT = new URL(LogReporterEndpoint.YoudaoAnalyzer);
+const ANALYTICS_ENDPOINT = LogReporterEndpoint.YoudaoAnalyzer
+  ? new URL(LogReporterEndpoint.YoudaoAnalyzer)
+  : null;
 
 export function isAnalyticsEndpointUrl(value: string): boolean {
+  if (!ANALYTICS_ENDPOINT) return false;
   try {
     const url = new URL(value);
     return url.origin === ANALYTICS_ENDPOINT.origin && url.pathname === ANALYTICS_ENDPOINT.pathname;

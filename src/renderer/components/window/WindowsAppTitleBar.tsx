@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 
+import { BRAND } from '../../../brand';
+
 import { SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME } from '../agentSidebar/sidebarHeaderTooltip';
 import SidebarTaskSearchButton from '../agentSidebar/SidebarTaskSearchButton';
 import ComposeIcon from '../icons/ComposeIcon';
@@ -82,7 +84,7 @@ const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
             className="h-4 w-4 max-w-none shrink-0"
           />
           <span className={`${isSidebarCollapsed ? 'hidden' : 'min-w-0 truncate'} text-sm font-medium text-foreground`}>
-            LobsterAI
+            {BRAND.name}
           </span>
         </div>
         {(onToggleSidebar || onSearch || onNewChat || updateBadge) && (

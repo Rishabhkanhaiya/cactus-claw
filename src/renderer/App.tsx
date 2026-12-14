@@ -2263,6 +2263,7 @@ const App: React.FC = () => {
             <FirstRunLoginIntroduction
               forced
               gateReason={authGate.reason}
+              onContinueAsGuest={handleFirstRunGuest}
             />
           )}
         </div>

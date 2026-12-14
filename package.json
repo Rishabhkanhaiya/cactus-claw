@@ -1,9 +1,9 @@
 {
   "name": "cactus-claw",
-  "description": "Cactus Claw Desktop AI Assistant",
+  "description": "CactusClaw Desktop AI Assistant",
   "private": true,
   "author": {
-    "name": "Cactus Claw",
+    "name": "CactusClaw",
     "email": "support@cactusclaw.example.com"
   },
   "license": "MIT",

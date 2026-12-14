@@ -36,6 +36,12 @@ Every modification to an upstream file from `netease-youdao/LobsterAI` must be r
 | `dsh-bundles/lobsterai-channels/plugins/channel-registry.mjs` | Phase 4 | Remove Feishu, Weixin, DingTalk, WeCom, QQ, POPO drivers | Deleted corresponding `drivers/*.mjs` files |
 | `package.json` | Phase 4 | Remove `@larksuiteoapi/node-sdk` and `@wecom/wecom-aibot-sdk` | — |
 | `SKILLs/skills.config.json` | Phase 4 | Remove China-only skills (`baidu-drive`, `pkulaw`, `connector-*`) | Deleted corresponding `SKILLs/` directories |
+| `src/renderer/services/wecomBotAuthorization.ts` | Phase 4 | Stub removed WeCom SDK call | Removed `@wecom/wecom-aibot-sdk` import |
+| `src/main/im/imGatewayManager.ts` | Phase 4 | Stub removed Feishu SDK dynamic imports | Removed `@larksuiteoapi/node-sdk` imports |
+| `src/main/libs/sanitizeForLog.ts` | Phase 4 | Guard `ANALYTICS_ENDPOINT` when `LogReporterEndpoint.YoudaoAnalyzer` is empty | Prevents startup `Invalid URL` error |
+| `src/main/main.ts` | Phase 4 | Bypass NetEase first-run login gate when `CACTUS_SERVER_BASE_URL` is unset | Re-enabled in Phase 10 |
+| `src/renderer/App.tsx`, `src/renderer/components/login/FirstRunLoginIntroduction.tsx` | Phase 4 | Add "Enter as Admin (Local Mode)" bypass and `BRAND` name/terms URL | — |
+| `src/renderer/components/window/WindowsAppTitleBar.tsx`, `src/renderer/components/cowork/ChatLoginExperienceModal.tsx` | Phase 3 | Replace remaining `LobsterAI` UI strings with `BRAND.name` (`CactusClaw`) | — |
 
 ## Rules
 1. Put new code in new folders (`src/main/<brand>/`, `src/renderer/<brand>/`, `server/`) whenever possible.

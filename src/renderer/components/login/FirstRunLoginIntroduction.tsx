@@ -2,6 +2,7 @@ import { CloudIcon, ComputerDesktopIcon, KeyIcon, SparklesIcon } from '@heroicon
 import { AuthGateReason } from '@shared/auth/constants';
 import React, { useEffect, useState } from 'react';
 
+import { BRAND } from '../../../brand';
 import { authService } from '../../services/auth';
 import { i18nService } from '../../services/i18n';
 import { reportOnboardingAction } from '../../services/onboardingAnalytics';
@@ -9,7 +10,7 @@ import ChatLoginExperienceModal from '../cowork/ChatLoginExperienceModal';
 import BrowserLoginWaitPanel from './BrowserLoginWaitPanel';
 import { useBrowserLoginSession } from './useBrowserLoginSession';
 
-const SERVICE_TERMS_URL = 'https://c.youdao.com/dict/hardware/lobsterai/lobsterai_service.html';
+const SERVICE_TERMS_URL = BRAND.termsUrl;
 
 interface FirstRunLoginIntroductionProps {
   onContinueAsGuest?: () => Promise<void>;
@@ -121,7 +122,21 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
       dismissOnBackdrop={false}
       allowEscape={!forced || session !== null}
     >
-      {session ? <BrowserLoginWaitPanel session={session} onRetry={start} onCancel={cancel} /> : !forced && showGuest ? (
+      {session ? (
+        <div className="login-first-run-panel">
+          <BrowserLoginWaitPanel session={session} onRetry={start} onCancel={cancel} />
+          {onContinueAsGuest && (
+            <button
+              type="button"
+              className="login-first-run-text mt-2"
+              disabled={continuing}
+              onClick={() => { void continueAsGuest(); }}
+            >
+              {continuing ? t('loading') : 'Enter as Admin (Local Mode)'}
+            </button>
+          )}
+        </div>
+      ) : !forced && showGuest ? (
         <div className="login-first-run-panel" data-testid="first-run-guest">
           <div>
             <p className="login-first-run-eyebrow">{t('firstRunGuestEyebrow')}</p>
@@ -148,7 +163,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
             <div className="login-introduction-glow" aria-hidden="true" />
             <p className="login-first-run-eyebrow">{t('chatLoginExperienceTitlePrefix')}</p>
             <h1 className="login-introduction-brand flex items-center gap-2 font-semibold tracking-[-1px]">
-              LobsterAI<img src="logo.png" alt="" width={28} height={28} className="shrink-0 rounded-lg" draggable={false} />
+              {BRAND.name}<img src="logo.png" alt="" width={28} height={28} className="shrink-0 rounded-lg" draggable={false} />
             </h1>
             <p className="login-first-run-description">{t('firstRunLoginDescription')}</p>
           </div>
@@ -163,6 +178,16 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
           </div>
           <div className="login-first-run-actions">
             <button type="button" className="login-first-run-primary" onClick={start}>{t('firstRunLoginStart')}</button>
+            {onContinueAsGuest && (
+              <button
+                type="button"
+                className="login-first-run-secondary"
+                disabled={continuing}
+                onClick={() => { void continueAsGuest(); }}
+              >
+                {continuing ? t('loading') : 'Enter as Admin (Local Mode)'}
+              </button>
+            )}
             <p className="login-first-run-note text-center">{t('firstRunBrowserHandoffHint')}</p>
           </div>
           {agreement}

@@ -4,14 +4,14 @@
  * should be imported from this module.
  */
 export const BRAND = {
-  name: 'Cactus Claw',
+  name: 'CactusClaw',
   slug: 'cactus-claw',
   appId: 'com.cactusclaw.app',
   executableName: 'CactusClaw',
   protocol: 'cactusclaw',
-  userDataDirName: 'Cactus Claw',
+  userDataDirName: 'CactusClaw',
   dbFilename: 'cactusclaw.sqlite',
-  copyright: 'Copyright (c) 2026 Cactus Claw. Based on LobsterAI (MIT, NetEase Youdao).',
+  copyright: 'Copyright (c) 2026 CactusClaw. Based on LobsterAI (MIT, NetEase Youdao).',
   contactEmail: 'support@cactusclaw.example.com',
   websiteUrl: 'https://cactusclaw.example.com',
   docsUrl: 'https://docs.cactusclaw.example.com',

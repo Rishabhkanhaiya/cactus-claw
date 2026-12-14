@@ -1277,9 +1277,10 @@ export class IMGatewayManager extends EventEmitter {
       return { platform, testedAt, verdict: 'fail', checks };
     }
 
-    // Check 2: Auth probe via Feishu API
+    // Check 2: Auth probe via Feishu API (removed in Phase 4)
     try {
-      const Lark = await import('@larksuiteoapi/node-sdk');
+      throw new Error('Feishu channel has been removed.');
+      const Lark: any = null;
       const domain = this.resolveFeishuDomain(fsConfig.domain, Lark);
       const client = new Lark.Client({
         appId: fsConfig.appId,
@@ -2209,7 +2210,8 @@ export class IMGatewayManager extends EventEmitter {
       if (!fsInst) {
         throw new Error(t('imConfigIncomplete'));
       }
-      const Lark = await import('@larksuiteoapi/node-sdk');
+      throw new Error('Feishu channel has been removed.');
+      const Lark: any = null;
       const domain = this.resolveFeishuDomain(fsInst.domain, Lark);
       const client = new Lark.Client({
         appId: fsInst.appId,
