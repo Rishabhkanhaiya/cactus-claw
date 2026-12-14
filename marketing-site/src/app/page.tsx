@@ -1,138 +1,100 @@
 import Link from 'next/link';
-import { ArrowRight, KeyRound, ShieldCheck, Cpu, Layers, Play } from 'lucide-react';
-import { AppWindowPreview } from '@/components/AppWindowPreview';
+import { ArrowRight, KeyRound, ShieldCheck, Cpu, Layers } from 'lucide-react';
 import { ComparisonSection } from '@/components/ComparisonSection';
 import { FaqAccordion } from '@/components/FaqAccordion';
-import { SITE_CONFIG } from '@/lib/siteConfig';
+import { HeroSection } from '@/components/HeroSection';
+import { ScreenshotFrame } from '@/components/ScreenshotFrame';
 
 export default function HomePage() {
   return (
     <>
-      {/* Asymmetric Split Hero */}
-      <section className="relative overflow-hidden border-b border-[#222C3C]">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 lg:grid-cols-12 lg:py-24">
-          <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1 font-mono text-xs font-medium text-[#FCD34D]">
-              Desktop AI Workspace • Multi-Tenant SaaS
-            </span>
-            <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-[#F5F7FA] sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
-              Ship real work from your desktop —{' '}
-              <span className="text-[#22C55E]">without leaking keys or prompts.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#B4C0D0] sm:text-lg">
-              CactusClaw runs autonomous coding, document, and research workflows inside a hardened desktop app backed by your own server-side AI proxy, OS keychain auth, and signed releases.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                href="/download"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#22C55E] px-5 py-3 text-sm font-semibold text-[#052E16] transition-colors hover:bg-[#4ADE80]"
-              >
-                Download CactusClaw <ArrowRight className="h-4 w-4" />
-              </Link>
-              <a
-                href={SITE_CONFIG.portalUrl}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#222C3C] bg-[#11161F] px-5 py-3 text-sm font-semibold text-[#F5F7FA] transition-colors hover:border-[#37465E]"
-              >
-                Create Free Account
-              </a>
-              <Link
-                href="/demo"
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-[#B4C0D0] hover:text-[#F5F7FA]"
-              >
-                <Play className="h-4 w-4 text-[#F59E0B]" /> Watch walkthrough
-              </Link>
+      <HeroSection />
+
+      {/* Architecture Bento (#FFFFFF) */}
+      <section className="border-t border-[#E7E9E4] bg-white py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#1E8E4F]">
+                Architecture
+              </p>
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#14171A] sm:text-4xl">
+                Built to keep secrets off your laptop.
+              </h2>
+            </div>
+            <Link href="/product" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E8E4F] hover:underline">
+              Explore product <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-12">
+            <div className="rounded-xl border border-[#E7E9E4] bg-[#FAFAF8] p-7 shadow-[0_1px_3px_rgba(20,23,26,0.05)] transition-transform duration-150 hover:-translate-y-0.5 md:col-span-7">
+              <KeyRound className="h-5 w-5 text-[#1E8E4F]" />
+              <h3 className="mt-4 text-lg font-semibold text-[#14171A]">
+                Server-Side Model Proxy
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#5B6168]">
+                Stream frontier models through your account quota with hard monthly spend caps.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E9E4] bg-white p-7 shadow-[0_1px_3px_rgba(20,23,26,0.05)] transition-transform duration-150 hover:-translate-y-0.5 md:col-span-5">
+              <ShieldCheck className="h-5 w-5 text-[#C2592B]" />
+              <h3 className="mt-4 text-lg font-semibold text-[#14171A]">
+                Zero Prompt Storage
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#5B6168]">
+                We meter token counts and cost only, never prompt or response text.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E9E4] bg-white p-7 shadow-[0_1px_3px_rgba(20,23,26,0.05)] transition-transform duration-150 hover:-translate-y-0.5 md:col-span-5">
+              <Cpu className="h-5 w-5 text-[#C2592B]" />
+              <h3 className="mt-4 text-lg font-semibold text-[#14171A]">
+                Tamper-Checked Binaries
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#5B6168]">
+                Electron Fuses and ASAR hashes verify every release before the API responds.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E7E9E4] bg-[#FAFAF8] p-7 shadow-[0_1px_3px_rgba(20,23,26,0.05)] transition-transform duration-150 hover:-translate-y-0.5 md:col-span-7">
+              <Layers className="h-5 w-5 text-[#1E8E4F]" />
+              <h3 className="mt-4 text-lg font-semibold text-[#14171A]">
+                Sandboxed Local Skills
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#5B6168]">
+                Run file edits and scheduled jobs inside explicit folder permissions.
+              </p>
             </div>
           </div>
-
-          <div className="lg:col-span-6">
-            <AppWindowPreview />
-          </div>
         </div>
       </section>
 
-      {/* Varied-Span Bento Feature Grid */}
-      <section className="mx-auto max-w-7xl px-6 py-20">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#22C55E]">
-              Architecture
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F7FA] sm:text-4xl">
-              Designed for commercial teams from day one.
-            </h2>
-          </div>
-          <Link href="/product" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#22C55E] hover:text-[#4ADE80]">
-            Explore full product <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-10 grid gap-5 md:grid-cols-12">
-          <div className="rounded-xl border border-[#222C3C] bg-[#11161F] p-7 md:col-span-7">
-            <KeyRound className="h-6 w-6 text-[#22C55E]" />
-            <h3 className="mt-4 font-display text-xl font-bold text-[#F5F7FA]">
-              Server-Side AI Key Custody &amp; Streaming Proxy
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#B4C0D0]">
-              Customers never bring or see provider API keys. Every streaming SSE request routes through your authenticated API proxy with per-plan model allow-lists, RPM rate limits, and hard monthly spend caps.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#222C3C] bg-[#11161F] p-7 md:col-span-5">
-            <ShieldCheck className="h-6 w-6 text-[#F59E0B]" />
-            <h3 className="mt-4 font-display text-xl font-bold text-[#F5F7FA]">
-              Zero Prompt Logging
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#B4C0D0]">
-              Postgres metering records token counts, model ID, and cost cents per request — never prompt or response bodies.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#222C3C] bg-[#11161F] p-7 md:col-span-5">
-            <Cpu className="h-6 w-6 text-[#F59E0B]" />
-            <h3 className="mt-4 font-display text-xl font-bold text-[#F5F7FA]">
-              Tamper-Resistant Desktop Binary
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#B4C0D0]">
-              Electron Fuses, ASAR integrity hashing, OS keychain token storage, and server-verified build fingerprints.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#222C3C] bg-[#11161F] p-7 md:col-span-7">
-            <Layers className="h-6 w-6 text-[#22C55E]" />
-            <h3 className="mt-4 font-display text-xl font-bold text-[#F5F7FA]">
-              Sandboxed Local Skills &amp; Scheduled Tasks
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#B4C0D0]">
-              Run local workspace agents, isolated browser previews, and recurring scheduled workflows without exposing raw Node APIs to renderers.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Full-Bleed Demo Band */}
-      <section className="border-y border-[#222C3C] bg-[#11161F]">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-20 lg:grid-cols-12">
+      {/* Walkthrough Band (#F2F3EF) */}
+      <section className="border-t border-[#E7E9E4] bg-[#F2F3EF] py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#F59E0B]">
-              Product Walkthrough
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#C2592B]">
+              Walkthrough
             </p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F7FA]">
-              See the desktop-to-server flow end to end.
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#14171A]">
+              From browser sign-in to local execution.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#B4C0D0]">
-              From PKCE browser sign-in and OS keychain storage to streaming AI execution and live usage metering — inspect every step before installing.
+            <p className="mt-3 text-sm leading-relaxed text-[#5B6168]">
+              Sign in once via your OS keychain, then run tasks directly inside your project.
             </p>
-            <div className="mt-6 flex gap-3">
-              <Link href="/demo" className="rounded-lg bg-[#F59E0B] px-4 py-2.5 text-sm font-semibold text-[#090C10] hover:bg-[#FBBF24]">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/demo" className="inline-flex h-10 items-center rounded-lg bg-[#1E8E4F] px-4 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#17723F]">
                 Open Full Demo
               </Link>
-              <Link href="/solutions" className="rounded-lg border border-[#222C3C] px-4 py-2.5 text-sm font-semibold text-[#F5F7FA] hover:bg-[#18202C]">
+              <Link href="/solutions" className="inline-flex h-10 items-center rounded-lg border border-[#E7E9E4] bg-white px-4 text-sm font-semibold text-[#14171A] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#FAFAF8]">
                 View Use Cases
               </Link>
             </div>
           </div>
           <div className="lg:col-span-7">
-            <AppWindowPreview compact />
+            <ScreenshotFrame title="Walkthrough Recording" caption="Product screenshot — pending" />
           </div>
         </div>
       </section>
