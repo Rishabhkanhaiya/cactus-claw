@@ -131,7 +131,7 @@ async function callGemini(body) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(60000),
     });
     if ((resp.status === 429 || resp.status === 503) && attempt < 3) {
       await new Promise((r) => setTimeout(r, backoffs[attempt]));
@@ -159,9 +159,33 @@ const RESEARCH_TOOLS = [
           required: ['query'],
         },
       },
+      {
+        name: 'web_fetch',
+        description: 'Fetch a known URL and return its plain text content (truncated at 12KB) to verify facts.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            url: { type: 'STRING' },
+          },
+          required: ['url'],
+        },
+      },
     ],
   },
 ];
+
+async function runWebFetch(url) {
+  const resp = await fetch(url, {
+    headers: { 'user-agent': 'CactusClaw-Research/1.0' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status} fetching ${url}`);
+  }
+  const html = await resp.text();
+  const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return { url, content: text.slice(0, 12000), truncated: text.length > 12000 };
+}
 
 async function runTavilySearch(query) {
   const resp = await fetch('https://api.tavily.com/search', {
@@ -275,7 +299,9 @@ async function runSingleTask(task, runIndex) {
             const { name, args } = part.functionCall;
             let result;
             try {
-              result = name === 'tavily_search' ? await runTavilySearch(args?.query || '') : { error: `Unknown tool: ${name}` };
+              if (name === 'tavily_search') result = await runTavilySearch(args?.query || '');
+              else if (name === 'web_fetch') result = await runWebFetch(args?.url || '');
+              else result = { error: `Unknown tool: ${name}` };
             } catch (err) {
               result = { error: err instanceof Error ? err.message : String(err) };
             }
@@ -296,7 +322,7 @@ async function runSingleTask(task, runIndex) {
         task.category === 'Excel'
           ? " For Excel workbooks, ALWAYS use `const ExcelJS = require('exceljs')` (NOT `xlsx` `aoa_to_sheet`). Write live formulas using `cell.value = { formula: 'SUMIF(...)' }` (without leading `=`) and save with `await workbook.xlsx.writeFile(...)`."
           : task.category === 'PowerPoint'
-            ? " For PowerPoint decks with `pptxgenjs`, use `pres.layout = 'LAYOUT_16x9'` (never `'LAYOUT_169'`) and pass string shape names like `'rect'` or `'line'` (never `pres.ShapeType`)."
+            ? " For PowerPoint decks: inspect any input .pptx in a single script with `jszip` (all slides at once), use `pptxgenjs` with `pres.layout = 'LAYOUT_16x9'` and string shape names (`'rect'`, `'line'`), follow exact slide-count requirements (never prepend an unrequested cover slide), preserve exact unrounded source figures, and reopen the saved .pptx from disk to verify path, slide count, and key figures before finishing."
             : '';
       const contents = [
         {
@@ -309,7 +335,8 @@ async function runSingleTask(task, runIndex) {
         },
       ];
 
-      for (let turn = 0; turn < 10; turn += 1) {
+      const maxTurns = Number(process.env.HARNESS_MAX_TURNS || 20);
+      for (let turn = 0; turn < maxTurns; turn += 1) {
         const data = await callGemini({
           contents,
           tools: WORKSPACE_TOOLS,
