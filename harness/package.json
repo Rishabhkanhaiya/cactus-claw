@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test eval.test.mjs",
+    "fixtures:heldout": "node generate-heldout-fixtures.mjs",
+    "eval:dev": "node runner.mjs --split=dev --runs=10",
+    "eval:heldout": "node runner.mjs --split=heldout --runs=10 --append",
+    "eval:all": "node runner.mjs --split=all --runs=10",
+    "eval:failed": "node runner.mjs --failed-only --runs=10 --append"
+  },
   "dependencies": {
     "exceljs": "^4.4.0",
     "jszip": "^3.10.1",

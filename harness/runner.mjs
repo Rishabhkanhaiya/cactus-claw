@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TASKS } from './tasks.mjs';
-import { generateReport } from './report.mjs';
+import { HELDOUT_TASKS } from './heldoutTasks.mjs';
+import { generateEvalReport, generateReport } from './report.mjs';
 
 function loadEnvKey(name) {
   if (process.env[name]) return process.env[name].trim();
@@ -21,8 +22,9 @@ const API_KEY = loadEnvKey('GEMINI_API_KEY');
 if (!API_KEY) throw new Error('GEMINI_API_KEY not found in env or ../server/.env');
 const TAVILY_API_KEY = loadEnvKey('TAVILY_API_KEY');
 const MODEL = process.env.HARNESS_MODEL || 'gemini-2.5-flash';
-const RUNS_PER_TASK = Number(process.env.RUNS_PER_TASK || 3);
-const FIXTURES_DIR = path.resolve('fixtures');
+const RUNS_PER_TASK = Number(process.env.RUNS_PER_TASK || 10);
+const DEV_FIXTURES_DIR = path.resolve('fixtures');
+const HELDOUT_FIXTURES_DIR = path.resolve('fixtures_heldout');
 const RUNS_ROOT = path.resolve('runs');
 const RESULTS_DIR = path.resolve('results');
 const HARNESS_NODE_MODULES = path.resolve('node_modules');
@@ -231,8 +233,9 @@ async function runSingleTask(task, runIndex) {
   fs.rmSync(runDir, { recursive: true, force: true });
   fs.mkdirSync(runDir, { recursive: true });
 
+  const fixturesBase = task.split === 'heldout' ? HELDOUT_FIXTURES_DIR : DEV_FIXTURES_DIR;
   for (const fx of task.fixtures || []) {
-    const src = path.join(FIXTURES_DIR, fx);
+    const src = path.join(fixturesBase, fx);
     const dst = path.join(runDir, fx);
     fs.cpSync(src, dst, { recursive: true });
   }
@@ -352,6 +355,7 @@ async function runSingleTask(task, runIndex) {
 
   return {
     taskId: task.id,
+    split: task.split || 'dev',
     category: task.category,
     run: runIndex,
     unassistedSuccess: Boolean(validation.ok),
@@ -364,10 +368,21 @@ async function runSingleTask(task, runIndex) {
 }
 
 function parseArgs(argv) {
-  const opts = { tasks: null, category: null, runs: RUNS_PER_TASK, append: false, startRun: 1, skipReport: false };
+  const opts = {
+    tasks: null,
+    category: null,
+    split: 'dev',
+    failedOnly: false,
+    runs: RUNS_PER_TASK,
+    append: false,
+    startRun: 1,
+    skipReport: false,
+  };
   for (const a of argv) {
     if (a.startsWith('--tasks=')) opts.tasks = a.slice(8).split(',').filter(Boolean);
     else if (a.startsWith('--category=')) opts.category = a.slice(11);
+    else if (a.startsWith('--split=')) opts.split = a.slice(8).toLowerCase();
+    else if (a === '--failed-only') opts.failedOnly = true;
     else if (a.startsWith('--runs=')) opts.runs = Number(a.slice(7));
     else if (a.startsWith('--start-run=')) opts.startRun = Number(a.slice(12));
     else if (a === '--append') opts.append = true;
@@ -376,19 +391,52 @@ function parseArgs(argv) {
   return opts;
 }
 
+export function selectFailedOrFlakyTaskIds(existingRuns) {
+  const byTask = new Map();
+  for (const r of existingRuns) {
+    if (!byTask.has(r.taskId)) byTask.set(r.taskId, []);
+    byTask.get(r.taskId).push(r);
+  }
+  const flaky = new Set();
+  for (const [taskId, runs] of byTask.entries()) {
+    if (runs.some((r) => !r.unassistedSuccess || r.infraError || r.hallucinationDetected)) {
+      flaky.add(taskId);
+    }
+  }
+  return flaky;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  let tasksToRun = TASKS;
+  const allTasks = [
+    ...TASKS.map((t) => ({ ...t, split: 'dev' })),
+    ...HELDOUT_TASKS.map((t) => ({ ...t, split: 'heldout' })),
+  ];
+  let tasksToRun =
+    opts.split === 'all'
+      ? allTasks
+      : opts.split === 'heldout'
+        ? allTasks.filter((t) => t.split === 'heldout')
+        : allTasks.filter((t) => t.split === 'dev');
+
   if (opts.tasks) tasksToRun = tasksToRun.filter((t) => opts.tasks.includes(t.id));
   if (opts.category) tasksToRun = tasksToRun.filter((t) => t.category.toLowerCase() === opts.category.toLowerCase());
 
+  const runsJsonPath = path.join(RESULTS_DIR, 'runs.json');
+  const priorRuns = fs.existsSync(runsJsonPath) ? JSON.parse(fs.readFileSync(runsJsonPath, 'utf8')) : [];
+  if (opts.failedOnly) {
+    const flakyIds = selectFailedOrFlakyTaskIds(priorRuns);
+    tasksToRun = tasksToRun.filter((t) => flakyIds.has(t.id));
+    console.log(`[failed-only] selected ${tasksToRun.length} failed/flaky tasks`);
+  }
+
   await checkQuota(tasksToRun);
 
-  const runsJsonPath = path.join(RESULTS_DIR, 'runs.json');
   let results = [];
-  if (opts.append && fs.existsSync(runsJsonPath)) {
-    results = JSON.parse(fs.readFileSync(runsJsonPath, 'utf8')).map((r) => ({
+  if (opts.append && priorRuns.length > 0) {
+    results = priorRuns.map((r) => ({
       ...r,
+      split: r.split || (String(r.taskId).startsWith('heldout-') ? 'heldout' : 'dev'),
       infraError: typeof r.infraError === 'boolean' ? r.infraError : isInfraErrorMessage(r.runtimeError),
     }));
   }
@@ -411,12 +459,15 @@ async function main() {
   }
 
   if (!opts.skipReport) {
-    const summary = generateReport(results);
-    console.log('Report written to', summary.outPath);
+    const summary = generateReport(results.filter((r) => (r.split || 'dev') === 'dev'));
+    const evalSummary = generateEvalReport(results);
+    console.log('Reports written to', summary.outPath, 'and', evalSummary.outPath);
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('runner.mjs')) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

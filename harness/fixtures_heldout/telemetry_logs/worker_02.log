@@ -1,0 +1,3 @@
+2026-11-03 INFO worker-2 heartbeat ok
+2026-11-02 ERROR worker-2 socket reset
+2026-11-03 WARN worker-2 high queue depth

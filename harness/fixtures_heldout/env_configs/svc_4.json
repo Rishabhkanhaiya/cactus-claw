@@ -1,0 +1,5 @@
+{
+  "service": "svc-4",
+  "port": 8004,
+  "timeoutMs": 5000
+}
