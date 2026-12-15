@@ -28,10 +28,23 @@ services:
       timeout: 5s
       retries: 10
 
+  migrate:
+    build: &server-build
+      context: ..
+      dockerfile: server/Dockerfile
+    command: ["node", "dist/db/migrate.js"]
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://${POSTGRES_USER:-cactus}:${POSTGRES_PASSWORD:-dev_password_change_me}@postgres:5432/${POSTGRES_DB:-cactus_dev}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
-    build:
-      context: ../server
-      dockerfile: Dockerfile
+    build: *server-build
     restart: unless-stopped
     user: node
     env_file:
@@ -42,15 +55,13 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-cactus}:${POSTGRES_PASSWORD:-dev_password_change_me}@postgres:5432/${POSTGRES_DB:-cactus_dev}
       REDIS_URL: redis://redis:6379
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 
   worker:
-    build:
-      context: ../server
-      dockerfile: Dockerfile
+    build: *server-build
     restart: unless-stopped
     user: node
     command: ["node", "dist/worker/index.js"]
@@ -61,8 +72,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-cactus}:${POSTGRES_PASSWORD:-dev_password_change_me}@postgres:5432/${POSTGRES_DB:-cactus_dev}
       REDIS_URL: redis://redis:6379
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 

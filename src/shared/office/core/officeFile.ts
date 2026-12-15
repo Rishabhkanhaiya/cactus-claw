@@ -9,6 +9,8 @@ export const OfficeFileError = {
   Unsupported: 'unsupported',
   Conflict: 'conflict',
   Forbidden: 'forbidden',
+  ValidationFailed: 'validation-failed',
+  UnverifiedFormulas: 'unverified-formulas',
   /** Another program holds the file open and Windows refuses to write it, as with Excel or WPS. */
   InUse: 'in-use',
   Io: 'io',

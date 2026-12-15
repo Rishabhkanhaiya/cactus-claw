@@ -10,7 +10,43 @@ export const SELF_AGENT_ID = 'self';
 export const DELEGATE_AGENT_TOOL_NAME = 'delegate_agent';
 export const LIST_COLLABORATORS_TOOL_NAME = 'list_collaborator_agents';
 export const DELEGATE_MAX_DEPTH = 4;
+export const DELEGATE_MAX_ACTIVE_PER_ROOT = 3;
+export const DELEGATE_DEADLINE_MS = 10 * 60_000;
 export const MAX_INLINE_COLLABORATORS = 20;
+
+/** Slots include startup and stay occupied until this exact activation settles. */
+export function createDelegationAdmission({ maxActive = DELEGATE_MAX_ACTIVE_PER_ROOT, deadlineMs = DELEGATE_DEADLINE_MS, onDisposeError = () => {} } = {}) {
+  const active = new Map();
+  return async (root, signal, start) => {
+    if (!root) throw new Error('Delegation requires a known root session.');
+    signal.throwIfAborted();
+    const count = active.get(root) ?? 0;
+    if (count >= maxActive) throw new Error(`This session already has ${maxActive} active delegations. Wait for a result before starting another.`);
+    active.set(root, count + 1);
+    const release = () => {
+      const remaining = (active.get(root) ?? 1) - 1;
+      if (remaining) active.set(root, remaining);
+      else active.delete(root);
+    };
+    const deadline = AbortSignal.timeout(deadlineMs);
+    let activation;
+    try {
+      activation = await start(AbortSignal.any([signal, deadline]));
+    } catch (error) {
+      release();
+      throw error;
+    }
+    const dispose = () => { void activation.dispose().catch(onDisposeError); };
+    const settled = () => {
+      deadline.removeEventListener('abort', dispose);
+      release();
+    };
+    deadline.addEventListener('abort', dispose, { once: true });
+    if (deadline.aborted) dispose();
+    void activation.result.then(settled, settled);
+    return activation;
+  };
+}
 
 const DSH_AGENT_NAME_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const UUID_PREFIX_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -41,6 +41,20 @@ afterEach(() => {
 });
 
 describe('LobsterMemoryService', () => {
+  test('agent memory cannot follow a link into another agent workspace', () => {
+    const service = createService();
+    service.writeWorkspaceFile('analyst', WorkspaceFileName.Memory, '# User Memories\n\n- Private analyst note\n');
+    service.writeWorkspaceFile('analyst', WorkspaceFileName.User, 'Analyst-specific user context');
+    service.writeWorkspaceFile('analyst', WorkspaceFileName.Soul, 'Analyst persona');
+    const writer = service.ensureAgentWorkspace('writer');
+    fs.symlinkSync(service.getAgentWorkspaceDir('analyst'), path.join(writer, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+    for (const fileName of [WorkspaceFileName.Memory, WorkspaceFileName.User, WorkspaceFileName.Soul]) {
+      expect(() => service.readMemorySnippet('writer', `linked/${fileName}`)).toThrow('outside the agent workspace');
+    }
+    expect(service.readPersonaBundle('writer')).toMatchObject({ memory: '', user: '', soul: '' });
+    expect(service.readPersonaBundle('analyst').memory).toContain('Private analyst note');
+  });
+
   test('performs surgical CRUD on MEMORY.md and indexes CJK + English via FTS5', () => {
     const service = createService();
 
@@ -688,7 +702,7 @@ describe('LobsterMemoryService projectKeys metadata and batch deletion', () => {
     expect(entries[2]).toMatchObject({
       text: 'Inherited project note',
       section: 'Repo Notes',
-      projectKeys: ['path:/Users/dev/demo'],
+      projectKeys: [process.platform === 'win32' ? 'path:/users/dev/demo' : 'path:/Users/dev/demo'],
     });
   });
 

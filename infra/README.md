@@ -18,24 +18,32 @@
 ## Build & Deploy (Staging / Production)
 1. Build and push the server image tagged with the release SHA:
    ```bash
-   docker build -t cactus-claw-server:<TAG> ./server
+   docker build -f server/Dockerfile -t cactus-claw-server:<TAG> .
    ```
-2. Run database migrations before starting the new release:
+2. Export the tag once in the shell that runs both migrations and rollout. Use the same Compose file, environment, and image tag throughout:
    ```bash
-   docker compose -f infra/docker-compose.staging.yml run --rm api node dist/db/migrate.js
+   export IMAGE_TAG=<TAG>
+   docker compose --env-file infra/.env.staging -f infra/docker-compose.staging.yml run --rm api node dist/db/migrate.js
    ```
 3. Deploy the new tag:
    ```bash
-   IMAGE_TAG=<TAG> docker compose -f infra/docker-compose.staging.yml up -d
+   docker compose --env-file infra/.env.staging -f infra/docker-compose.staging.yml up -d
    ```
-4. Verify `/readyz` returns `200`.
+4. Verify `/readyz` returns `200` and `/` serves the customer web app. For production set `CACTUS_NODE_ENV=production` and supply the deployment domain, database and payment settings via the environment file. Set `CACTUS_ENV_FILE` to the service environment file path if it differs from `.env.staging`.
+5. Enable the admin service with `--profile admin` when needed. It listens on the host loopback interface. Use an HTTPS admin ingress reachable only from the management network and set `ADMIN_ALLOWED_IPS` to the verified peer addresses. Keep the admin listener off the public interface.
 
 ## Rollback
 1. Re-deploy the previous known-good image tag:
    ```bash
-   IMAGE_TAG=<PREVIOUS_TAG> docker compose -f infra/docker-compose.staging.yml up -d
+   IMAGE_TAG=<PREVIOUS_TAG> docker compose --env-file infra/.env.staging -f infra/docker-compose.staging.yml up -d
    ```
 2. Verify `/readyz` returns `200`. (Migrations are forward-only; never drop tables on production.)
+
+## Report pilot in Stripe test mode
+
+Use a dedicated staging database and Redis instance. In the staging service environment set `PILOT_REPORTS_ENABLED=true`, `CACTUS_NODE_ENV=staging`, and the Stripe test-mode keys and price IDs. Set `PUBLIC_WEB_ORIGIN` to the customer portal origin. Register the webhook for the same test project and enable the private admin service if needed. The API rejects live Stripe events while the pilot flag is enabled.
+
+After a test invoice has arrived, sign in at `/portal`, run the synthetic report, and download the verified CSV. The private admin overview shows the worker heartbeat, jobs and test wallet activity. Disable the flag to roll back application exposure and stop processing queued pilot reports. Preserve the migrated tables and audit history. [Verification and open gates](../docs/PRODUCTION_PILOT_LOG.md)
 
 ## Backup & Restore
 - **Backup**: `./infra/scripts/backup-postgres.sh infra/docker-compose.staging.yml ./backups`

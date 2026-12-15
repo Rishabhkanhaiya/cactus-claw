@@ -23,8 +23,8 @@ export interface MainOfficeFormat<TInfo extends OfficePackageInfo = OfficePackag
   agentLogTag: string;
   /** Registers the format's own channels next to the shared file channels. */
   registerExtraHandlers?: (context: { allowed: OfficeCallerCheck; userDataPath: string }) => void;
-  /** Optional post-write hook run after saving the file on disk. */
-  afterWrite?: (filePath: string) => Promise<void>;
+  /** Inspect or recalculate an isolated candidate before it can replace the document. */
+  validateCandidate?: (filePath: string) => Promise<void>;
 }
 
 export interface OfficeMcpServerOptions {
@@ -66,7 +66,7 @@ export class OfficeEditing {
         maxFileBytes: format.limits.maxFileBytes,
         inspect: format.inspect,
         logTag: format.fileLogTag,
-        afterWrite: format.afterWrite,
+        validateCandidate: format.validateCandidate,
       }, path.join(userDataPath, `${spec.id}-drafts`), capture);
       const agent = new OfficeAgentBridge({
         getContents,

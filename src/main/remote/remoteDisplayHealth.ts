@@ -49,9 +49,9 @@ class DisplayHealthError extends Error {
     readonly detail?: RemoteDisplayHealthDetail,
   ) { super(reason); }
 }
-const unknown = (reason: typeof RemoteDisplayHealthFailure[keyof typeof RemoteDisplayHealthFailure], detail?: RemoteDisplayHealthDetail): never => {
+function unknown(reason: typeof RemoteDisplayHealthFailure[keyof typeof RemoteDisplayHealthFailure], detail?: RemoteDisplayHealthDetail): never {
   throw new DisplayHealthError(reason, detail);
-};
+}
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const sequence = (value: unknown): value is string => typeof value === 'string' && /^(?:0|[1-9]\d*)$/u.test(value);
 const count = (value: unknown): number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : unknown(RemoteDisplayHealthFailure.Inconsistent, RemoteDisplayHealthDetail.StateInvalid);

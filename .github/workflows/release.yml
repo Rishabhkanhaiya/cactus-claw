@@ -10,7 +10,11 @@ env:
   CACTUS_RELEASE_BUILD: '1'
 
 jobs:
+  verify-release:
+    uses: ./.github/workflows/ci.yml
+
   build-and-sign:
+    needs: verify-release
     strategy:
       fail-fast: false
       matrix:
@@ -61,16 +65,27 @@ jobs:
 
       - name: Upload signed installers to S3/R2
         if: ${{ vars.R2_BUCKET_URL != '' }}
+        shell: bash
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET_URL: ${{ vars.R2_BUCKET_URL }}
+          RELEASE_PLATFORM: ${{ matrix.platform }}
         run: |
-          if [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then
-            echo "Skipping S3/R2 upload: AWS_ACCESS_KEY_ID secret not configured."
-            exit 0
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
+            echo "S3/R2 upload is configured but upload credentials are missing."
+            exit 1
           fi
-          aws s3 sync release/ "${{ vars.R2_BUCKET_URL }}/${{ matrix.platform }}/${{ github.ref_name }}/" --exclude "*.blockmap" --no-progress
+          shopt -s nullglob
+          artifacts=(release/*.exe release/*.dmg release/*.zip release/*.yml release/*.blockmap)
+          if (( ${#artifacts[@]} == 0 )); then
+            echo "No signed release files found."
+            exit 1
+          fi
+          for artifact in "${artifacts[@]}"; do
+            aws s3 cp "$artifact" "${R2_BUCKET_URL%/}/$RELEASE_PLATFORM/$GITHUB_REF_NAME/" --no-progress
+          done
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -79,4 +94,6 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
+            release/*.zip
             release/*.yml
+            release/*.blockmap

@@ -3274,10 +3274,10 @@ export class CoworkStore {
       const original = this.db.prepare('SELECT metadata FROM cowork_messages WHERE id=? AND session_id=?').get(messageId, sessionId) as { metadata?: string } | undefined;
       let metadata: Record<string, unknown> = {};
       try { metadata = JSON.parse(original?.metadata || '{}') || {}; } catch { /* Keep malformed legacy attribution unowned. */ }
-      if (metadata.turnOutcome && updates.metadata.turnOutcome === undefined) {
-        updates = { ...updates, metadata: { ...updates.metadata, turnOutcome: metadata.turnOutcome as CoworkMessageMetadata['turnOutcome'] } };
-      }
-      const merged = mergeCoworkMessageMetadata(metadata, updates.metadata);
+      const patchMetadata = metadata.turnOutcome && updates.metadata.turnOutcome === undefined
+        ? { ...updates.metadata, turnOutcome: metadata.turnOutcome as CoworkMessageMetadata['turnOutcome'] }
+        : updates.metadata;
+      const merged = mergeCoworkMessageMetadata(metadata, patchMetadata);
       // Attribution is owned by the local session transaction, never a runtime patch.
       merged.remoteRunId = metadata.remoteRunId;
       merged.remoteCommandId = metadata.remoteCommandId;

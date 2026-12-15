@@ -1519,7 +1519,7 @@ export class RemoteBridge {
       if (!current()) return;
       if (this.inputCapabilities.includes(RemoteInputCapability.Schema) && this.deps.input) {
         if (Date.now() - this.lastInputPublish > 15000) {
-          const catalogConfirmed = await this.deps.input.models.publish(owner, this.registration!.deviceId, this.generation,
+          const catalogConfirmed = await this.deps.input.models.publish(owner, this.registration!.deviceId, connection,
             (pathname, method, body) => this.api(pathname, method, body), () => accountGeneration === this.accountGeneration && sameOwner(owner, this.deps.getOwner()));
           if (!current()) return;
           this.lastInputPublish = Date.now();
@@ -2769,7 +2769,7 @@ export class RemoteBridge {
     if (!writer || !saved || !saved.migration || saved.syncProtocolVersion !== RemoteRetention.Version || row.sync_protocol_version !== 1
       || saved.reason !== 'protocol_upgrade' || !saved.manifest || !saved.parts?.length
       || !row.migration_frozen || !row.needs_snapshot || saved.sessionId !== row.session_id || writer.sessionId !== row.session_id
-      || row.device_id !== context.deviceId || saved.deviceId !== context.deviceId || !sameOwner(saved.owner, context.owner)
+      || row.device_id !== context.deviceId || saved.deviceId !== context.deviceId || !sameOwner(saved.owner ?? null, context.owner)
       || !saved.environment || !this.targets.matchesEnvironment(context.target, saved.environment)
       || !row.sync_environment || !this.targets.matchesEnvironment(context.target, row.sync_environment)
       || saved.expectedStreamEpoch !== row.stream_epoch || saved.beginConfirmed || saved.targetStreamEpoch || saved.stateVersion

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { describe, it } from 'vitest';
+
 import Fastify from 'fastify';
+import { describe, it } from 'vitest';
 
 import {
   type AdminAuditLogRow,
@@ -227,6 +228,10 @@ describe('Admin operations dashboard APIs & security', () => {
       payload: { email: 'ceo@vibeguard.treliotech.com', password: 'SuperSecurePass123!' },
     });
     assert.equal(lockedRes.statusCode, 429);
+
+    store.admins[0].role = 'user';
+    const revoked = await app.inject({ url: '/admin/overview', remoteAddress: '127.0.0.1', headers: { cookie: cookiePair } });
+    assert.equal(revoked.statusCode, 401);
 
     await app.close();
   });

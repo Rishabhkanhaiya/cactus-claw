@@ -2,19 +2,21 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import XLSX from 'xlsx';
+import * as XLSX from 'xlsx';
+
 import {
   computeRecalcTimeoutMs,
   createWorkbookSnapshot,
   detectLibreOfficePath,
   EXCEL_ERROR_TOKENS,
   finalizeWorkspaceXlsx,
+  type LibreOfficeRunner,
   recalculateAndValidateWorkbook,
   restoreWorkbookSnapshot,
   runSheetRepairLoop,
   snapshotWorkspaceXlsx,
-  type LibreOfficeRunner,
 } from './sheetRecalcValidator';
 
 let tmpRoot: string;

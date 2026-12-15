@@ -320,45 +320,32 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
       return reply.code(429).send({ error: 'rate_limit_exceeded' });
     }
 
-    const cap = planInfo.customCapMicros ?? policy.monthlySpendCapMicros;
-    const currentSpend = await opts.store.getMonthlySpendMicros(claims.sub);
-    if (currentSpend >= cap) {
-      return reply.code(402).send({ error: 'monthly_spend_cap_reached' });
-    }
-
     const apiKey = opts.providerKeys[provider];
     if (!apiKey) {
       return reply.code(503).send({ error: 'provider_not_configured', provider });
     }
 
-    const upstream = buildUpstreamRequest(provider, apiKey, parsed.data);
-    const budget = resolveTimeoutBudget(parsed.data.taskKind);
-    const emitProgress = (ev: RetryProgressEvent) => {
-      req.log.info(ev, 'ai proxy progress');
-      opts.onProgress?.(ev);
-    };
+    const requestBody = { ...parsed.data, maxTokens: parsed.data.maxTokens ?? 4096 };
+    const estimatedInputTokens = requestBody.messages.reduce(
+      (total, message) => total + Buffer.byteLength(message.content, 'utf8') + 16,
+      16,
+    );
+    const estimate = estimateCostMicros(model, estimatedInputTokens, requestBody.maxTokens);
+    const cap = planInfo.customCapMicros ?? policy.monthlySpendCapMicros;
+    const reservationId = await opts.store.reserveUsage(claims.sub, estimate, cap);
+    if (!reservationId) {
+      return reply.code(402).send({ error: 'monthly_spend_cap_reached' });
+    }
 
-    if (stream) {
-      const upstreamResp = await fetchFn(upstream.url, {
-        ...upstream.init,
-        signal: AbortSignal.timeout(budget.totalMs),
-      });
-      if (!upstreamResp.ok) {
-        const errorCategory: ProxyErrorCategory = isRetryableStatus(upstreamResp.status)
-          ? 'provider_unavailable'
-          : 'agent_failed';
-        req.log.warn({ userId: claims.sub, provider, model, status: upstreamResp.status, errorCategory }, 'ai proxy stream error');
-        return reply.code(upstreamResp.status).send({
-          error: errorCategory,
-          errorCategory,
-          retryable: isRetryableStatus(upstreamResp.status),
-          status: upstreamResp.status,
-          message: formatProviderExhaustedMessage(upstreamResp.status, 1, false),
-        });
-      }
-      // Continue below with streaming response
-      var finalUpstreamResp = upstreamResp;
-    } else {
+    let settled = false;
+    try {
+      const upstream = buildUpstreamRequest(provider, apiKey, requestBody);
+      const budget = resolveTimeoutBudget(parsed.data.taskKind);
+      const emitProgress = (ev: RetryProgressEvent) => {
+        req.log.info(ev, 'ai proxy progress');
+        opts.onProgress?.(ev);
+      };
+
       const result = await fetchWithRetry({
         fetchFn,
         sleepFn,
@@ -367,12 +354,13 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
         url: upstream.url,
         init: upstream.init,
         taskKind: parsed.data.taskKind,
-        budget,
+        budget: stream ? { ...budget, perStepMs: budget.totalMs } : budget,
+        maxRetries: stream ? 0 : undefined,
         onProgress: emitProgress,
       });
 
       if (!result.resp) {
-        emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: 3, status: 504, reason: result.networkError });
+        emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: stream ? 1 : 3, status: 504, reason: result.networkError });
         req.log.warn({ userId: claims.sub, provider, model, attempts: result.attempts, timedOut: result.timedOut, errorCategory: 'provider_unavailable' }, 'ai proxy provider unavailable');
         return reply.code(504).send({
           error: 'provider_unavailable',
@@ -387,7 +375,7 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
         const isProvUnavailable = isRetryableStatus(result.resp.status);
         const errorCategory: ProxyErrorCategory = isProvUnavailable ? 'provider_unavailable' : 'agent_failed';
         if (isProvUnavailable) {
-          emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: 3, status: result.resp.status });
+          emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: stream ? 1 : 3, status: result.resp.status });
         }
         req.log.warn({ userId: claims.sub, provider, model, status: result.resp.status, attempts: result.attempts, errorCategory }, 'ai proxy upstream error');
         return reply.code(result.resp.status).send({
@@ -401,74 +389,76 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
             : `Upstream request rejected (HTTP ${result.resp.status}).`,
         });
       }
-      var finalUpstreamResp = result.resp;
-    }
+      const upstreamResp = result.resp;
 
-    const upstreamResp = finalUpstreamResp;
+      if (!stream) {
+        const data = (await upstreamResp.json()) as Record<string, unknown>;
+        const usage = extractUsageTokens(provider, data);
+        const costMicros = estimateCostMicros(model, usage.inputTokens, usage.outputTokens);
+        await opts.store.recordUsage({
+          userId: claims.sub,
+          planId: policy.id,
+          provider,
+          model,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          costMicros,
+        }, reservationId);
+        settled = true;
+        req.log.info({ userId: claims.sub, provider, model, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costMicros }, 'ai proxy completed');
+        return reply.code(200).send(data);
+      }
 
-    if (!stream) {
-      const data = (await upstreamResp.json()) as Record<string, unknown>;
-      const usage = extractUsageTokens(provider, data);
-      const costMicros = estimateCostMicros(model, usage.inputTokens, usage.outputTokens);
+      reply.raw.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      });
+
+      let inputTokens = 0;
+      let outputTokens = 0;
+      let sseBuffer = '';
+
+      if (upstreamResp.body) {
+        const decoder = new TextDecoder();
+        for await (const chunk of upstreamResp.body as AsyncIterable<Uint8Array>) {
+          reply.raw.write(chunk);
+          sseBuffer += decoder.decode(chunk, { stream: true });
+          const lines = sseBuffer.split(/\r?\n/);
+          sseBuffer = lines.pop() ?? '';
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const payload = line.slice(6).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const ev = JSON.parse(payload) as Record<string, unknown>;
+              const u = extractUsageTokens(provider, ev);
+              if (u.inputTokens > 0) inputTokens = u.inputTokens;
+              if (u.outputTokens > 0) outputTokens = u.outputTokens;
+            } catch {
+              // Ignore partial or non-JSON SSE lines
+            }
+          }
+        }
+      }
+
+      const costMicros = estimateCostMicros(model, inputTokens, outputTokens);
       await opts.store.recordUsage({
         userId: claims.sub,
         planId: policy.id,
         provider,
         model,
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
+        inputTokens,
+        outputTokens,
         costMicros,
-      });
-      req.log.info({ userId: claims.sub, provider, model, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costMicros }, 'ai proxy completed');
-      return reply.code(200).send(data);
+      }, reservationId);
+      settled = true;
+      req.log.info({ userId: claims.sub, provider, model, inputTokens, outputTokens, costMicros }, 'ai proxy stream completed');
+      reply.raw.end();
+      return reply;
+    } finally {
+      if (!settled) await opts.store.releaseUsage(reservationId);
     }
-
-    reply.raw.writeHead(200, {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache',
-      connection: 'keep-alive',
-    });
-
-    let inputTokens = 0;
-    let outputTokens = 0;
-    let sseBuffer = '';
-
-    if (upstreamResp.body) {
-      const decoder = new TextDecoder();
-      for await (const chunk of upstreamResp.body as AsyncIterable<Uint8Array>) {
-        reply.raw.write(chunk);
-        sseBuffer += decoder.decode(chunk, { stream: true });
-        const lines = sseBuffer.split(/\r?\n/);
-        sseBuffer = lines.pop() ?? '';
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          const payload = line.slice(6).trim();
-          if (!payload || payload === '[DONE]') continue;
-          try {
-            const ev = JSON.parse(payload) as Record<string, unknown>;
-            const u = extractUsageTokens(provider, ev);
-            if (u.inputTokens > 0) inputTokens = u.inputTokens;
-            if (u.outputTokens > 0) outputTokens = u.outputTokens;
-          } catch {
-            // Ignore partial or non-JSON SSE lines
-          }
-        }
-      }
-    }
-
-    const costMicros = estimateCostMicros(model, inputTokens, outputTokens);
-    await opts.store.recordUsage({
-      userId: claims.sub,
-      planId: policy.id,
-      provider,
-      model,
-      inputTokens,
-      outputTokens,
-      costMicros,
-    });
-    req.log.info({ userId: claims.sub, provider, model, inputTokens, outputTokens, costMicros }, 'ai proxy stream completed');
-    reply.raw.end();
-    return reply;
   });
 
   app.post('/v1/ai/search', async (req, reply) => {

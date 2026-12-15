@@ -15,16 +15,25 @@ class InMemoryProxyStore implements ProxyStore {
   plan: UserPlanInfo = { planId: 'free', customCapMicros: null };
   spend = 0;
   events: UsageEventInput[] = [];
+  reserved = new Map<string, number>();
 
   async getUserPlan(): Promise<UserPlanInfo> {
     return this.plan;
   }
-  async getMonthlySpendMicros(): Promise<number> {
-    return this.spend;
+  async reserveUsage(_userId: string, estimate: number, cap: number): Promise<string | null> {
+    const pending = [...this.reserved.values()].reduce((total, amount) => total + amount, 0);
+    if (this.spend + pending + estimate > cap) return null;
+    const id = crypto.randomUUID();
+    this.reserved.set(id, estimate);
+    return id;
   }
-  async recordUsage(input: UsageEventInput): Promise<void> {
+  async releaseUsage(id: string): Promise<void> {
+    this.reserved.delete(id);
+  }
+  async recordUsage(input: UsageEventInput, reservationId?: string): Promise<void> {
     this.events.push(input);
     this.spend += input.costMicros;
+    if (reservationId) await this.releaseUsage(reservationId);
   }
 }
 
@@ -200,6 +209,20 @@ describe('AI proxy routes', () => {
     expect(sleeps).toEqual([375, 750]);
     expect(progress.some((p) => p.stage === 'retrying' && p.taskKind === 'research')).toBe(true);
     expect(progress.some((p) => p.stage === 'exhausted')).toBe(true);
+    expect(store.reserved.size).toBe(0);
+
+    const streamTimeout = await app.inject({
+      method: 'POST',
+      url: '/v1/ai/chat/completions',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        provider: 'gemini', model: 'gemini-2.5-flash', stream: true,
+        messages: [{ role: 'user', content: 'Check streaming timeout.' }],
+      },
+    });
+    expect(streamTimeout.statusCode).toBe(504);
+    expect(streamTimeout.json()).toMatchObject({ errorCategory: 'provider_unavailable', attempts: 1 });
+    expect(store.reserved.size).toBe(0);
     await app.close();
 
     // 429 exhaustion -> provider_unavailable; 400 -> agent_failed

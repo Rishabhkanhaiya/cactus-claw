@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+
 import type pg from 'pg';
 
 import type { AiProvider, PlanId } from './plans.js';
@@ -20,8 +21,9 @@ export interface UsageEventInput {
 
 export interface ProxyStore {
   getUserPlan(userId: string): Promise<UserPlanInfo>;
-  getMonthlySpendMicros(userId: string, now?: Date): Promise<number>;
-  recordUsage(input: UsageEventInput): Promise<void>;
+  reserveUsage(userId: string, estimateMicros: number, capMicros: number): Promise<string | null>;
+  releaseUsage(reservationId: string): Promise<void>;
+  recordUsage(input: UsageEventInput, reservationId?: string): Promise<void>;
 }
 
 export class PgProxyStore implements ProxyStore {
@@ -41,18 +43,44 @@ export class PgProxyStore implements ProxyStore {
     };
   }
 
-  async getMonthlySpendMicros(userId: string, now = new Date()): Promise<number> {
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const res = await this.pool.query(
-      'SELECT COALESCE(SUM(cost_micros), 0) AS total FROM usage_events WHERE user_id = $1 AND created_at >= $2',
-      [userId, monthStart],
-    );
-    return Number(res.rows[0]?.total ?? 0);
+  async reserveUsage(userId: string, estimateMicros: number, capMicros: number): Promise<string | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+      await client.query('DELETE FROM usage_reservations WHERE user_id = $1 AND expires_at <= NOW()', [userId]);
+      const res = await client.query(
+        `SELECT (
+           SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE user_id = $1
+           AND created_at >= (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+         ) + (
+           SELECT COALESCE(SUM(estimated_micros), 0) FROM usage_reservations WHERE user_id = $1
+         ) AS total`,
+        [userId],
+      );
+      let id: string | null = null;
+      if (Number(res.rows[0].total) + estimateMicros <= capMicros) {
+        id = randomUUID();
+        await client.query('INSERT INTO usage_reservations (id, user_id, estimated_micros) VALUES ($1, $2, $3)', [id, userId, estimateMicros]);
+      }
+      await client.query('COMMIT');
+      return id;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
-  async recordUsage(input: UsageEventInput): Promise<void> {
+  async releaseUsage(reservationId: string): Promise<void> {
+    await this.pool.query('DELETE FROM usage_reservations WHERE id = $1', [reservationId]);
+  }
+
+  async recordUsage(input: UsageEventInput, reservationId?: string): Promise<void> {
     await this.pool.query(
-      `INSERT INTO usage_events (id, user_id, plan_id, provider, model, input_tokens, output_tokens, cost_micros)
+      `WITH finalize_reservation AS (DELETE FROM usage_reservations WHERE id = $9 AND user_id = $2)
+       INSERT INTO usage_events (id, user_id, plan_id, provider, model, input_tokens, output_tokens, cost_micros)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         randomUUID(),
@@ -63,6 +91,7 @@ export class PgProxyStore implements ProxyStore {
         input.inputTokens,
         input.outputTokens,
         input.costMicros,
+        reservationId ?? null,
       ],
     );
   }

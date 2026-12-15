@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
+import { PilotOperations } from './PilotOperations';
+
 type Tab = 'overview' | 'users' | 'releases' | 'tamper' | 'errors' | 'audit';
 
 interface OverviewStats {
@@ -262,6 +264,7 @@ export default function App() {
           </div>
         </div>
 
+        {tab === 'overview' && <PilotOperations />}
         {tab === 'overview' && overview && (
           <>
             <div className="kpis">

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { signAccessToken } from '../api/auth/crypto.js';
 import { registerBillingRoutes } from '../api/billing/routes.js';
@@ -42,10 +42,15 @@ class InMemoryBillingStore implements BillingStore {
   async recordInvoice(input: { userId: string; stripeInvoiceId: string; amountPaidCents: number; currency: string; status: string; hostedInvoiceUrl: string }) {
     this.invoices.push({ id: `inv-${this.invoices.length + 1}`, ...input, createdAt: new Date() });
   }
-  async markWebhookEventProcessed(eventId: string) {
+  async processWebhookEvent(eventId: string, _eventType: string, _customerId: string | null, apply: (store: BillingStore) => Promise<void>) {
     if (this.processedEvents.has(eventId)) return false;
+    await apply(this);
     this.processedEvents.add(eventId);
     return true;
+  }
+  async getRefundedMicros(chargeId: string) {
+    return -this.ledger.filter((entry) => entry.reason === 'refund' && entry.referenceId === chargeId)
+      .reduce((total, entry) => total + entry.deltaMicros, 0);
   }
   async listInvoices(userId: string) {
     return this.invoices.filter((i) => i.userId === userId);
@@ -66,7 +71,40 @@ describe('Stripe billing routes', () => {
   const webhookSecret = 'whsec_test_secret_123';
   const stripe = new Stripe('sk_test_dummy');
 
-  test('rejects invalid webhook signatures and processes signed checkout, payment_failed, and refund idempotently', async () => {
+  test('authenticated customers use Stripe-hosted sessions and return to the configured portal', async () => {
+    const store = new InMemoryBillingStore();
+    await store.saveStripeCustomerId('u1', 'cus_123');
+    const fakeStripe = new Stripe('sk_test_dummy');
+    const checkout = vi.spyOn(fakeStripe.checkout.sessions, 'create').mockResolvedValue({
+      id: 'cs_123', url: 'https://checkout.stripe.com/session',
+    } as Stripe.Response<Stripe.Checkout.Session>);
+    const portal = vi.spyOn(fakeStripe.billingPortal.sessions, 'create').mockResolvedValue({
+      url: 'https://billing.stripe.com/session',
+    } as Stripe.Response<Stripe.BillingPortal.Session>);
+    const app = createServiceApp('api', 'silent', { checkDb: async () => {}, checkRedis: async () => {} });
+    await registerBillingRoutes(app, {
+      store, sessionSecret: secret, stripeClient: fakeStripe, stripeWebhookSecret: webhookSecret,
+      stripePrices: { pro: 'price_pro', team: 'price_team' }, publicWebOrigin: 'https://app.example.test',
+    });
+    const token = await signAccessToken({ sub: 'u1', sid: 's1', email: 'u1@example.test', role: 'user' }, secret);
+    const headers = { authorization: `Bearer ${token}` };
+    const checkoutBody = { planId: 'pro', successUrl: 'https://app.example.test/portal?billing=success', cancelUrl: 'https://app.example.test/portal' };
+    const bad = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers, payload: { ...checkoutBody, cancelUrl: 'https://other.example.test/portal' } });
+    expect(bad.statusCode).toBe(400);
+    expect(checkout).not.toHaveBeenCalled();
+    const ok = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers, payload: checkoutBody });
+    expect(ok.json()).toMatchObject({ checkoutUrl: 'https://checkout.stripe.com/session' });
+    expect(checkout).toHaveBeenCalledWith(expect.objectContaining({ customer: 'cus_123', line_items: [{ price: 'price_pro', quantity: 1 }] }), expect.any(Object));
+    await store.setEffectivePlan('u1', 'pro');
+    const paidCheckout = await app.inject({ method: 'POST', url: '/v1/billing/checkout', headers, payload: checkoutBody });
+    expect(paidCheckout.statusCode).toBe(409);
+    const manage = await app.inject({ method: 'POST', url: '/v1/billing/portal', headers, payload: { returnUrl: checkoutBody.cancelUrl } });
+    expect(manage.json()).toEqual({ url: 'https://billing.stripe.com/session' });
+    expect(portal).toHaveBeenCalledWith({ customer: 'cus_123', return_url: checkoutBody.cancelUrl });
+    await app.close();
+  });
+
+  test('grants credits only once per eligible paid invoice and debits incremental refunds', async () => {
     const store = new InMemoryBillingStore();
     await store.saveStripeCustomerId('u1', 'cus_123');
 
@@ -109,12 +147,38 @@ describe('Stripe billing routes', () => {
       payload: checkoutPayload,
     });
     expect(dupCheckout.json()).toEqual({ received: true, duplicate: true });
+    expect(store.ledger).toHaveLength(0);
+
+    const send = async (id: string, type: string, object: object) => {
+      const payload = JSON.stringify({ id, type, data: { object } });
+      return app.inject({
+        method: 'POST', url: '/v1/billing/webhook', payload,
+        headers: { 'content-type': 'application/json', 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret }) },
+      });
+    };
+    const invoice = {
+      id: 'in_1', customer: 'cus_123', currency: 'usd', billing_reason: 'subscription_create',
+      parent: { subscription_details: { subscription: 'sub_1' } },
+      amount_paid: 9900,
+      lines: { data: [{ pricing: { price_details: { price: 'price_pro' } } }] },
+    };
+    expect((await send('evt_unknown_price', 'invoice.paid', {
+      ...invoice, lines: { data: [{ pricing: { price_details: { price: 'price_unknown' } } }] },
+    })).statusCode).toBe(200);
+    expect(store.ledger).toHaveLength(0);
+    expect((await send('evt_paid', 'invoice.paid', invoice)).statusCode).toBe(200);
+    expect((await send('evt_paid_other_id', 'invoice.paid', invoice)).statusCode).toBe(200);
+    expect(store.ledger).toHaveLength(1);
+    expect(store.invoices).toHaveLength(1);
+    expect(store.statuses.get('u1')).toBe('active');
 
     const refundPayload = JSON.stringify({
       id: 'evt_refund_1',
       type: 'charge.refunded',
-      data: { object: { id: 'ch_1', customer: 'cus_123', amount_refunded: 500 } },
+      data: { object: { id: 'ch_1', customer: 'cus_123', currency: 'usd', amount_refunded: 200 } },
     });
+    await send('evt_refund_2', 'charge.refunded', { id: 'ch_1', customer: 'cus_123', currency: 'usd', amount_refunded: 500 });
+    await send('evt_refund_older', 'charge.refunded', { id: 'ch_1', customer: 'cus_123', currency: 'usd', amount_refunded: 100 });
     const refundSig = stripe.webhooks.generateTestHeaderString({ payload: refundPayload, secret: webhookSecret });
     await app.inject({
       method: 'POST',

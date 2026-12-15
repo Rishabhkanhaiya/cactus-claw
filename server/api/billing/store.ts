@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+
 import type pg from 'pg';
 
 import type { PlanId } from '../proxy/plans.js';
@@ -6,7 +7,7 @@ import type { PlanId } from '../proxy/plans.js';
 export interface CreditLedgerEntry {
   userId: string;
   deltaMicros: number;
-  reason: 'subscription_grant' | 'topup' | 'usage' | 'refund' | 'adjustment';
+  reason: 'subscription_grant' | 'topup' | 'usage' | 'refund' | 'adjustment' | 'pilot_subscription_grant' | 'pilot_refund';
   idempotencyKey: string;
   referenceId?: string;
 }
@@ -50,28 +51,29 @@ export interface BillingStore {
     status: string;
     hostedInvoiceUrl: string;
   }): Promise<void>;
-  markWebhookEventProcessed(eventId: string, eventType: string): Promise<boolean>;
+  processWebhookEvent(eventId: string, eventType: string, customerId: string | null, apply: (store: BillingStore) => Promise<void>): Promise<boolean>;
+  getRefundedMicros(chargeId: string): Promise<number>;
   getBillingSummary(userId: string): Promise<BillingSummary>;
   listInvoices(userId: string): Promise<InvoiceRecord[]>;
 }
 
 export class PgBillingStore implements BillingStore {
-  constructor(private readonly pool: pg.Pool) {}
+  constructor(private readonly pool: pg.Pool, private readonly db: pg.Pool | pg.PoolClient = pool) {}
 
   async getOrCreateStripeCustomerId(userId: string): Promise<string | null> {
-    const res = await this.pool.query('SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1', [userId]);
+    const res = await this.db.query('SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1', [userId]);
     return res.rows[0]?.stripe_customer_id ?? null;
   }
 
   async saveStripeCustomerId(userId: string, customerId: string): Promise<void> {
-    await this.pool.query(
+    await this.db.query(
       'INSERT INTO billing_customers (user_id, stripe_customer_id) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING',
       [userId, customerId],
     );
   }
 
   async findUserIdByStripeCustomerId(customerId: string): Promise<string | null> {
-    const res = await this.pool.query('SELECT user_id FROM billing_customers WHERE stripe_customer_id = $1', [customerId]);
+    const res = await this.db.query('SELECT user_id FROM billing_customers WHERE stripe_customer_id = $1', [customerId]);
     return res.rows[0]?.user_id ?? null;
   }
 
@@ -82,7 +84,7 @@ export class PgBillingStore implements BillingStore {
     status: string;
     currentPeriodEnd: Date | null;
   }): Promise<void> {
-    await this.pool.query(
+    await this.db.query(
       `INSERT INTO subscriptions (id, user_id, stripe_subscription_id, plan_id, status, current_period_end)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (stripe_subscription_id)
@@ -92,7 +94,7 @@ export class PgBillingStore implements BillingStore {
   }
 
   async setEffectivePlan(userId: string, planId: PlanId): Promise<void> {
-    await this.pool.query(
+    await this.db.query(
       `INSERT INTO user_plans (user_id, plan_id) VALUES ($1, $2)
        ON CONFLICT (user_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, updated_at = NOW()`,
       [userId, planId],
@@ -100,7 +102,7 @@ export class PgBillingStore implements BillingStore {
   }
 
   async appendCreditEntry(entry: CreditLedgerEntry): Promise<boolean> {
-    const res = await this.pool.query(
+    const res = await this.db.query(
       `INSERT INTO credit_ledger (id, user_id, delta_micros, reason, idempotency_key, reference_id)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (idempotency_key) DO NOTHING`,
@@ -117,7 +119,7 @@ export class PgBillingStore implements BillingStore {
     status: string;
     hostedInvoiceUrl: string;
   }): Promise<void> {
-    await this.pool.query(
+    await this.db.query(
       `INSERT INTO billing_invoices (id, user_id, stripe_invoice_id, amount_paid_cents, currency, status, hosted_invoice_url)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (stripe_invoice_id) DO UPDATE SET status = EXCLUDED.status, amount_paid_cents = EXCLUDED.amount_paid_cents`,
@@ -125,16 +127,42 @@ export class PgBillingStore implements BillingStore {
     );
   }
 
-  async markWebhookEventProcessed(eventId: string, eventType: string): Promise<boolean> {
-    const res = await this.pool.query(
-      'INSERT INTO stripe_webhook_events (event_id, event_type) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING',
-      [eventId, eventType],
+  async processWebhookEvent(eventId: string, eventType: string, customerId: string | null, apply: (store: BillingStore) => Promise<void>): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      if (customerId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [customerId]);
+        await client.query(`SELECT u.id FROM users u JOIN billing_customers b ON b.user_id = u.id
+          WHERE b.stripe_customer_id = $1 FOR NO KEY UPDATE OF u`, [customerId]);
+      }
+      const res = await client.query(
+        'INSERT INTO stripe_webhook_events (event_id, event_type) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING',
+        [eventId, eventType],
+      );
+      const fresh = (res.rowCount ?? 0) > 0;
+      if (fresh) await apply(new PgBillingStore(this.pool, client));
+      await client.query('COMMIT');
+      return fresh;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getRefundedMicros(chargeId: string): Promise<number> {
+    const res = await this.db.query(
+      `SELECT COALESCE(-SUM(delta_micros), 0) AS total FROM credit_ledger
+       WHERE reference_id = $1 AND reason IN ('refund', 'pilot_refund')`,
+      [chargeId],
     );
-    return (res.rowCount ?? 0) > 0;
+    return Number(res.rows[0]?.total ?? 0);
   }
 
   async listInvoices(userId: string): Promise<InvoiceRecord[]> {
-    const res = await this.pool.query(
+    const res = await this.db.query(
       `SELECT id, user_id, stripe_invoice_id, amount_paid_cents, currency, status, hosted_invoice_url, created_at
        FROM billing_invoices WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [userId],
@@ -153,9 +181,9 @@ export class PgBillingStore implements BillingStore {
 
   async getBillingSummary(userId: string): Promise<BillingSummary> {
     const [planRes, subRes, balRes, invoices] = await Promise.all([
-      this.pool.query('SELECT plan_id FROM user_plans WHERE user_id = $1', [userId]),
-      this.pool.query('SELECT status FROM subscriptions WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [userId]),
-      this.pool.query('SELECT COALESCE(SUM(delta_micros), 0) AS balance FROM credit_ledger WHERE user_id = $1', [userId]),
+      this.db.query('SELECT plan_id FROM user_plans WHERE user_id = $1', [userId]),
+      this.db.query('SELECT status FROM subscriptions WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [userId]),
+      this.db.query('SELECT COALESCE(SUM(delta_micros), 0) AS balance FROM credit_ledger WHERE user_id = $1', [userId]),
       this.listInvoices(userId),
     ]);
     const rawPlan = planRes.rows[0]?.plan_id;

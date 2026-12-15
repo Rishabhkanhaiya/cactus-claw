@@ -348,7 +348,7 @@ export async function registerAuthRoutes(app: FastifyInstance, opts: AuthRoutesO
       return reply.code(401).send({ code: 401, message: 'User not found' });
     }
     const tokens = await issueSessionTokens(opts.store, user, opts.sessionSecret, req, 'Desktop');
-    const plan = (user as { plan?: string }).plan ?? 'free';
+    const plan = user.plan ?? 'free';
     return {
       code: 0,
       data: {

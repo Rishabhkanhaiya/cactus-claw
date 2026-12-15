@@ -616,18 +616,25 @@ export class LobsterMemoryService {
   }
 
   getAgentWorkspaceDir(agentId = 'main'): string {
-    return path.join(this.workspacesDir, sanitizeAgentId(agentId));
+    const workspace = path.join(this.workspacesDir, sanitizeAgentId(agentId));
+    if (fs.lstatSync(workspace, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error('Agent memory workspace cannot be a symbolic link');
+    }
+    return workspace;
   }
 
   ensureAgentWorkspace(agentId = 'main'): string {
     const dir = this.getAgentWorkspaceDir(agentId);
-    fs.mkdirSync(path.join(dir, MEMORY_DAILY_DIR_NAME), { recursive: true });
+    const dailyDir = path.join(dir, MEMORY_DAILY_DIR_NAME);
+    requireUnlinkedMemoryPath(dailyDir);
+    fs.mkdirSync(dailyDir, { recursive: true });
     return dir;
   }
 
   readWorkspaceFile(agentId: string, fileName: WorkspaceFileName): string {
     const filePath = path.join(this.getAgentWorkspaceDir(agentId), fileName);
     try {
+      requireUnlinkedMemoryPath(filePath);
       return fs.readFileSync(filePath, 'utf8');
     } catch {
       return '';
@@ -637,6 +644,7 @@ export class LobsterMemoryService {
   writeWorkspaceFile(agentId: string, fileName: WorkspaceFileName, content: string): void {
     const dir = this.ensureAgentWorkspace(agentId);
     const filePath = path.join(dir, fileName);
+    requireUnlinkedMemoryPath(filePath);
     fs.writeFileSync(filePath, content, 'utf8');
     if (fileName === WorkspaceFileName.Memory || fileName === WorkspaceFileName.User) {
       const stat = safeStatFile(filePath);
@@ -904,6 +912,7 @@ export class LobsterMemoryService {
     const dateKey = formatDateYmd(date);
     const relPath = `${MEMORY_DAILY_DIR_NAME}/${dateKey}.md`;
     const filePath = path.join(dir, relPath);
+    requireUnlinkedMemoryPath(filePath);
     const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
     const nextContent = existing.trim()
       ? `${existing.replace(/\s+$/, '')}\n\n${trimmed}\n`
@@ -933,7 +942,13 @@ export class LobsterMemoryService {
       );
     }
     if (!fs.existsSync(resolved)) return null;
-    const rawContent = fs.readFileSync(resolved, 'utf8');
+    const physicalRoot = fs.realpathSync(workspaceDir);
+    const physicalFile = fs.realpathSync(resolved);
+    const physicalRelative = path.relative(physicalRoot, physicalFile);
+    if (physicalRelative === '..' || physicalRelative.startsWith(`..${path.sep}`) || path.isAbsolute(physicalRelative)) {
+      throw new Error('Refusing linked memory outside the agent workspace');
+    }
+    const rawContent = fs.readFileSync(physicalFile, 'utf8');
     const startIdx = Math.max(0, Math.floor(fromLine) - 1);
     const count = Math.max(1, Math.floor(lineCount));
 
@@ -1324,11 +1339,17 @@ interface IndexableFileEntry {
 
 function safeStatFile(filePath: string): { mtimeMs: number; size: number } | null {
   try {
-    const stat = fs.statSync(filePath);
+    const stat = fs.lstatSync(filePath);
     if (!stat.isFile()) return null;
     return { mtimeMs: stat.mtimeMs, size: stat.size };
   } catch {
     return null;
+  }
+}
+
+function requireUnlinkedMemoryPath(filePath: string): void {
+  if (fs.lstatSync(filePath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error('Agent memory files cannot be symbolic links');
   }
 }
 
@@ -1370,7 +1391,7 @@ function collectIndexableFiles(workspaceDir: string): IndexableFileEntry[] {
     }
   }
   const dailyDir = path.join(workspaceDir, MEMORY_DAILY_DIR_NAME);
-  if (fs.existsSync(dailyDir)) {
+  if (fs.lstatSync(dailyDir, { throwIfNoEntry: false })?.isDirectory()) {
     walkMarkdownFilesRecursive(dailyDir, MEMORY_DAILY_DIR_NAME, files);
   }
   return files;

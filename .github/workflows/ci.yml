@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -210,9 +211,44 @@ jobs:
       - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
       - run: npm test
 
+  test-server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cactus_test
+          POSTGRES_PASSWORD: cactus_test
+          POSTGRES_DB: cactus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cactus_test -d cactus_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      CACTUS_TEST_DATABASE_URL: postgres://cactus_test:cactus_test@127.0.0.1:5432/cactus_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build production container
+        working-directory: .
+        run: docker build -f server/Dockerfile -t cactus-claw-server:ci .
+
   # Preserve the verify check while reporting failures from every parallel check.
   verify:
-    needs: [changed-files, lint, build-renderer, build-main, build-skills, test]
+    needs: [changed-files, lint, build-renderer, build-main, build-skills, test, test-server]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -222,7 +258,7 @@ jobs:
         run: |
           node <<'NODE'
           const JobResult = { Success: 'success', Skipped: 'skipped' };
-          const requiredJobs = new Set(['changed-files', 'lint']);
+          const requiredJobs = new Set(['changed-files', 'lint', 'test-server']);
           const failures = Object.entries(JSON.parse(process.env.CHECK_RESULTS))
             .filter(([name, job]) => job.result !== JobResult.Success
               && (requiredJobs.has(name) || job.result !== JobResult.Skipped));

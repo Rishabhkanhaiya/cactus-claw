@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import XLSX from 'xlsx';
+
+import * as XLSX from 'xlsx';
 
 export const EXCEL_ERROR_TOKENS = [
   '#REF!',

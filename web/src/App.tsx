@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
+import { PilotReports } from './PilotReports';
+
 type Page = 'home' | 'download' | 'pricing' | 'portal' | 'status' | 'terms' | 'privacy' | 'dpa';
 
 interface ReleaseItem {
@@ -39,7 +41,7 @@ function isSafeLoopbackRedirect(raw: string | null): string | null {
   if (!raw) return null;
   try {
     const u = new URL(raw);
-    if (u.protocol === 'http:' && u.hostname === '127.0.0.1' && u.pathname === '/auth/callback') {
+    if (u.protocol === 'http:' && u.hostname === '127.0.0.1' && u.port && !u.username && !u.password && u.pathname === '/auth/callback') {
       return u.toString();
     }
     return null;
@@ -60,6 +62,8 @@ export default function App() {
   const [token, setToken] = useState<string>(() => localStorage.getItem('cactus_web_token') || '');
   const [account, setAccount] = useState<AccountExport | null>(null);
   const [authMsg, setAuthMsg] = useState('');
+  const [billingMsg, setBillingMsg] = useState('');
+  const [billingPending, setBillingPending] = useState(false);
 
   const navigate = (next: Page, path: string) => {
     window.history.pushState({}, '', path);
@@ -100,11 +104,13 @@ export default function App() {
     }
   }, [page, token]);
 
-  const isPortal = page === 'portal';
-  const desktopState = hashParams.get('state') || '';
+  const hashQuery = window.location.hash.split('?')[1] ?? '';
+  const hashParams = new URLSearchParams(hashQuery);
+  const safeDesktopRedirect = isSafeLoopbackRedirect(hashParams.get('redirect_uri'));
+  const desktopState = hashParams.get('state');
 
   async function completeDesktopHandoff(accessToken: string) {
-    if (!safeDesktopRedirect) return;
+    if (!safeDesktopRedirect || !desktopState) return;
     const codeResp = await fetch('/v1/auth/desktop-code', {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}` },
@@ -113,8 +119,39 @@ export default function App() {
     if (codeResp.ok && codeData.code) {
       const target = new URL(safeDesktopRedirect);
       target.searchParams.set('code', codeData.code);
-      if (desktopState) target.searchParams.set('state', desktopState);
+      target.searchParams.set('state', desktopState);
       window.location.href = target.toString();
+    } else {
+      setAuthMsg('Desktop sign-in could not be completed. Start again from the desktop app.');
+    }
+  }
+
+  async function openBilling(plan: 'pro' | 'team' | 'manage') {
+    setBillingPending(true);
+    setBillingMsg('');
+    try {
+      const portalUrl = new URL('/portal', window.location.origin).href;
+      const response = await fetch(plan === 'manage' ? '/v1/billing/portal' : '/v1/billing/checkout', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(plan === 'manage' ? { returnUrl: portalUrl } : {
+          planId: plan, successUrl: `${portalUrl}?billing=success`, cancelUrl: portalUrl,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.error === 'use_billing_portal') {
+          setBillingMsg('Use Manage Subscription to update your existing billing details.');
+        } else {
+          setBillingMsg(response.status === 503 ? 'Online billing is unavailable. Try again later.' : 'Billing could not be opened.');
+        }
+        return;
+      }
+      window.location.assign(result.url ?? result.checkoutUrl);
+    } catch {
+      setBillingMsg('Billing could not be opened.');
+    } finally {
+      setBillingPending(false);
     }
   }
 
@@ -272,14 +309,12 @@ export default function App() {
               </div>
               <div className="card" style={{ borderColor: 'var(--accent)' }}>
                 <h3>Pro</h3>
-                <div className="price">$20<span className="muted">/mo</span></div>
-                <p className="muted">Higher monthly spend cap, priority streaming, full model access.</p>
+                <p className="muted">Higher monthly AI limit and more models. See the subscription price in Stripe Checkout.</p>
                 <button className="btn btn-primary" onClick={() => navigate('portal', '/portal')}>Start Pro</button>
               </div>
               <div className="card">
                 <h3>Team</h3>
-                <div className="price">$49<span className="muted">/seat</span></div>
-                <p className="muted">Team billing, higher rate limits, audit logs, priority support.</p>
+                <p className="muted">Higher monthly AI and request limits. See the subscription price in Stripe Checkout.</p>
                 <button className="btn" onClick={() => navigate('portal', '/portal')}>Contact / Start</button>
               </div>
             </div>
@@ -299,7 +334,7 @@ export default function App() {
                     <input type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
                   )}
                   <input type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                  <input type="password" placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+                  <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={authMode === 'register' ? 10 : 1} required />
                   <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
                     {authMode === 'login' ? 'Sign In' : 'Create Account'}
                   </button>
@@ -316,10 +351,26 @@ export default function App() {
                   <>
                     <p><strong>Email:</strong> {account.user.email}</p>
                     <p><strong>Plan:</strong> {account.user.plan.toUpperCase()}</p>
-                    <p><strong>Credit Balance:</strong> ${(account.creditBalanceCents / 100).toFixed(2)}</p>
                     <p><strong>Total AI Requests:</strong> {account.usageSummary.totalRequests}</p>
                   </>
                 ) : <p className="muted">Loading account...</p>}
+                {account && !safeDesktopRedirect && (
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                    {account.user.plan === 'free' ? (
+                      <>
+                        <button className="btn btn-primary" disabled={billingPending} onClick={() => void openBilling('pro')}>Subscribe to Pro</button>
+                        <button className="btn" disabled={billingPending} onClick={() => void openBilling('team')}>Subscribe to Team</button>
+                      </>
+                    ) : null}
+                    <button className="btn" disabled={billingPending} onClick={() => void openBilling('manage')}>Manage Subscription</button>
+                  </div>
+                )}
+                {new URLSearchParams(window.location.search).get('billing') === 'success' && account?.user.plan === 'free' && (
+                  <p className="muted" role="status">Waiting for payment confirmation. Refresh this page to check your subscription.</p>
+                )}
+                {billingMsg && <p className="muted" role="status">{billingMsg}</p>}
+                {authMsg && <p className="muted" role="status">{authMsg}</p>}
+                {account && !safeDesktopRedirect && <PilotReports key={account.user.id} token={token} />}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
                   {safeDesktopRedirect && (
                     <button className="btn btn-primary" onClick={() => void completeDesktopHandoff(token)}>

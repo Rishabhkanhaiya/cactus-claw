@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test eval.test.mjs",
+    "test": "node --test eval.test.mjs gradersV2_1.test.mjs workflow-fixtures.test.mjs",
     "fixtures:heldout": "node generate-heldout-fixtures.mjs",
     "eval:dev": "node runner.mjs --split=dev --runs=10",
     "eval:heldout": "node runner.mjs --split=heldout --runs=10 --append",

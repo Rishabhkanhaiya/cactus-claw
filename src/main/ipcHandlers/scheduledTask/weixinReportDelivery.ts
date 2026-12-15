@@ -22,6 +22,7 @@ export type WeixinReportDeliveryDeps = {
 export class WeixinReportDelivery {
   private readonly inFlight = new Map<string, Promise<void>>();
   private readonly accepted = new Set<string>();
+  private readonly unconfirmed = new Map<string, string>();
 
   constructor(private readonly deps: WeixinReportDeliveryDeps) {}
 
@@ -61,6 +62,8 @@ export class WeixinReportDelivery {
       .update(JSON.stringify([taskId, runId, task.delivery.to, task.delivery.accountId, message]))
       .digest('hex');
     if (this.accepted.has(receiptKey)) return;
+    const idempotencyKey = this.unconfirmed.get(receiptKey) ?? randomUUID();
+    this.unconfirmed.set(receiptKey, idempotencyKey);
     try {
       const result = await this.deps.send({
         channel: WeixinPlugin.Id,
@@ -70,13 +73,18 @@ export class WeixinReportDelivery {
         // main-agent jobs (stored without an agent id) must name the main agent.
         agentId: task.agentId?.trim() || AgentId.Main,
         message,
-        idempotencyKey: randomUUID(),
+        idempotencyKey,
       });
       if (!result.messageId?.trim()) throw new Error(WeixinDeliveryError.Unknown);
       this.accepted.add(receiptKey);
+      this.unconfirmed.delete(receiptKey);
       console.log('[WeixinReportDelivery] saved report accepted:', { taskId, runId });
     } catch (error) {
       const safeError = new Error(sanitizeWeixinDeliveryError(error));
+      const code = safeError.message.split(' ')[0];
+      if (code === WeixinDeliveryError.Rejected || code === WeixinDeliveryError.ContextExpired || code === WeixinDeliveryError.AccountExpired) {
+        this.unconfirmed.delete(receiptKey);
+      }
       console.error('[WeixinReportDelivery] saved report delivery failed:', { taskId, runId }, safeError);
       throw safeError;
     }

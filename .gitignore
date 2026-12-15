@@ -67,3 +67,6 @@ logs/
 
 # Local build, verification, and acceptance evidence
 /artifacts/
+harness/runs/
+harness/runs_ablation/
+harness/runs_eval_v2/

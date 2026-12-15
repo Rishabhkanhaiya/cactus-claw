@@ -28,6 +28,7 @@ import { delegationDepthOf } from '@deepseek-ai/dsh-subagent';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import {
   buildUnifiedSubagentSectionPrompt,
+  createDelegationAdmission,
   DELEGATE_AGENT_TOOL_NAME,
   DELEGATE_MAX_DEPTH,
   deriveDelegationChildName,
@@ -179,6 +180,23 @@ async function resolveTargetAgentModelOptions(ctx, targetAgent, signal) {
 
 export function apply(ctx) {
   const state = getHostState(ctx);
+  const admitDelegation = createDelegationAdmission({
+    onDisposeError: () => ctx.logger.warn('[LobsterAI:AgentDelegation] Timed-out child could not be disposed'),
+  });
+
+  function delegationRoot(parent) {
+    let id = resolveSessionId(parent);
+    const visited = new Set();
+    while (id && !visited.has(id)) {
+      visited.add(id);
+      const header = ctx.get('agents')?.get(id)?.session?.header;
+      const next = state.delegatedChildAgents.get(id)?.parentDshSessionId
+        ?? (header?.origin === 'subagent' ? header.parentSession : undefined);
+      if (!next) return id;
+      id = next;
+    }
+    return undefined;
+  }
 
   const getAvailableCollaboratorsForAgent = (agent) => {
     if (!agent) return [];
@@ -280,7 +298,7 @@ export function apply(ctx) {
       }
     };
 
-    const startWithName = (candidateName) => ctx.subagents.startActivation({
+    const startWithName = (candidateName) => admitDelegation(delegationRoot(parent), exec.signal, (signal) => ctx.subagents.startActivation({
       provider: 'spawn',
       childId,
       parent,
@@ -290,9 +308,9 @@ export function apply(ctx) {
       prompt: [{ type: 'text', text: args.prompt }],
       ...(targetModelOptions !== undefined ? { agentOptions: targetModelOptions } : {}),
       maxDepth: DELEGATE_MAX_DEPTH,
-      signal: exec.signal,
+      signal,
       delivery: 'parent',
-    });
+    }));
 
     try {
       await persistBinding('set');
@@ -368,7 +386,7 @@ export function apply(ctx) {
       : undefined;
     const childId = randomUUID();
 
-    const startWithName = (candidateName) => ctx.subagents.startActivation({
+    const startWithName = (candidateName) => admitDelegation(delegationRoot(parent), exec.signal, (signal) => ctx.subagents.startActivation({
       provider: 'spawn',
       childId,
       parent,
@@ -377,9 +395,9 @@ export function apply(ctx) {
       ...(explicitCwd !== undefined ? { cwd: explicitCwd } : {}),
       prompt: [{ type: 'text', text: args.prompt }],
       maxDepth: DELEGATE_MAX_DEPTH,
-      signal: exec.signal,
+      signal,
       delivery: 'parent',
-    });
+    }));
 
     let started;
     try {

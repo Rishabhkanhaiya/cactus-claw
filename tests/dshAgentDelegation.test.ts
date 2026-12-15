@@ -11,6 +11,39 @@ const sharedStateUrl = pathToFileURL(
 ).href;
 
 describe('dsh agent-delegation helpers', () => {
+  test('counts activation setup and execution against one root budget and releases on settlement', async () => {
+    const { createDelegationAdmission } = await import(helpersUrl);
+    const admit = createDelegationAdmission({ maxActive: 1 });
+    const signal = new AbortController().signal;
+    let ready!: () => void;
+    let finish!: () => void;
+    const startBarrier = new Promise<void>((resolve) => { ready = resolve; });
+    const completed = new Promise<void>((resolve) => { finish = resolve; });
+    const activation = { result: completed, dispose: async () => { finish(); } };
+    const slow = admit('root', signal, async () => { await startBarrier; return activation; });
+    await expect(admit('root', signal, async () => activation)).rejects.toThrow('active delegations');
+    await expect(admit('other', signal, async () => ({ ...activation, result: Promise.resolve() }))).resolves.toBeTruthy();
+    ready();
+    await slow;
+    await expect(admit('root', signal, async () => activation)).rejects.toThrow('active delegations');
+    finish();
+    await completed;
+    await expect(admit('root', signal, async () => { throw new Error('startup failed'); })).rejects.toThrow('startup failed');
+    await expect(admit('root', signal, async () => activation)).resolves.toBeTruthy();
+  });
+
+  test('deadline disposes the published activation and admits new work after it settles', async () => {
+    const { createDelegationAdmission } = await import(helpersUrl);
+    const admit = createDelegationAdmission({ maxActive: 1, deadlineMs: 15 });
+    const signal = new AbortController().signal;
+    let finish!: () => void;
+    const completed = new Promise<void>((resolve) => { finish = resolve; });
+    const activation = { result: completed, dispose: async () => { finish(); } };
+    await admit('root', signal, async () => activation);
+    await completed;
+    await expect(admit('root', signal, async () => activation)).resolves.toBeTruthy();
+  });
+
   test('resolveCollaborators enforces all, allowlist, disabled, enabled state, and anti-cycle ancestry', async () => {
     const { resolveCollaborators } = await import(helpersUrl);
     const agents = new Map([

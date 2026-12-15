@@ -31,4 +31,12 @@ describe('loadEnv', () => {
     const { DATABASE_URL: _, ...missing } = validEnv;
     expect(() => loadEnv(missing)).toThrow(/DATABASE_URL/);
   });
+
+  test('pilot is off by default and refuses production mode or a live Stripe key', () => {
+    expect(loadEnv(validEnv).PILOT_REPORTS_ENABLED).toBe('false');
+    const enabled = { ...validEnv, PILOT_REPORTS_ENABLED: 'true' };
+    expect(loadEnv({ ...enabled, STRIPE_SECRET_KEY: ['sk', 'test', 'fixture'].join('_') }).PILOT_REPORTS_ENABLED).toBe('true');
+    expect(() => loadEnv({ ...enabled, NODE_ENV: 'production' })).toThrow(/PILOT_REPORTS_ENABLED/);
+    expect(() => loadEnv({ ...enabled, STRIPE_SECRET_KEY: ['sk', 'live', 'placeholder'].join('_') })).toThrow(/Stripe test key/);
+  });
 });

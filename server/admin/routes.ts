@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
+
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 
 import { signAccessToken, verifyAccessToken, verifyPassword } from '../api/auth/crypto.js';
+import type { PilotReportStore } from '../shared/pilotReportStore.js';
 import { applySecurityHeaders, registerSpaFallback } from '../shared/staticServe.js';
 
 export interface AdminUserRow {
@@ -152,16 +154,18 @@ export class PgAdminStore implements AdminStore {
     const [usersRes, planRes, usageRes, ledgerRes, errRes, tamperRes, relRes] = await Promise.all([
       this.pool.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM users'),
       this.pool.query<{ plan: string; count: string }>(
-        `SELECT COALESCE(plan, 'free') AS plan, COUNT(*)::text AS count FROM users GROUP BY 1`,
+        `SELECT COALESCE(p.plan_id, 'free') AS plan, COUNT(*)::text AS count
+         FROM users u LEFT JOIN user_plans p ON p.user_id = u.id GROUP BY 1`,
       ),
       this.pool.query<{ reqs: string; tokens: string; cost: string }>(
         `SELECT COUNT(*)::text AS reqs,
                 COALESCE(SUM(input_tokens + output_tokens), 0)::text AS tokens,
-                COALESCE(SUM(cost_cents), 0)::text AS cost
+                (COALESCE(SUM(cost_micros), 0) / 10000.0)::text AS cost
          FROM usage_events`,
       ),
       this.pool.query<{ total: string }>(
-        `SELECT COALESCE(SUM(amount_cents), 0)::text AS total FROM credit_ledger`,
+        `SELECT (COALESCE(SUM(delta_micros) FILTER (WHERE delta_micros > 0), 0) / 10000.0)::text AS total
+         FROM credit_ledger`,
       ),
       this.pool.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM error_reports'),
       this.pool.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM tamper_audit_logs'),
@@ -199,10 +203,11 @@ export class PgAdminStore implements AdminStore {
       credit_balance_cents: string;
       created_at: Date;
     }>(
-      `SELECT u.id, u.email, COALESCE(u.name, '') AS name, u.role, COALESCE(u.plan, 'free') AS plan,
-              COALESCE((SELECT SUM(cl.amount_cents) FROM credit_ledger cl WHERE cl.user_id = u.id), 0)::text AS credit_balance_cents,
+      `SELECT u.id, u.email, COALESCE(u.name, '') AS name, u.role, COALESCE(p.plan_id, 'free') AS plan,
+              (COALESCE((SELECT SUM(cl.delta_micros) FROM credit_ledger cl WHERE cl.user_id = u.id), 0) / 10000.0)::text AS credit_balance_cents,
               u.created_at
        FROM users u
+       LEFT JOIN user_plans p ON p.user_id = u.id
        WHERE ($2 = '' OR u.email ILIKE '%' || $2 || '%' OR COALESCE(u.name, '') ILIKE '%' || $2 || '%')
        ORDER BY u.created_at DESC
        LIMIT $1`,
@@ -228,10 +233,14 @@ export class PgAdminStore implements AdminStore {
       plan: string;
       created_at: Date;
     }>(
-      `UPDATE users
-       SET plan = $2
-       WHERE id = $1
-       RETURNING id, email, COALESCE(name, '') AS name, role, COALESCE(plan, 'free') AS plan, created_at`,
+      `WITH updated_plan AS (
+         INSERT INTO user_plans (user_id, plan_id)
+         SELECT id, $2 FROM users WHERE id = $1
+         ON CONFLICT (user_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, updated_at = NOW()
+         RETURNING user_id, plan_id
+       )
+       SELECT u.id, u.email, COALESCE(u.name, '') AS name, u.role, p.plan_id AS plan, u.created_at
+       FROM updated_plan p JOIN users u ON u.id = p.user_id`,
       [userId, plan],
     );
     const row = res.rows[0];
@@ -257,12 +266,12 @@ export class PgAdminStore implements AdminStore {
     const id = crypto.randomUUID();
     const idempotencyKey = `admin_adjust:${id}`;
     await this.pool.query(
-      `INSERT INTO credit_ledger (id, user_id, amount_cents, kind, idempotency_key, description)
-       VALUES ($1, $2, $3, 'admin_adjustment', $4, $5)`,
-      [id, userId, amountCents, idempotencyKey, reason],
+      `INSERT INTO credit_ledger (id, user_id, delta_micros, reason, idempotency_key, reference_id)
+       VALUES ($1, $2, $3, 'adjustment', $4, $5)`,
+      [id, userId, amountCents * 10_000, idempotencyKey, reason],
     );
     const bal = await this.pool.query<{ balance: string }>(
-      `SELECT COALESCE(SUM(amount_cents), 0)::text AS balance FROM credit_ledger WHERE user_id = $1`,
+      `SELECT (COALESCE(SUM(delta_micros), 0) / 10000.0)::text AS balance FROM credit_ledger WHERE user_id = $1`,
       [userId],
     );
     return { creditBalanceCents: Number(bal.rows[0]?.balance ?? 0) };
@@ -595,6 +604,7 @@ export interface AdminRouteDeps {
   allowedIps: string;
   isProduction?: boolean;
   adminUiDistDir?: string;
+  pilotReports?: PilotReportStore;
 }
 
 export async function registerAdminRoutes(
@@ -652,6 +662,10 @@ export async function registerAdminRoutes(
       if (token) {
         const claims = await verifyAccessToken(token, deps.sessionSecret);
         if (claims && claims.role === 'admin') {
+          const current = await deps.store.findAdminByEmail?.(claims.email);
+          if (current?.id !== claims.sub || current.role !== 'admin') {
+            return reply.status(401).send({ error: 'Unauthorized: admin authentication required' });
+          }
           if (req.method !== 'GET' && req.method !== 'HEAD') {
             if (req.headers['x-cactus-csrf'] !== '1') {
               return reply.status(403).send({ error: 'CSRF check failed' });
@@ -738,6 +752,22 @@ export async function registerAdminRoutes(
     }
     const overview = await deps.store.getOverview();
     return reply.send({ overview });
+  });
+
+  app.get('/admin/pilot/reports', async (_req, reply) => {
+    if (!deps.pilotReports) return { enabled: false };
+    return reply.header('Cache-Control', 'no-store').send({ enabled: true, ...await deps.pilotReports.adminView() });
+  });
+
+  app.post('/admin/pilot/reports/:id/retry', async (req, reply) => {
+    if (!deps.pilotReports) return reply.code(404).send({ error: 'pilot_disabled' });
+    const params = updatePlanParamsSchema.safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: 'invalid_report_id' });
+    const email = (req as unknown as { adminEmail?: string }).adminEmail ?? 'admin@internal';
+    if (!await deps.pilotReports.retry(params.data.id, email, normalizeIp(req.ip))) {
+      return reply.code(409).send({ error: 'report_cannot_be_retried' });
+    }
+    return { queued: true };
   });
 
   app.get('/admin/users', async (req, reply) => {
@@ -886,6 +916,6 @@ export async function registerAdminRoutes(
   registerSpaFallback(app, {
     distDir: deps.adminUiDistDir ?? path.resolve(process.cwd(), '..', 'admin-web', 'dist'),
     urlPrefix: '/admin',
-    skipPrefixes: ['/admin/auth', '/admin/overview', '/admin/users', '/admin/audit-logs', '/admin/error-reports', '/admin/releases', '/admin/tamper-logs'],
+    skipPrefixes: ['/admin/auth', '/admin/overview', '/admin/users', '/admin/audit-logs', '/admin/error-reports', '/admin/releases', '/admin/tamper-logs', '/admin/pilot'],
   });
 }

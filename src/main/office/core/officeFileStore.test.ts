@@ -17,6 +17,7 @@ import { inspectSheetPackage } from '../sheet/sheetPackage';
 import { inspectSlidesPackage } from '../slides/slidesPackage';
 import { inspectWordPackage } from '../word/wordPackage';
 import { OfficeFileStore,type OfficeFormat } from './officeFileStore';
+import { OfficePackageException } from './officeZip';
 
 /** What the shared store needs from a format, plus packages to exercise it with. */
 interface FormatKit {
@@ -53,6 +54,39 @@ const unwrap = <T>(result: OfficeResult<T>): T => {
   return result.value;
 };
 const hash = (value: Uint8Array) => createHash('sha256').update(value).digest('hex');
+
+test('candidate validation failures preserve the original workbook and recoverable draft', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cactus-office-stage-test-'));
+  try {
+    const kit = KITS.Excel;
+    const filePath = path.join(directory, 'original.xlsx');
+    const original = await kit.variant('original');
+    const edited = await kit.variant('edited');
+    await fs.writeFile(filePath, original);
+    const drafts = path.join(directory, 'drafts');
+    const rejected = new OfficeFileStore({ ...kit.format, validateCandidate: async candidate => {
+      expect(candidate).not.toBe(filePath);
+      expect(await fs.readFile(candidate)).toEqual(Buffer.from(edited));
+      throw new OfficePackageException(OfficeFileError.UnverifiedFormulas, 'Recalculation engine unavailable');
+    } }, drafts);
+    const opening = unwrap(await rejected.open(1, filePath));
+    expect(await rejected.save(1, { sessionId: opening.sessionId, bytes: edited, revision: 1, baseVersion: opening.version }))
+      .toEqual({ success: false, code: OfficeFileError.UnverifiedFormulas });
+    expect(await fs.readFile(filePath)).toEqual(Buffer.from(original));
+    expect(Buffer.from(unwrap(await rejected.open(1, filePath)).recovery!.bytes)).toEqual(Buffer.from(edited));
+
+    const recalculated = await kit.variant('recalculated');
+    const accepted = new OfficeFileStore({ ...kit.format, validateCandidate: async candidate => {
+      await fs.writeFile(candidate, recalculated);
+    } }, drafts);
+    const next = unwrap(await accepted.open(1, filePath));
+    const result = unwrap(await accepted.save(1, { sessionId: next.sessionId, bytes: edited, revision: 2, baseVersion: next.version }));
+    expect(result.version).toBe(hash(recalculated));
+    expect(await fs.readFile(filePath)).toEqual(Buffer.from(recalculated));
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
 
 describe.each(Object.entries(KITS))('%s file store', (_name, kit) => {
   const { extension } = kit.format;
@@ -101,12 +135,14 @@ describe.each(Object.entries(KITS))('%s file store', (_name, kit) => {
 
   test('atomic save keeps the mode and retries idempotently', async () => {
     await fs.chmod(filePath, 0o640);
+    const modeBeforeSave = (await fs.stat(filePath)).mode & 0o777;
     const bytes = await kit.variant('已保存的编辑');
     unwrap(await store.checkpoint(1, write(bytes, 1)));
     const receipt = unwrap(await store.save(1, write(bytes, 1)));
     expect(receipt.version).toBe(hash(bytes));
     expect(await fs.readFile(filePath)).toEqual(Buffer.from(bytes));
-    expect((await fs.stat(filePath)).mode & 0o777).toBe(0o640);
+    if (process.platform !== 'win32') expect(modeBeforeSave).toBe(0o640);
+    expect((await fs.stat(filePath)).mode & 0o777).toBe(modeBeforeSave);
     expect(unwrap(await store.save(1, write(bytes, 1))).version).toBe(hash(bytes));
     expect(await fs.readdir(drafts())).toEqual([]);
     expect((await fs.readdir(directory)).some(name => name.endsWith('.tmp'))).toBe(false);

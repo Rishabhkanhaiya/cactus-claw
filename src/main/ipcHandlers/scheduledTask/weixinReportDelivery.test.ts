@@ -78,6 +78,14 @@ describe('manual Weixin report recovery', () => {
     expect(deps.send.mock.calls[1][0].message).toBe(report.summary);
   });
 
+  test('keeps the delivery key when acceptance cannot be confirmed', async () => {
+    const { deps, delivery } = makeDelivery();
+    deps.send.mockRejectedValueOnce(new Error('Connection closed before a receipt arrived'));
+    await expect(delivery.resend(task.id, report.id)).rejects.toThrow(WeixinDeliveryError.Unknown);
+    await delivery.resend(task.id, report.id);
+    expect(deps.send.mock.calls[0][0].idempotencyKey).toBe(deps.send.mock.calls[1][0].idempotencyKey);
+  });
+
   test.each([
     { summary: null }, { status: TaskStatus.Running }, { status: TaskStatus.Error }, { taskId: 'another-job' },
   ])('rejects missing, incomplete, or wrong-job reports', async override => {

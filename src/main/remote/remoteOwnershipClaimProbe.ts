@@ -202,12 +202,12 @@ export class RemoteOwnershipClaimProbe {
         return stillCurrent()
           ? this.getCachedState()
           : OwnershipClaimCapabilityState.Unknown;
-      } finally {
-        if (this.pending?.promise === promise) {
-          this.pending = null;
-        }
       }
-    })();
+    })().finally(() => {
+      if (this.pending?.promise === promise) {
+        this.pending = null;
+      }
+    });
 
     this.pending = { key, promise };
     return promise;

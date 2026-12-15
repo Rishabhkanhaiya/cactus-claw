@@ -1784,6 +1784,8 @@ export class RemoteAvailabilityPublisher {
               objectId: candidate.object_id, objectRevision: String(candidate.revision), representation: projection.representation,
               contentUnavailableReason: projection.payload.contentUnavailableReason });
             const publicationId = randomUUID();
+            const repair = repairModelLabel || repairAnnotation || repairTool;
+            if (repair && !acknowledged) continue;
             // Encoder evidence and the format marker remain local. A same-source change uses the server's CAS repair.
             const { hasAnnotationText: _hasAnnotationText, resolvedModelLabel: _resolvedModelLabel, toolSource: _toolSource, encodingStats: _encodingStats, ...wireProjection } = projection;
             const draftRequest: AvailabilityRequest = { key: publicationId, lane: 'live', scope: context.scope, localId: state.localId,
@@ -1794,7 +1796,8 @@ export class RemoteAvailabilityPublisher {
               ...(repairAnnotation ? { annotationRepair: true } : {}),
               ...(recoveryPublication || repairAnnotation ? { liveEncoderVersion: RemoteLiveEncoderVersion } : {}),
               body: { ...this.body(context, state), publicationId, ...wireProjection, policyVersion: '1',
-                ...(repairModelLabel || repairAnnotation || repairTool ? { representation: 'repair', expectedProjectionRevision: acknowledged.result.projectionRevision } : {}) } };
+                ...(acknowledged && repair
+                  ? { representation: 'repair', expectedProjectionRevision: acknowledged.result.projectionRevision } : {}) } };
             if (unsafePublication(draftRequest)) {
               encoding = true;
               throw new Error(RemoteAvailabilityDiagnosticError.PublicationPrivacyRebuild);

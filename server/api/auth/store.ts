@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+
 import type pg from 'pg';
 
 export interface UserRecord {
@@ -7,6 +8,7 @@ export interface UserRecord {
   passwordHash: string | null;
   emailVerifiedAt: Date | null;
   role: string;
+  plan?: string;
 }
 
 export interface SessionRecord {
@@ -65,12 +67,13 @@ export class PgAuthStore implements AuthStore {
 
   async findUserById(id: string): Promise<UserRecord | null> {
     const res = await this.pool.query(
-      'SELECT id, email, password_hash, email_verified_at, role FROM users WHERE id = $1',
+      `SELECT u.id, u.email, u.password_hash, u.email_verified_at, u.role, COALESCE(p.plan_id, 'free') AS plan
+       FROM users u LEFT JOIN user_plans p ON p.user_id = u.id WHERE u.id = $1`,
       [id],
     );
     if (!res.rows[0]) return null;
     const r = res.rows[0];
-    return { id: r.id, email: r.email, passwordHash: r.password_hash, emailVerifiedAt: r.email_verified_at, role: r.role };
+    return { id: r.id, email: r.email, passwordHash: r.password_hash, emailVerifiedAt: r.email_verified_at, role: r.role, plan: r.plan };
   }
 
   async createUser(input: { email: string; passwordHash: string | null; role?: string }): Promise<UserRecord> {

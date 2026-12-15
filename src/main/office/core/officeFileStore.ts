@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import {
@@ -42,8 +43,8 @@ export interface OfficeFormat<TInfo extends OfficePackageInfo> {
   inspect: (bytes: Uint8Array) => TInfo;
   /** Log tag such as `[SheetFiles]`. */
   logTag: string;
-  /** Optional post-write hook (e.g. formula recalculation & validation for `.xlsx`). */
-  afterWrite?: (filePath: string) => Promise<void>;
+  /** Inspect or recalculate an isolated candidate before commit. */
+  validateCandidate?: (filePath: string) => Promise<void>;
 }
 
 interface FileSession {
@@ -258,6 +259,25 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
     });
   }
 
+  private async prepareCandidate(bytes: Uint8Array): Promise<Uint8Array> {
+    if (!this.format.validateCandidate) return bytes;
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cactus-office-save-'));
+    try {
+      const candidate = path.join(directory, `candidate${this.format.extension}`);
+      await fs.writeFile(candidate, bytes, { mode: 0o600 });
+      await this.format.validateCandidate(candidate);
+      const validated = await this.readBounded(candidate, this.format.maxFileBytes);
+      if (this.format.inspect(validated).readOnly.length) {
+        throw new OfficePackageException(OfficeFileError.ValidationFailed, 'Validation produced a read-only document');
+      }
+      return validated;
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true }).catch(error => {
+        console.warn(`${this.format.logTag} Could not remove isolated save candidate:`, error);
+      });
+    }
+  }
+
   save(owner: number, request: OfficeWriteRequest): Promise<OfficeResult<OfficeSaveReceipt>> {
     return this.result(async () => {
       const session = this.session(owner, request?.sessionId);
@@ -265,7 +285,8 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
         this.checkWrite(owner, request);
         // Durably retain the frozen revision even if a conflict or I/O error follows.
         await this.writeDraft(session, request);
-        const version = hash(request.bytes);
+        const candidate = await this.prepareCandidate(request.bytes);
+        const version = hash(candidate);
         const current = await this.readSnapshot(session.filePath);
         if (await this.resolvePath(session.requestedPath) !== session.filePath) {
           throw new OfficePackageException(OfficeFileError.Conflict, 'File link target changed');
@@ -279,7 +300,7 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
             console.debug(`${this.format.logTag} Save waits for another program to close the file`);
             throw new OfficePackageException(OfficeFileError.InUse, 'File is held open by another program');
           }
-          await replaceFile(session.filePath, request.bytes, stat.mode & 0o777, async () => {
+          await replaceFile(session.filePath, candidate, stat.mode & 0o777, async () => {
             if (await this.resolvePath(session.requestedPath) !== session.filePath
               || hash(await this.readBounded(session.filePath, this.format.maxFileBytes)) !== request.baseVersion) {
               throw new OfficePackageException(OfficeFileError.Conflict, 'File changed while saving');
@@ -292,9 +313,6 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
         await fs.unlink(this.draftPath(session.filePath)).catch(error => {
           console.warn(`${this.format.logTag} Saved file but could not remove recovery checkpoint:`, error);
         });
-        if (this.format.afterWrite) {
-          await this.format.afterWrite(session.filePath);
-        }
         return { version };
       });
     });

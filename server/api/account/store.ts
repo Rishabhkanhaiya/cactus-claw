@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+
 import type pg from 'pg';
 
 export interface AccountExportData {
@@ -63,9 +64,9 @@ export class PgAccountStore implements AccountStore {
       plan: string;
       created_at: Date;
     }>(
-      `SELECT id, email, COALESCE(name, '') AS name, role, COALESCE(plan, 'free') AS plan, created_at
-       FROM users
-       WHERE id = $1`,
+      `SELECT u.id, u.email, COALESCE(u.name, '') AS name, u.role, COALESCE(p.plan_id, 'free') AS plan, u.created_at
+       FROM users u LEFT JOIN user_plans p ON p.user_id = u.id
+       WHERE u.id = $1`,
       [userId],
     );
 
@@ -86,7 +87,7 @@ export class PgAccountStore implements AccountStore {
     );
 
     const ledgerRes = await this.pool.query<{ balance_cents: string | null }>(
-      `SELECT COALESCE(SUM(amount_cents), 0)::text AS balance_cents
+      `SELECT (COALESCE(SUM(delta_micros), 0) / 10000.0)::text AS balance_cents
        FROM credit_ledger
        WHERE user_id = $1`,
       [userId],
@@ -102,7 +103,7 @@ export class PgAccountStore implements AccountStore {
          COUNT(*)::text AS total_requests,
          COALESCE(SUM(input_tokens), 0)::text AS total_input_tokens,
          COALESCE(SUM(output_tokens), 0)::text AS total_output_tokens,
-         COALESCE(SUM(cost_cents), 0)::text AS total_cost_cents
+         (COALESCE(SUM(cost_micros), 0) / 10000.0)::text AS total_cost_cents
        FROM usage_events
        WHERE user_id = $1`,
       [userId],

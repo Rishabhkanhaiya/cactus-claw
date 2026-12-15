@@ -1,9 +1,11 @@
 import path from 'node:path';
+
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
+import { PilotReportStore } from '../shared/pilotReportStore.js';
 import { applySecurityHeaders, registerSpaFallback } from '../shared/staticServe.js';
 import { registerAccountRoutes } from './account/routes.js';
 import { PgAccountStore } from './account/store.js';
@@ -12,6 +14,7 @@ import { PgAuthStore } from './auth/store.js';
 import { registerBillingRoutes } from './billing/routes.js';
 import { PgBillingStore } from './billing/store.js';
 import { PgClientIntegrityStore, registerClientIntegrityHook } from './integrity/middleware.js';
+import { registerPilotReportRoutes } from './pilotReportRoutes.js';
 import { registerProxyRoutes } from './proxy/routes.js';
 import { PgProxyStore } from './proxy/store.js';
 
@@ -60,11 +63,15 @@ async function main(): Promise<void> {
     sessionSecret: env.SESSION_SECRET,
     stripeSecretKey: env.STRIPE_SECRET_KEY,
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    publicWebOrigin: env.PUBLIC_WEB_ORIGIN,
+    pilotTestBilling: env.PILOT_REPORTS_ENABLED === 'true',
     stripePrices: {
       pro: env.STRIPE_PRICE_PRO,
       team: env.STRIPE_PRICE_TEAM,
     },
   });
+
+  if (env.PILOT_REPORTS_ENABLED === 'true') registerPilotReportRoutes(app, new PilotReportStore(pool), env.SESSION_SECRET);
 
   await registerAccountRoutes(app, {
     store: new PgAccountStore(pool),

@@ -42,6 +42,8 @@ export function officeErrorLabel(labels: OfficeEditorLabels, code?: OfficeFileEr
   if (code === OfficeFileError.TooLarge) return t(labels.tooLarge);
   if (code === OfficeFileError.Unsupported) return t(labels.unsupported);
   if (code === OfficeFileError.InUse) return `${t(labels.inUse)} ${t('officeInUseRetry')}`;
+  if (code === OfficeFileError.UnverifiedFormulas) return t('officeUnverifiedFormulas');
+  if (code === OfficeFileError.ValidationFailed) return t('officeValidationFailed');
   return t(labels.accessFailed);
 }
 

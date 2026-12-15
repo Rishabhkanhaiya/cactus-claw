@@ -3,6 +3,7 @@ import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { createServiceApp } from '../shared/health.js';
+import { PilotReportStore } from '../shared/pilotReportStore.js';
 import { PgAdminStore, registerAdminRoutes } from './routes.js';
 
 async function main(): Promise<void> {
@@ -27,7 +28,8 @@ async function main(): Promise<void> {
     adminApiSecret: env.ADMIN_API_SECRET,
     sessionSecret: env.SESSION_SECRET,
     allowedIps: env.ADMIN_ALLOWED_IPS,
-    isProduction: env.NODE_ENV === 'production',
+    isProduction: env.NODE_ENV === 'production' || env.NODE_ENV === 'staging',
+    pilotReports: env.PILOT_REPORTS_ENABLED === 'true' ? new PilotReportStore(pool) : undefined,
   });
 
   const shutdown = async () => {

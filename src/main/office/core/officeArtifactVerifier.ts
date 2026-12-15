@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import XLSX from 'xlsx';
+
+import * as XLSX from 'xlsx';
+
 import { SLIDES_PACKAGE_LIMITS } from '../../../shared/office/slides/slidesFile';
 import { WORD_PACKAGE_LIMITS } from '../../../shared/office/word/wordFile';
 import { readOfficeZip } from './officeZip';

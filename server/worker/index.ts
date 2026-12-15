@@ -3,6 +3,7 @@ import pg from 'pg';
 
 import { loadEnv } from '../shared/env.js';
 import { logJson } from '../shared/logger.js';
+import { PilotReportStore } from '../shared/pilotReportStore.js';
 
 async function main(): Promise<void> {
   const env = loadEnv();
@@ -22,8 +23,24 @@ async function main(): Promise<void> {
     logJson('debug', 'worker heartbeat', { service: 'worker' });
   }, 60_000);
 
+  const reports = env.PILOT_REPORTS_ENABLED === 'true' ? new PilotReportStore(pool) : null;
+  let activeReport: Promise<unknown> | undefined;
+  let nextHeartbeatAt = 0;
+  const queuePoll = reports ? setInterval(() => {
+    if (activeReport) return;
+    activeReport = reports.runNext().then(async () => {
+      if (Date.now() < nextHeartbeatAt) return;
+      await reports.heartbeat();
+      nextHeartbeatAt = Date.now() + 15_000;
+    }).catch(() => {
+      logJson('warn', 'pilot report worker could not process the queue', { service: 'worker' });
+    }).finally(() => { activeReport = undefined; });
+  }, 1000) : undefined;
+
   const shutdown = async () => {
     clearInterval(heartbeat);
+    clearInterval(queuePoll);
+    await activeReport;
     await redis.quit();
     await pool.end();
     logJson('info', 'worker shut down cleanly', { service: 'worker' });

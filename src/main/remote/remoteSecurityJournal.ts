@@ -101,7 +101,7 @@ export class RemoteSecurityJournal {
   private encoded: string | null = null;
   private active = false;
   private poisoned = false;
-  constructor(private identity: RemoteIdentity, private io: RemoteSecurityJournalIo, private singleWriterVerified: boolean) {
+  constructor(identity: RemoteIdentity, private io: RemoteSecurityJournalIo, private singleWriterVerified: boolean) {
     this.identityDigest = payloadHash({ installationId: identity.installationId, databaseId: identity.databaseId });
     this.key = createHmac('sha256', Buffer.from(identity.deviceKey, 'base64url')).update('lobsterai.remote.security.v1').digest();
   }

@@ -18,10 +18,20 @@ const EnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_PRO: z.string().optional(),
   STRIPE_PRICE_TEAM: z.string().optional(),
+  PUBLIC_WEB_ORIGIN: z.string().url().optional(),
+  PILOT_REPORTS_ENABLED: z.enum(['true', 'false']).default('false'),
   ADMIN_API_SECRET: z.string().min(32).optional(),
   ADMIN_ALLOWED_IPS: z.string().default('127.0.0.1,::1,::ffff:127.0.0.1'),
   CLIENT_INTEGRITY_ENFORCE: z.enum(['true', 'false']).default('false'),
   MIN_CLIENT_VERSION: z.string().default('0.0.0'),
+}).superRefine((env, ctx) => {
+  if (env.PILOT_REPORTS_ENABLED !== 'true') return;
+  if (env.NODE_ENV !== 'test' && env.NODE_ENV !== 'staging') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['PILOT_REPORTS_ENABLED'], message: 'requires test or staging mode' });
+  }
+  if (env.STRIPE_SECRET_KEY && !/^(?:sk|rk)_test_/.test(env.STRIPE_SECRET_KEY)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['STRIPE_SECRET_KEY'], message: 'pilot requires a Stripe test key' });
+  }
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;
