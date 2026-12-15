@@ -94,6 +94,13 @@ async function main() {
     });
   }
 
+  const cleanCell = (text) => {
+    const oneLine = String(text ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
+    if (/Gemini HTTP 429/i.test(oneLine)) return 'Gemini HTTP 429 (quota exceeded)';
+    if (/Gemini HTTP 503/i.test(oneLine)) return 'Gemini HTTP 503 (model unavailable)';
+    return oneLine.length > 100 ? oneLine.slice(0, 97) + '...' : oneLine;
+  };
+
   const lines = [
     '# Grader v2.1 Changelog & Re-Grade Report (`GRADER_CHANGELOG_V2_1.md`)',
     '',
@@ -115,7 +122,7 @@ async function main() {
     '',
     '| Run ID | Infra | v1 | v2 | v2.1 | v2.1 Note |',
     '|---|---|---|---|---|---|',
-    ...allRows.map((r) => `| \`${r.id}\` | ${r.infra ? 'yes' : 'no'} | ${r.v1} | ${r.v2} | ${r.v21} | ${r.note} |`),
+    ...allRows.map((r) => `| \`${r.id}\` | ${r.infra ? 'yes' : 'no'} | ${r.v1} | ${r.v2} | ${r.v21} | ${cleanCell(r.note)} |`),
   ];
 
   fs.writeFileSync(path.resolve('..', 'GRADER_CHANGELOG_V2_1.md'), lines.join('\n') + '\n', 'utf8');

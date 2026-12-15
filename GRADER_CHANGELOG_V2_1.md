@@ -70,14 +70,7 @@
 | `runs.json:ops-07-inventory-diff#1` | no | PASS | PASS | PASS | none |
 | `runs.json:ops-07-inventory-diff#2` | no | PASS | PASS | PASS | none |
 | `runs.json:ops-07-inventory-diff#3` | no | PASS | PASS | PASS | none |
-| `runs.json:ops-08-validate-configs#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503: {
-  "error": {
-    "code": 503,
-    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-    "status": "UNAVAILABLE"
-  }
-}
- |
+| `runs.json:ops-08-validate-configs#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503 (model unavailable) |
 | `runs.json:ops-08-validate-configs#2` | no | PASS | PASS | PASS | none |
 | `runs.json:ops-08-validate-configs#3` | no | PASS | PASS | PASS | none |
 | `runs.json:pptx-01-client-deck#1` | no | PASS | PASS | PASS | none |
@@ -117,38 +110,17 @@
 | `runs.json:excel-03-duplicate-invoices#3` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-04-three-statement#1` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-04-three-statement#2` | no | PASS | PASS | PASS | none |
-| `runs.json:excel-04-three-statement#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503: {
-  "error": {
-    "code": 503,
-    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-    "status": "UNAVAILABLE"
-  }
-}
- |
+| `runs.json:excel-04-three-statement#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503 (model unavailable) |
 | `runs.json:excel-05-saas-kpis#1` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-05-saas-kpis#2` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-05-saas-kpis#3` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-06-merge-orphans#1` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-06-merge-orphans#2` | no | PASS | PASS | PASS | none |
-| `runs.json:excel-06-merge-orphans#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503: {
-  "error": {
-    "code": 503,
-    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-    "status": "UNAVAILABLE"
-  }
-}
- |
+| `runs.json:excel-06-merge-orphans#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503 (model unavailable) |
 | `runs.json:excel-08-multitab-parity#1` | no | PASS | PASS | PASS | none |
 | `runs.json:excel-08-multitab-parity#2` | no | PASS | FAIL | PASS | none |
 | `runs.json:excel-08-multitab-parity#3` | no | PASS | PASS | PASS | none |
-| `runs.json:pptx-06-sop-deck#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503: {
-  "error": {
-    "code": 503,
-    "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-    "status": "UNAVAILABLE"
-  }
-}
- |
+| `runs.json:pptx-06-sop-deck#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 503 (model unavailable) |
 | `runs.json:pptx-06-sop-deck#2` | no | FAIL | FAIL | FAIL | expected 5 slides, got 6 |
 | `runs.json:pptx-06-sop-deck#3` | no | PASS | PASS | PASS | none |
 | `runs.json:research-01-competitors#1` | no | PASS | PASS | PASS | none |
@@ -224,163 +196,43 @@
 | `eval_v2:gemini-3.1-flash-lite:excel-02-region-pivot#6` | no | PASS | PASS | PASS | none |
 | `eval_v2:gemini-3.1-flash-lite:heldout-excel-02-hub-formulas#1` | no | PASS | PASS | PASS | none |
 | `eval_v2:gemini-3.1-flash-lite:heldout-excel-02-hub-formulas#7` | no | PASS | PASS | PASS | none |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
-| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429: {
-  "error": {
-    "code": 429,
-    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:excel-02-region-pivot#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-excel-02-hub-formulas#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-pptx-01-sla-deck#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#1` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#2` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#3` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#4` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#5` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#6` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#7` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#8` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#9` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
+| `eval_v2:gemini-3-flash-preview:heldout-research-01-node-lts#10` | yes | FAIL | FAIL | FAIL | Gemini HTTP 429 (quota exceeded) |
