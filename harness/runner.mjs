@@ -4,18 +4,22 @@ import path from 'node:path';
 import { TASKS } from './tasks.mjs';
 import { generateReport } from './report.mjs';
 
-function loadGeminiKey() {
-  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY.trim();
+function loadEnvKey(name) {
+  if (process.env[name]) return process.env[name].trim();
   const envPath = path.resolve('..', 'server', '.env');
+  if (!fs.existsSync(envPath)) return '';
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  const re = new RegExp(`^${name}=(.+)$`);
   for (const line of lines) {
-    const m = /^GEMINI_API_KEY=(.+)$/.exec(line.trim());
+    const m = re.exec(line.trim());
     if (m) return m[1].trim();
   }
-  throw new Error('GEMINI_API_KEY not found in env or ../server/.env');
+  return '';
 }
 
-const API_KEY = loadGeminiKey();
+const API_KEY = loadEnvKey('GEMINI_API_KEY');
+if (!API_KEY) throw new Error('GEMINI_API_KEY not found in env or ../server/.env');
+const TAVILY_API_KEY = loadEnvKey('TAVILY_API_KEY');
 const MODEL = process.env.HARNESS_MODEL || 'gemini-2.5-flash';
 const RUNS_PER_TASK = Number(process.env.RUNS_PER_TASK || 3);
 const FIXTURES_DIR = path.resolve('fixtures');
@@ -139,6 +143,50 @@ async function callGemini(body) {
   }
 }
 
+const RESEARCH_TOOLS = [
+  {
+    functionDeclarations: [
+      {
+        name: 'tavily_search',
+        description: 'Search the live web using Tavily and return relevant URLs, titles, and content snippets.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            query: { type: 'STRING' },
+          },
+          required: ['query'],
+        },
+      },
+    ],
+  },
+];
+
+async function runTavilySearch(query) {
+  const resp = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      api_key: TAVILY_API_KEY,
+      query,
+      search_depth: 'basic',
+      max_results: 5,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => '');
+    throw new Error(`Tavily HTTP ${resp.status}: ${txt.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  return {
+    results: (data.results || []).map((r) => ({
+      title: r.title,
+      url: r.url,
+      content: (r.content || '').slice(0, 800),
+    })),
+  };
+}
+
 async function checkQuota(tasksToRun) {
   const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
   const baseResp = await fetch(probeUrl, {
@@ -154,22 +202,27 @@ async function checkQuota(tasksToRun) {
   console.log(`[quota-check] ${MODEL} base generation: OK`);
 
   if (tasksToRun.some((t) => t.mode === 'search')) {
-    const searchResp = await fetch(probeUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'What is the latest stable Electron version?' }] }],
-        tools: [{ googleSearch: {} }],
-      }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!searchResp.ok) {
-      const txt = await searchResp.text().catch(() => '');
-      throw new Error(
-        `Pre-flight quota check failed (${MODEL} googleSearch): HTTP ${searchResp.status} — ${txt.slice(0, 220)}`,
-      );
+    if (TAVILY_API_KEY) {
+      await runTavilySearch('Electron latest stable release');
+      console.log('[quota-check] Tavily web search: OK');
+    } else {
+      const searchResp = await fetch(probeUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'What is the latest stable Electron version?' }] }],
+          tools: [{ googleSearch: {} }],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!searchResp.ok) {
+        const txt = await searchResp.text().catch(() => '');
+        throw new Error(
+          `Pre-flight quota check failed (${MODEL} googleSearch, and no TAVILY_API_KEY set): HTTP ${searchResp.status} — ${txt.slice(0, 220)}`,
+        );
+      }
+      console.log(`[quota-check] ${MODEL} googleSearch grounding: OK`);
     }
-    console.log(`[quota-check] ${MODEL} googleSearch grounding: OK`);
   }
 }
 
@@ -190,19 +243,64 @@ async function runSingleTask(task, runIndex) {
 
   try {
     if (task.mode === 'search') {
-      const data = await callGemini({
-        contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
-        tools: [{ googleSearch: {} }],
-      });
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      finalText = parts.map((p) => p.text || '').join('\n');
+      if (TAVILY_API_KEY) {
+        const contents = [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `${task.prompt}\n\nUse the tavily_search tool to gather current sources and cite exact URLs in your final answer.`,
+              },
+            ],
+          },
+        ];
+        for (let turn = 0; turn < 6; turn += 1) {
+          const data = await callGemini({ contents, tools: RESEARCH_TOOLS });
+          const cand = data.candidates?.[0];
+          if (!cand?.content) {
+            runtimeError = 'empty_model_response';
+            break;
+          }
+          contents.push(cand.content);
+          const fnCalls = (cand.content.parts || []).filter((p) => p.functionCall);
+          if (fnCalls.length === 0) {
+            finalText = (cand.content.parts || []).map((p) => p.text || '').join('\n');
+            break;
+          }
+          const fnResponses = [];
+          for (const part of fnCalls) {
+            const { name, args } = part.functionCall;
+            let result;
+            try {
+              result = name === 'tavily_search' ? await runTavilySearch(args?.query || '') : { error: `Unknown tool: ${name}` };
+            } catch (err) {
+              result = { error: err instanceof Error ? err.message : String(err) };
+            }
+            fnResponses.push({ functionResponse: { name, response: result } });
+          }
+          contents.push({ role: 'user', parts: fnResponses });
+        }
+      } else {
+        const data = await callGemini({
+          contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
+          tools: [{ googleSearch: {} }],
+        });
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        finalText = parts.map((p) => p.text || '').join('\n');
+      }
     } else {
+      const extraHints =
+        task.category === 'Excel'
+          ? " For Excel workbooks, ALWAYS use `const ExcelJS = require('exceljs')` (NOT `xlsx` `aoa_to_sheet`). Write live formulas using `cell.value = { formula: 'SUMIF(...)' }` (without leading `=`) and save with `await workbook.xlsx.writeFile(...)`."
+          : task.category === 'PowerPoint'
+            ? " For PowerPoint decks with `pptxgenjs`, use `pres.layout = 'LAYOUT_16x9'` (never `'LAYOUT_169'`) and pass string shape names like `'rect'` or `'line'` (never `pres.ShapeType`)."
+            : '';
       const contents = [
         {
           role: 'user',
           parts: [
             {
-              text: `${task.prompt}\n\nEnvironment notes: Work strictly inside the current workspace using the provided tools. Write CommonJS (.cjs) scripts using require(...) and execute them with run_node (NODE_PATH already includes xlsx, pptxgenjs, and jszip). Finish with a brief summary once output files are created.`,
+              text: `${task.prompt}\n\nEnvironment notes: Work strictly inside the current workspace using the provided tools. Write CommonJS (.cjs) scripts using require(...) and execute them with run_node (NODE_PATH already includes exceljs, xlsx, pptxgenjs, and jszip).${extraHints} Finish with a brief summary once output files are created.`,
             },
           ],
         },

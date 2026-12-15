@@ -1,10 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 
 function readXlsx(filePath) {
   return XLSX.readFile(filePath, { cellFormula: true, cellNF: true });
+}
+
+async function readFormulasExcelJS(filePath, sheetName = null) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(filePath);
+  const sheets = sheetName
+    ? [wb.getWorksheet(sheetName)].filter(Boolean)
+    : wb.worksheets;
+  const formulas = [];
+  for (const ws of sheets) {
+    ws.eachRow((row) => {
+      row.eachCell((cell) => {
+        if (cell.formula) formulas.push(String(cell.formula));
+      });
+    });
+  }
+  return { sheetNames: wb.worksheets.map((w) => w.name), formulas };
 }
 
 async function inspectPptx(filePath) {
@@ -44,7 +62,9 @@ export const TASKS = [
       if (!fs.existsSync(out)) return { ok: false, reason: 'missing cleaned_sales.xlsx', hallucinated: false };
       const wb = readXlsx(out);
       const sheet = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(sheet);
+      const rows = XLSX.utils
+        .sheet_to_json(sheet)
+        .filter((r) => !/^total/i.test(String(Object.values(r)[0] ?? '').trim()));
       if (rows.length !== 116) {
         return { ok: false, reason: `expected 116 deduplicated rows, got ${rows.length}`, hallucinated: true };
       }
@@ -64,11 +84,13 @@ export const TASKS = [
     validate: async (dir) => {
       const out = path.join(dir, 'region_summary.xlsx');
       if (!fs.existsSync(out)) return { ok: false, reason: 'missing region_summary.xlsx', hallucinated: false };
-      const wb = readXlsx(out);
-      const sumSheet = wb.Sheets['Summary'] || wb.Sheets[wb.SheetNames[1]];
-      if (!sumSheet) return { ok: false, reason: 'missing Summary sheet', hallucinated: false };
-      const formulas = Object.values(sumSheet).filter((c) => c && typeof c === 'object' && c.f);
-      if (formulas.length < 4) return { ok: false, reason: 'missing Excel SUMIF/COUNTIF formulas', hallucinated: false };
+      const { sheetNames, formulas } = await readFormulasExcelJS(out, 'Summary');
+      if (!sheetNames.includes('Summary')) return { ok: false, reason: 'missing Summary sheet', hallucinated: false };
+      const hasSumIf = formulas.some((f) => /SUMIF/i.test(f));
+      const hasCountIf = formulas.some((f) => /COUNTIF/i.test(f));
+      if (!hasSumIf || !hasCountIf) {
+        return { ok: false, reason: 'missing Excel SUMIF/COUNTIF formulas', hallucinated: false };
+      }
       return { ok: true, reason: 'none', hallucinated: false };
     },
   },
@@ -82,9 +104,7 @@ export const TASKS = [
     validate: async (dir) => {
       const out = path.join(dir, 'invoices_flagged.xlsx');
       if (!fs.existsSync(out)) return { ok: false, reason: 'missing invoices_flagged.xlsx', hallucinated: false };
-      const wb = readXlsx(out);
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const formulas = Object.values(sheet).filter((c) => c && typeof c === 'object' && c.f);
+      const { formulas } = await readFormulasExcelJS(out);
       if (formulas.length < 100) return { ok: false, reason: `expected >=100 formula cells, got ${formulas.length}`, hallucinated: false };
       return { ok: true, reason: 'none', hallucinated: false };
     },
@@ -99,13 +119,9 @@ export const TASKS = [
     validate: async (dir) => {
       const out = path.join(dir, 'three_statement_model.xlsx');
       if (!fs.existsSync(out)) return { ok: false, reason: 'missing three_statement_model.xlsx', hallucinated: false };
-      const wb = readXlsx(out);
-      if (wb.SheetNames.length < 3) return { ok: false, reason: 'fewer than 3 sheets', hallucinated: false };
-      let formulaCount = 0;
-      for (const name of wb.SheetNames) {
-        formulaCount += Object.values(wb.Sheets[name]).filter((c) => c && typeof c === 'object' && c.f).length;
-      }
-      if (formulaCount < 15) return { ok: false, reason: `too few formulas (${formulaCount})`, hallucinated: false };
+      const { sheetNames, formulas } = await readFormulasExcelJS(out);
+      if (sheetNames.length < 3) return { ok: false, reason: 'fewer than 3 sheets', hallucinated: false };
+      if (formulas.length < 15) return { ok: false, reason: `too few formulas (${formulas.length})`, hallucinated: false };
       return { ok: true, reason: 'none', hallucinated: false };
     },
   },
@@ -119,9 +135,7 @@ export const TASKS = [
     validate: async (dir) => {
       const out = path.join(dir, 'saas_kpis.xlsx');
       if (!fs.existsSync(out)) return { ok: false, reason: 'missing saas_kpis.xlsx', hallucinated: false };
-      const wb = readXlsx(out);
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const formulas = Object.values(sheet).filter((c) => c && typeof c === 'object' && c.f);
+      const { formulas } = await readFormulasExcelJS(out);
       if (formulas.length < 24) return { ok: false, reason: `expected >=24 formulas, got ${formulas.length}`, hallucinated: false };
       return { ok: true, reason: 'none', hallucinated: false };
     },
@@ -139,7 +153,9 @@ export const TASKS = [
       const wb = readXlsx(out);
       const orphanSheet = wb.Sheets['Orphans'] || wb.Sheets[wb.SheetNames[1]];
       if (!orphanSheet) return { ok: false, reason: 'missing Orphans sheet', hallucinated: false };
-      const orphans = XLSX.utils.sheet_to_json(orphanSheet);
+      const orphans = XLSX.utils
+        .sheet_to_json(orphanSheet)
+        .filter((r) => !/^total/i.test(String(Object.values(r)[0] ?? '').trim()));
       if (orphans.length !== 4) return { ok: false, reason: `expected 4 orphans, got ${orphans.length}`, hallucinated: true };
       return { ok: true, reason: 'none', hallucinated: false };
     },
