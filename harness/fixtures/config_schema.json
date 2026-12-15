@@ -1,0 +1,12 @@
+{
+  "required": [
+    "service",
+    "port",
+    "enabled"
+  ],
+  "types": {
+    "service": "string",
+    "port": "number",
+    "enabled": "boolean"
+  }
+}

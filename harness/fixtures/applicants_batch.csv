@@ -1,0 +1,11 @@
+applicant_id,full_name,email,role,requested_plan
+APP-1,Person 1,person1@veloce.example,Analyst,Team
+APP-2,Person 2,person2@veloce.example,Analyst,Pro
+APP-3,Person 3,person3@veloce.example,Analyst,Team
+APP-4,Person 4,person4@veloce.example,Analyst,Pro
+APP-5,Person 5,person5@veloce.example,Analyst,Team
+APP-6,Person 6,person6@veloce.example,Analyst,Pro
+APP-7,Person 7,person7@veloce.example,Analyst,Team
+APP-8,Person 8,person8@veloce.example,Analyst,Pro
+APP-9,Person 9,person9@veloce.example,Analyst,Team
+APP-10,Person 10,person10@veloce.example,Analyst,Pro

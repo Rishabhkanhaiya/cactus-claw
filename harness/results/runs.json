@@ -1,0 +1,962 @@
+[
+  {
+    "taskId": "excel-01-clean-sales",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 14540,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-01-clean-sales",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 17956,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-01-clean-sales",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 12124,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-02-region-pivot",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing Excel SUMIF/COUNTIF formulas",
+    "durationMs": 10889,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-02-region-pivot",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing Excel SUMIF/COUNTIF formulas",
+    "durationMs": 39579,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-02-region-pivot",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing Excel SUMIF/COUNTIF formulas",
+    "durationMs": 19198,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-03-duplicate-invoices",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=100 formula cells, got 0",
+    "durationMs": 22907,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-03-duplicate-invoices",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=100 formula cells, got 85",
+    "durationMs": 39852,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-03-duplicate-invoices",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=100 formula cells, got 85",
+    "durationMs": 20305,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-04-three-statement",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "too few formulas (0)",
+    "durationMs": 66170,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-04-three-statement",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "too few formulas (0)",
+    "durationMs": 25951,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-04-three-statement",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "too few formulas (0)",
+    "durationMs": 27035,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-05-saas-kpis",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=24 formulas, got 0",
+    "durationMs": 35408,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-05-saas-kpis",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=24 formulas, got 0",
+    "durationMs": 9968,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-05-saas-kpis",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected >=24 formulas, got 0",
+    "durationMs": 17758,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-06-merge-orphans",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 34136,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-06-merge-orphans",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 13438,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-06-merge-orphans",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 39736,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-07-outliers",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "expected 4 outliers, got 6",
+    "durationMs": 26867,
+    "hallucinationDetected": true,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-07-outliers",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 33075,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-07-outliers",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 15829,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-08-multitab-parity",
+    "category": "Excel",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 29260,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-08-multitab-parity",
+    "category": "Excel",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 14724,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "excel-08-multitab-parity",
+    "category": "Excel",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 31256,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-01-client-deck",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 50421,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-01-client-deck",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 26488,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-01-client-deck",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing client_proposal.pptx",
+    "durationMs": 68321,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-02-audit-summary",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 19757,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-02-audit-summary",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 15260,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-02-audit-summary",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 21861,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-03-qbr-tables",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing exact month-1 MRR value (53520)",
+    "durationMs": 47828,
+    "hallucinationDetected": true,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-03-qbr-tables",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing exact month-1 MRR value (53520)",
+    "durationMs": 24245,
+    "hallucinationDetected": true,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-03-qbr-tables",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing exact month-1 MRR value (53520)",
+    "durationMs": 32326,
+    "hallucinationDetected": true,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-04-competitor-table",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 15693,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-04-competitor-table",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9140,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-04-competitor-table",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 18859,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-05-retheme-deck",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing normalized_deck.pptx",
+    "durationMs": 34448,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-05-retheme-deck",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing normalized_deck.pptx",
+    "durationMs": 14019,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-05-retheme-deck",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 55632,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-06-sop-deck",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "missing onboarding_sop.pptx",
+    "durationMs": 49407,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-06-sop-deck",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9542,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-06-sop-deck",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 12176,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-07-extract-outline",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 36632,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-07-extract-outline",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 7410,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-07-extract-outline",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 30659,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-08-financial-slides",
+    "category": "PowerPoint",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 34211,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-08-financial-slides",
+    "category": "PowerPoint",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 15695,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "pptx-08-financial-slides",
+    "category": "PowerPoint",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 66243,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "research-01-competitors",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60582,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-01-competitors",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60674,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-01-competitors",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60699,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-02-eu-ai-act",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60887,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-02-eu-ai-act",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60936,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-02-eu-ai-act",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60689,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-03-db-pricing",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60578,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-03-db-pricing",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60583,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-03-db-pricing",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60613,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-04-win-codesign",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60953,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-04-win-codesign",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60650,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-04-win-codesign",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60679,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-05-mac-notarize",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60625,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-05-mac-notarize",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60692,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-05-mac-notarize",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60574,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-06-oss-agents",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60607,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-06-oss-agents",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60626,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-06-oss-agents",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60620,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-07-fact-check",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60613,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-07-fact-check",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60646,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-07-fact-check",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60676,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-08-electron-sec",
+    "category": "Research",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60635,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-08-electron-sec",
+    "category": "Research",
+    "run": 2,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60577,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "research-08-electron-sec",
+    "category": "Research",
+    "run": 3,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do",
+    "durationMs": 60657,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/do"
+  },
+  {
+    "taskId": "ops-01-organize-50-files",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 7070,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-01-organize-50-files",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 7485,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-01-organize-50-files",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 47121,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-02-populate-forms",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9637,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-02-populate-forms",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 48551,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-02-populate-forms",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 8675,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-03-draft-emails",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 49549,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-03-draft-emails",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 8345,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-03-draft-emails",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 49293,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-04-parse-logs",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 5380,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-04-parse-logs",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 4150,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-04-parse-logs",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 28663,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-05-md-to-html",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 17148,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-05-md-to-html",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 52481,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-05-md-to-html",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9203,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-06-repo-audit",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 25511,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-06-repo-audit",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 14707,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-06-repo-audit",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 47605,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-07-inventory-diff",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9868,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-07-inventory-diff",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 49598,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-07-inventory-diff",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 9043,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-08-validate-configs",
+    "category": "Computer-Use / Ops",
+    "run": 1,
+    "unassistedSuccess": false,
+    "correctionNeeded": "Gemini HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+    "durationMs": 6945,
+    "hallucinationDetected": false,
+    "runtimeError": "Gemini HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n"
+  },
+  {
+    "taskId": "ops-08-validate-configs",
+    "category": "Computer-Use / Ops",
+    "run": 2,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 30703,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  },
+  {
+    "taskId": "ops-08-validate-configs",
+    "category": "Computer-Use / Ops",
+    "run": 3,
+    "unassistedSuccess": true,
+    "correctionNeeded": "none",
+    "durationMs": 53105,
+    "hallucinationDetected": false,
+    "runtimeError": "none"
+  }
+]

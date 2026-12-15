@@ -1,0 +1,43 @@
+{
+  "company": "Northstar Hardware Co.",
+  "currency": "USD",
+  "years": [
+    2024,
+    2025,
+    2026
+  ],
+  "revenue": [
+    4200000,
+    5100000,
+    6250000
+  ],
+  "cogs_pct": [
+    0.58,
+    0.56,
+    0.55
+  ],
+  "opex": [
+    1100000,
+    1280000,
+    1450000
+  ],
+  "depreciation": [
+    180000,
+    210000,
+    240000
+  ],
+  "interest_expense": [
+    65000,
+    55000,
+    45000
+  ],
+  "tax_rate": 0.24,
+  "capex": [
+    250000,
+    300000,
+    320000
+  ],
+  "starting_cash_2024": 600000,
+  "starting_debt_2024": 1100000,
+  "annual_debt_repayment": 150000
+}
