@@ -31,6 +31,38 @@ export class InMemoryRateLimiter implements RateLimiter {
   }
 }
 
+export type TaskKind = 'quick' | 'standard' | 'research' | 'multi_step';
+export type ProxyErrorCategory = 'provider_unavailable' | 'agent_failed';
+
+export interface TimeoutBudget {
+  perStepMs: number;
+  totalMs: number;
+}
+
+export interface RetryProgressEvent {
+  stage: 'attempt' | 'retrying' | 'exhausted';
+  taskKind: TaskKind;
+  attempt: number;
+  maxAttempts: number;
+  delayMs?: number;
+  status?: number;
+  reason?: string;
+}
+
+export function resolveTimeoutBudget(taskKind: TaskKind): TimeoutBudget {
+  switch (taskKind) {
+    case 'quick':
+      return { perStepMs: 15_000, totalMs: 30_000 };
+    case 'research':
+      return { perStepMs: 45_000, totalMs: 180_000 };
+    case 'multi_step':
+      return { perStepMs: 60_000, totalMs: 240_000 };
+    case 'standard':
+    default:
+      return { perStepMs: 30_000, totalMs: 90_000 };
+  }
+}
+
 export interface ProxyRoutesOptions {
   store: ProxyStore;
   sessionSecret: string;
@@ -39,31 +71,127 @@ export interface ProxyRoutesOptions {
   rateLimiter?: RateLimiter;
   fetchImpl?: typeof fetch;
   sleepImpl?: (ms: number) => Promise<void>;
+  randomImpl?: () => number;
+  nowImpl?: () => number;
+  onProgress?: (event: RetryProgressEvent) => void;
 }
 
-const DEFAULT_RETRY_DELAYS_MS = [500, 1500];
-
-async function fetchWithRetry(
-  fetchFn: typeof fetch,
-  sleepFn: (ms: number) => Promise<void>,
-  url: string,
-  init: RequestInit,
-  maxRetries = 2,
-): Promise<Response> {
-  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-    const resp = await fetchFn(url, init);
-    if ((resp.status === 429 || resp.status === 503) && attempt < maxRetries) {
-      const retryAfterSec = Number(resp.headers.get('retry-after'));
-      const delayMs =
-        Number.isFinite(retryAfterSec) && retryAfterSec > 0
-          ? Math.min(retryAfterSec * 1000, 5000)
-          : DEFAULT_RETRY_DELAYS_MS[attempt] ?? 1500;
-      await sleepFn(delayMs);
-      continue;
-    }
-    return resp;
+export function computeJitteredBackoffMs(
+  attempt: number,
+  retryAfterHeader: string | null,
+  randomFn: () => number = Math.random,
+): number {
+  const retryAfterSec = Number(retryAfterHeader);
+  if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+    return Math.min(Math.round(retryAfterSec * 1000), 10_000);
   }
-  return fetchFn(url, init);
+  const baseMs = 500 * 2 ** attempt;
+  const jitterFactor = 0.5 + randomFn() * 0.5;
+  return Math.min(Math.floor(baseMs * jitterFactor), 10_000);
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+function formatProviderExhaustedMessage(status: number, attempts: number, isTimeout: boolean): string {
+  if (isTimeout || status === 504) {
+    return `The AI provider timed out after ${attempts} attempt(s). Please try again or split the task into smaller steps.`;
+  }
+  if (status === 429) {
+    return `The AI provider rate-limited or ran out of quota (HTTP 429) after ${attempts} attempt(s). Please wait a moment or check your plan/billing.`;
+  }
+  return `The AI provider is temporarily unavailable (HTTP ${status}) after ${attempts} attempt(s). Please try again shortly.`;
+}
+
+interface RetryResult {
+  resp?: Response;
+  attempts: number;
+  timedOut: boolean;
+  networkError?: string;
+}
+
+async function fetchWithRetry(opts: {
+  fetchFn: typeof fetch;
+  sleepFn: (ms: number) => Promise<void>;
+  randomFn: () => number;
+  nowFn: () => number;
+  url: string;
+  init: RequestInit;
+  taskKind: TaskKind;
+  budget: TimeoutBudget;
+  maxRetries?: number;
+  onProgress?: (event: RetryProgressEvent) => void;
+}): Promise<RetryResult> {
+  const maxRetries = opts.maxRetries ?? 2;
+  const maxAttempts = maxRetries + 1;
+  const startedAt = opts.nowFn();
+  let lastResp: Response | undefined;
+  let lastErrorMsg: string | undefined;
+  let timedOut = false;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const elapsedMs = opts.nowFn() - startedAt;
+    const remainingMs = opts.budget.totalMs - elapsedMs;
+    if (remainingMs <= 0) {
+      timedOut = true;
+      return { attempts: attempt, timedOut: true, networkError: 'total_timeout_budget_exceeded' };
+    }
+
+    const stepTimeoutMs = Math.min(opts.budget.perStepMs, remainingMs);
+    opts.onProgress?.({ stage: 'attempt', taskKind: opts.taskKind, attempt: attempt + 1, maxAttempts });
+
+    try {
+      const resp = await opts.fetchFn(opts.url, {
+        ...opts.init,
+        signal: AbortSignal.timeout(stepTimeoutMs),
+      });
+      lastResp = resp;
+      if (isRetryableStatus(resp.status) && attempt < maxRetries) {
+        const delayMs = computeJitteredBackoffMs(attempt, resp.headers.get('retry-after'), opts.randomFn);
+        if (opts.nowFn() - startedAt + delayMs >= opts.budget.totalMs) {
+          return { resp, attempts: attempt + 1, timedOut: true };
+        }
+        opts.onProgress?.({
+          stage: 'retrying',
+          taskKind: opts.taskKind,
+          attempt: attempt + 1,
+          maxAttempts,
+          delayMs,
+          status: resp.status,
+          reason: `http_${resp.status}`,
+        });
+        await opts.sleepFn(delayMs);
+        continue;
+      }
+      return { resp, attempts: attempt + 1, timedOut: false };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTimeoutErr =
+        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(msg));
+      lastErrorMsg = msg;
+      timedOut = isTimeoutErr;
+      if (attempt < maxRetries) {
+        const delayMs = computeJitteredBackoffMs(attempt, null, opts.randomFn);
+        if (opts.nowFn() - startedAt + delayMs >= opts.budget.totalMs) {
+          return { attempts: attempt + 1, timedOut: true, networkError: msg };
+        }
+        opts.onProgress?.({
+          stage: 'retrying',
+          taskKind: opts.taskKind,
+          attempt: attempt + 1,
+          maxAttempts,
+          delayMs,
+          reason: isTimeoutErr ? 'step_timeout' : 'network_error',
+        });
+        await opts.sleepFn(delayMs);
+        continue;
+      }
+      return { attempts: attempt + 1, timedOut: isTimeoutErr, networkError: msg };
+    }
+  }
+
+  return { resp: lastResp, attempts: maxAttempts, timedOut, networkError: lastErrorMsg };
 }
 
 const SearchBody = z.object({
@@ -80,6 +208,7 @@ const ChatCompletionBody = z.object({
   provider: z.enum(['openai', 'anthropic', 'gemini']),
   model: z.string().min(1).max(120),
   stream: z.boolean().default(false),
+  taskKind: z.enum(['quick', 'standard', 'research', 'multi_step']).default('standard'),
   maxTokens: z.number().int().min(1).max(65_536).optional(),
   messages: z.array(ChatMessageSchema).min(1).max(200),
 });
@@ -168,6 +297,8 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
   const limiter = opts.rateLimiter ?? new InMemoryRateLimiter();
   const fetchFn = opts.fetchImpl ?? fetch;
   const sleepFn = opts.sleepImpl ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const randomFn = opts.randomImpl ?? Math.random;
+  const nowFn = opts.nowImpl ?? Date.now;
 
   app.post('/v1/ai/chat/completions', async (req, reply) => {
     const claims = await authenticateRequest(req, reply, opts.sessionSecret);
@@ -201,13 +332,79 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
     }
 
     const upstream = buildUpstreamRequest(provider, apiKey, parsed.data);
-    const upstreamResp = stream
-      ? await fetchFn(upstream.url, upstream.init)
-      : await fetchWithRetry(fetchFn, sleepFn, upstream.url, upstream.init);
+    const budget = resolveTimeoutBudget(parsed.data.taskKind);
+    const emitProgress = (ev: RetryProgressEvent) => {
+      req.log.info(ev, 'ai proxy progress');
+      opts.onProgress?.(ev);
+    };
 
-    if (!upstreamResp.ok) {
-      return reply.code(upstreamResp.status).send({ error: 'upstream_provider_error', status: upstreamResp.status });
+    if (stream) {
+      const upstreamResp = await fetchFn(upstream.url, {
+        ...upstream.init,
+        signal: AbortSignal.timeout(budget.totalMs),
+      });
+      if (!upstreamResp.ok) {
+        const errorCategory: ProxyErrorCategory = isRetryableStatus(upstreamResp.status)
+          ? 'provider_unavailable'
+          : 'agent_failed';
+        req.log.warn({ userId: claims.sub, provider, model, status: upstreamResp.status, errorCategory }, 'ai proxy stream error');
+        return reply.code(upstreamResp.status).send({
+          error: errorCategory,
+          errorCategory,
+          retryable: isRetryableStatus(upstreamResp.status),
+          status: upstreamResp.status,
+          message: formatProviderExhaustedMessage(upstreamResp.status, 1, false),
+        });
+      }
+      // Continue below with streaming response
+      var finalUpstreamResp = upstreamResp;
+    } else {
+      const result = await fetchWithRetry({
+        fetchFn,
+        sleepFn,
+        randomFn,
+        nowFn,
+        url: upstream.url,
+        init: upstream.init,
+        taskKind: parsed.data.taskKind,
+        budget,
+        onProgress: emitProgress,
+      });
+
+      if (!result.resp) {
+        emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: 3, status: 504, reason: result.networkError });
+        req.log.warn({ userId: claims.sub, provider, model, attempts: result.attempts, timedOut: result.timedOut, errorCategory: 'provider_unavailable' }, 'ai proxy provider unavailable');
+        return reply.code(504).send({
+          error: 'provider_unavailable',
+          errorCategory: 'provider_unavailable',
+          retryable: true,
+          attempts: result.attempts,
+          message: formatProviderExhaustedMessage(504, result.attempts, result.timedOut),
+        });
+      }
+
+      if (!result.resp.ok) {
+        const isProvUnavailable = isRetryableStatus(result.resp.status);
+        const errorCategory: ProxyErrorCategory = isProvUnavailable ? 'provider_unavailable' : 'agent_failed';
+        if (isProvUnavailable) {
+          emitProgress({ stage: 'exhausted', taskKind: parsed.data.taskKind, attempt: result.attempts, maxAttempts: 3, status: result.resp.status });
+        }
+        req.log.warn({ userId: claims.sub, provider, model, status: result.resp.status, attempts: result.attempts, errorCategory }, 'ai proxy upstream error');
+        return reply.code(result.resp.status).send({
+          error: isProvUnavailable ? 'provider_unavailable' : 'upstream_provider_error',
+          errorCategory,
+          retryable: isProvUnavailable,
+          status: result.resp.status,
+          attempts: result.attempts,
+          message: isProvUnavailable
+            ? formatProviderExhaustedMessage(result.resp.status, result.attempts, false)
+            : `Upstream request rejected (HTTP ${result.resp.status}).`,
+        });
+      }
+      var finalUpstreamResp = result.resp;
     }
+
+    const upstreamResp = finalUpstreamResp;
 
     if (!stream) {
       const data = (await upstreamResp.json()) as Record<string, unknown>;
@@ -292,22 +489,47 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
       return reply.code(429).send({ error: 'rate_limit_exceeded' });
     }
 
-    const upstreamResp = await fetchWithRetry(fetchFn, sleepFn, 'https://api.tavily.com/search', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        api_key: opts.tavilyApiKey,
-        query: parsed.data.query,
-        search_depth: 'basic',
-        max_results: parsed.data.maxResults,
-      }),
+    const searchResult = await fetchWithRetry({
+      fetchFn,
+      sleepFn,
+      randomFn,
+      nowFn,
+      url: 'https://api.tavily.com/search',
+      init: {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          api_key: opts.tavilyApiKey,
+          query: parsed.data.query,
+          search_depth: 'basic',
+          max_results: parsed.data.maxResults,
+        }),
+      },
+      taskKind: 'research',
+      budget: resolveTimeoutBudget('research'),
+      onProgress: (ev) => {
+        req.log.info(ev, 'search proxy progress');
+        opts.onProgress?.(ev);
+      },
     });
 
-    if (!upstreamResp.ok) {
-      return reply.code(upstreamResp.status).send({ error: 'search_upstream_error', status: upstreamResp.status });
+    if (!searchResult.resp || !searchResult.resp.ok) {
+      const status = searchResult.resp?.status ?? 504;
+      const isProvUnavailable = !searchResult.resp || isRetryableStatus(status);
+      const errorCategory: ProxyErrorCategory = isProvUnavailable ? 'provider_unavailable' : 'agent_failed';
+      req.log.warn({ userId: claims.sub, status, attempts: searchResult.attempts, errorCategory }, 'search proxy failed');
+      return reply.code(status).send({
+        error: isProvUnavailable ? 'provider_unavailable' : 'search_upstream_error',
+        errorCategory,
+        retryable: isProvUnavailable,
+        status,
+        attempts: searchResult.attempts,
+        message: 'Web search is temporarily unavailable; do not invent results.',
+        results: [],
+      });
     }
 
-    const data = (await upstreamResp.json()) as {
+    const data = (await searchResult.resp.json()) as {
       results?: Array<{ title?: string; url?: string; content?: string }>;
     };
     const results = (data.results ?? []).map((r) => ({

@@ -8,6 +8,7 @@ import {
 } from '../../../common/coworkSystemMessages';
 import {
   buildCoworkErrorDetail,
+  CoworkErrorCategory,
   type CoworkErrorDetail,
   CoworkErrorModelSource,
 } from '../../../shared/cowork/errorDetail';
@@ -50,6 +51,62 @@ const readPositiveInteger = (value: unknown): number | null => (
 const readNonEmptyString = (value: unknown): string | undefined => (
   typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
 );
+
+export const DshProviderRetryFailureCode = {
+  RateLimit: 'RATE_LIMIT',
+  Unavailable: 'UNAVAILABLE',
+  Overloaded: 'OVERLOADED',
+  Transport: 'TRANSPORT',
+  StreamClosed: 'STREAM_CLOSED',
+  Timeout: 'TIMEOUT',
+} as const;
+
+const DSH_PROVIDER_RETRY_FAILURE_CODES: ReadonlySet<string> = new Set(
+  Object.values(DshProviderRetryFailureCode),
+);
+
+export interface DshProviderRetryProgress {
+  phase: typeof ModelRetryPhase.Retrying;
+  attempt: number;
+  maxAttempts: number;
+  delayMs?: number;
+  errorCode: string;
+  error?: string;
+  errorCategory: typeof CoworkErrorCategory.ProviderUnavailable;
+}
+
+/**
+ * Surface visible progress state for any provider-unavailable retry
+ * (including `RATE_LIMIT`, `UNAVAILABLE`, `OVERLOADED`, and stream drops).
+ */
+export function parseDshProviderRetryProgress(data: unknown): DshProviderRetryProgress | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const record = data as Record<string, unknown>;
+  const attempt = readPositiveInteger(record.retry);
+  const maxAttempts = readPositiveInteger(record.maxRetries);
+  if (attempt === null || maxAttempts === null) return null;
+
+  const failure = record.failure;
+  if (!failure || typeof failure !== 'object' || Array.isArray(failure)) return null;
+  const failureRecord = failure as Record<string, unknown>;
+  const errorCode = readNonEmptyString(failureRecord.code)?.toUpperCase();
+  if (!errorCode || !DSH_PROVIDER_RETRY_FAILURE_CODES.has(errorCode)) return null;
+
+  const error = readNonEmptyString(failureRecord.message);
+  const delayMs = typeof record.delayMs === 'number' && Number.isFinite(record.delayMs)
+    ? Math.max(0, Math.round(record.delayMs))
+    : undefined;
+
+  return {
+    phase: ModelRetryPhase.Retrying,
+    attempt,
+    maxAttempts,
+    ...(delayMs !== undefined ? { delayMs } : {}),
+    errorCode,
+    ...(error ? { error } : {}),
+    errorCategory: CoworkErrorCategory.ProviderUnavailable,
+  };
+}
 
 export function isDshStreamDropFailureCode(code: unknown): code is DshStreamDropFailureCode {
   if (typeof code !== 'string') return false;

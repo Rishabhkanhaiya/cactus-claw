@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
 import { signAccessToken } from '../api/auth/crypto.js';
-import { InMemoryRateLimiter, registerProxyRoutes } from '../api/proxy/routes.js';
+import {
+  computeJitteredBackoffMs,
+  InMemoryRateLimiter,
+  registerProxyRoutes,
+  resolveTimeoutBudget,
+  type RetryProgressEvent,
+} from '../api/proxy/routes.js';
 import type { ProxyStore, UsageEventInput, UserPlanInfo } from '../api/proxy/store.js';
 import { createServiceApp } from '../shared/health.js';
 
@@ -109,6 +115,7 @@ describe('AI proxy routes', () => {
       store,
       sessionSecret: secret,
       providerKeys: { gemini: 'gm-server-only' },
+      randomImpl: () => 1,
       sleepImpl: async (ms) => {
         sleeps.push(ms);
       },
@@ -140,7 +147,96 @@ describe('AI proxy routes', () => {
     await app.close();
   });
 
-  test('proxies /v1/ai/search via Tavily when configured and enforces 503 when unconfigured', async () => {
+  test('uses task-kind timeout budgets, handles simulated timeouts, and separates provider_unavailable vs agent_failed', async () => {
+    expect(resolveTimeoutBudget('quick')).toEqual({ perStepMs: 15_000, totalMs: 30_000 });
+    expect(resolveTimeoutBudget('research')).toEqual({ perStepMs: 45_000, totalMs: 180_000 });
+    expect(resolveTimeoutBudget('multi_step')).toEqual({ perStepMs: 60_000, totalMs: 240_000 });
+
+    expect(computeJitteredBackoffMs(0, null, () => 0)).toBe(250);
+    expect(computeJitteredBackoffMs(1, null, () => 1)).toBe(1000);
+    expect(computeJitteredBackoffMs(0, '2', () => 0.5)).toBe(2000);
+
+    const store = new InMemoryProxyStore();
+    const progress: RetryProgressEvent[] = [];
+    const sleeps: number[] = [];
+    const app = createServiceApp('api', 'silent', { checkDb: async () => {}, checkRedis: async () => {} });
+    await registerProxyRoutes(app, {
+      store,
+      sessionSecret: secret,
+      providerKeys: { gemini: 'gm-server-only' },
+      randomImpl: () => 0.5,
+      sleepImpl: async (ms) => {
+        sleeps.push(ms);
+      },
+      onProgress: (ev) => progress.push(ev),
+      fetchImpl: async () => {
+        const err = new Error('upstream step timed out');
+        err.name = 'TimeoutError';
+        throw err;
+      },
+    });
+
+    const token = await signAccessToken({ sub: 'u5', sid: 's5', email: 'u5@cactusclaw.ai', role: 'user' }, secret);
+    const timedOut = await app.inject({
+      method: 'POST',
+      url: '/v1/ai/chat/completions',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        taskKind: 'research',
+        messages: [{ role: 'user', content: 'Compare 2026 solar battery standards.' }],
+      },
+    });
+
+    expect(timedOut.statusCode).toBe(504);
+    expect(timedOut.json()).toMatchObject({
+      error: 'provider_unavailable',
+      errorCategory: 'provider_unavailable',
+      retryable: true,
+      attempts: 3,
+    });
+    expect(timedOut.json().message).toContain('timed out');
+    expect(sleeps).toEqual([375, 750]);
+    expect(progress.some((p) => p.stage === 'retrying' && p.taskKind === 'research')).toBe(true);
+    expect(progress.some((p) => p.stage === 'exhausted')).toBe(true);
+    await app.close();
+
+    // 429 exhaustion -> provider_unavailable; 400 -> agent_failed
+    const app429 = createServiceApp('api', 'silent', { checkDb: async () => {}, checkRedis: async () => {} });
+    let mode: '429' | '400' = '429';
+    await registerProxyRoutes(app429, {
+      store,
+      sessionSecret: secret,
+      providerKeys: { gemini: 'gm-server-only' },
+      sleepImpl: async () => {},
+      randomImpl: () => 0,
+      fetchImpl: async () => new Response(JSON.stringify({ error: 'quota' }), { status: mode === '429' ? 429 : 400 }),
+    });
+
+    const res429 = await app429.inject({
+      method: 'POST',
+      url: '/v1/ai/chat/completions',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { provider: 'gemini', model: 'gemini-2.5-flash', messages: [{ role: 'user', content: 'Check quota.' }] },
+    });
+    expect(res429.statusCode).toBe(429);
+    expect(res429.json()).toMatchObject({ errorCategory: 'provider_unavailable', retryable: true, attempts: 3 });
+    expect(res429.json().message).toContain('rate-limited');
+
+    mode = '400';
+    const res400 = await app429.inject({
+      method: 'POST',
+      url: '/v1/ai/chat/completions',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { provider: 'gemini', model: 'gemini-2.5-flash', messages: [{ role: 'user', content: 'Bad payload.' }] },
+    });
+    expect(res400.statusCode).toBe(400);
+    expect(res400.json()).toMatchObject({ errorCategory: 'agent_failed', retryable: false, attempts: 1 });
+    await app429.close();
+  });
+
+  test('proxies /v1/ai/search via Tavily, enforces 503 when unconfigured, and reports honestly on failing tool', async () => {
     const store = new InMemoryProxyStore();
     const appUnconfigured = createServiceApp('api', 'silent', { checkDb: async () => {}, checkRedis: async () => {} });
     await registerProxyRoutes(appUnconfigured, {
@@ -188,5 +284,30 @@ describe('AI proxy routes', () => {
       results: [{ title: 'IEC Solar Standard', url: 'https://example.org/iec-solar', snippet: 'Updated inverter curve.' }],
     });
     await app.close();
+
+    const appFail = createServiceApp('api', 'silent', { checkDb: async () => {}, checkRedis: async () => {} });
+    await registerProxyRoutes(appFail, {
+      store,
+      sessionSecret: secret,
+      providerKeys: {},
+      tavilyApiKey: 'tvly-test-only',
+      sleepImpl: async () => {},
+      fetchImpl: async () => new Response('down', { status: 503 }),
+    });
+    const failedSearch = await appFail.inject({
+      method: 'POST',
+      url: '/v1/ai/search',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { query: 'solar inverter efficiency standards 2026' },
+    });
+    expect(failedSearch.statusCode).toBe(503);
+    expect(failedSearch.json()).toMatchObject({
+      error: 'provider_unavailable',
+      errorCategory: 'provider_unavailable',
+      retryable: true,
+      results: [],
+    });
+    expect(failedSearch.json().message).toContain('do not invent results');
+    await appFail.close();
   });
 });

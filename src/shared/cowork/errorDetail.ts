@@ -18,6 +18,34 @@ export function isCoworkErrorModelSource(value: unknown): value is CoworkErrorMo
   return typeof value === 'string' && COWORK_ERROR_MODEL_SOURCE_VALUES.has(value);
 }
 
+export const CoworkErrorCategory = {
+  ProviderUnavailable: 'provider_unavailable',
+  AgentFailed: 'agent_failed',
+} as const;
+export type CoworkErrorCategory = typeof CoworkErrorCategory[keyof typeof CoworkErrorCategory];
+
+const COWORK_ERROR_CATEGORY_VALUES = new Set<string>(Object.values(CoworkErrorCategory));
+
+export function isCoworkErrorCategory(value: unknown): value is CoworkErrorCategory {
+  return typeof value === 'string' && COWORK_ERROR_CATEGORY_VALUES.has(value);
+}
+
+const PROVIDER_UNAVAILABLE_PATTERN =
+  /\b(?:429|502|503|504)\b|RESOURCE_EXHAUSTED|RATE_LIMIT|UNAVAILABLE|OVERLOADED|TIMEOUT|TIMED_OUT|TRANSPORT|STREAM_CLOSED|ECONNREFUSED|ECONNRESET|ETIMEDOUT|quota.*exceeded|high demand|temporarily unavailable/i;
+
+export function classifyCoworkErrorCategory(input: {
+  rawErrorMessage?: string;
+  httpCode?: string;
+  providerErrorType?: string;
+}): CoworkErrorCategory {
+  const combined = [input.httpCode, input.providerErrorType, input.rawErrorMessage]
+    .filter(Boolean)
+    .join(' ');
+  return PROVIDER_UNAVAILABLE_PATTERN.test(combined)
+    ? CoworkErrorCategory.ProviderUnavailable
+    : CoworkErrorCategory.AgentFailed;
+}
+
 /**
  * Technical detail of an underlying provider/API error, preserved alongside the
  * normalized user-facing error copy so the UI can offer a "technical details"
@@ -35,6 +63,8 @@ export interface CoworkErrorDetail {
   model?: string;
   /** LobsterAI-side classification of where the failing model comes from. */
   modelSource?: CoworkErrorModelSource;
+  /** High-level separation between upstream/infra outages and agent/task failures. */
+  errorCategory?: CoworkErrorCategory;
   /** User-visible provider name from Settings (e.g. a custom provider's displayName). */
   providerDisplayName?: string;
   httpCode?: string;
@@ -80,6 +110,8 @@ export function buildCoworkErrorDetail(input: {
   displayMessage?: string;
   metadata?: CoworkErrorDetailSourceMetadata;
   modelSource?: CoworkErrorModelSource;
+  /** High-level separation between upstream/infra outages and agent/task failures. */
+  errorCategory?: CoworkErrorCategory;
   providerDisplayName?: string;
 }): CoworkErrorDetail | undefined {
   const detail: CoworkErrorDetail = {};
@@ -111,6 +143,7 @@ const COWORK_ERROR_DETAIL_DISPLAY_ORDER: Array<keyof CoworkErrorDetail> = [
   'providerDisplayName',
   'model',
   'modelSource',
+  'errorCategory',
   'httpCode',
   'providerErrorType',
   'failoverReason',
@@ -147,8 +180,13 @@ export function parseCoworkErrorDetail(value: unknown): CoworkErrorDetail | null
       if (normalized && isCoworkErrorModelSource(normalized)) detail.modelSource = normalized;
       continue;
     }
+    if (key === 'errorCategory') {
+      const normalized = normalizeField(raw);
+      if (normalized && isCoworkErrorCategory(normalized)) detail.errorCategory = normalized;
+      continue;
+    }
     const normalized = normalizeField(raw);
-    if (normalized) detail[key as Exclude<keyof CoworkErrorDetail, 'modelSource'>] = normalized;
+    if (normalized) detail[key as Exclude<keyof CoworkErrorDetail, 'modelSource' | 'errorCategory'>] = normalized;
   }
   return Object.keys(detail).length > 0 ? detail : null;
 }

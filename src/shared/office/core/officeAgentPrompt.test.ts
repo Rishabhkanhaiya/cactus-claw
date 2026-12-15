@@ -27,6 +27,8 @@ describe('officeAgentPrompt', () => {
     expect(prompt).toContain('exceljs');
     expect(prompt).toContain('LAYOUT_16x9');
     expect(prompt).toContain('Numeric fidelity & verification');
+    expect(prompt).toContain('Tool failure recovery');
+    expect(prompt).toContain('Never invent URLs, numbers, or facts');
   });
 
   test('buildOfficeFileCreationGuidance does not special-case test fixtures', () => {
