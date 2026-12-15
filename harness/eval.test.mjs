@@ -11,7 +11,9 @@ import {
 } from './report.mjs';
 import { HELDOUT_TASKS } from './heldoutTasks.mjs';
 import { selectFailedOrFlakyTaskIds } from './runner.mjs';
-import { extractNormalizedPptxSlides, hasNumberWithBoundary } from './gradersV2.mjs';
+import { extractNormalizedPptxSlides, hasNumberWithBoundary, computeExpectedExpenseOutliers } from './gradersV2.mjs';
+import { extractExpenseIdSetFromSheet, hasNumericValue } from './gradersV2_1.mjs';
+import XLSX from 'xlsx';
 
 test('wilsonConfidenceInterval computes exact 95% CI bounds', () => {
   const ci = wilsonConfidenceInterval(8, 10);
@@ -82,4 +84,39 @@ test('grader v2 hasNumberWithBoundary avoids substring false positives like 48 i
   assert.equal(hasNumberWithBoundary('Latency was 1640ms', '164'), false);
   assert.equal(hasNumberWithBoundary('Latency was 164 ms and revenue $4.20M', '164'), true);
   assert.equal(hasNumberWithBoundary('Revenue: $4.20M total', '$4.20M'), true);
+});
+
+test('grader v2.1 numeric token parser normalizes formats and rejects substrings', () => {
+  for (const good of ['Total: 4760', 'Total 4,760', 'Rev 4,760.00', 'Paid $4,760.', 'Sum 4760,', 'Net (4,760)']) {
+    if (good.includes('(4,760)')) {
+      assert.equal(hasNumericValue(good, -4760), true);
+    } else {
+      assert.equal(hasNumericValue(good, 4760), true, `Expected ${good} to match 4760`);
+    }
+  }
+  assert.equal(hasNumericValue('Scaled 4.76K', 4760, { allowScaleSuffix: false }), false);
+  assert.equal(hasNumericValue('Scaled 4.76K', 4760, { allowScaleSuffix: true }), true);
+  assert.equal(hasNumericValue('Total 14760', 4760), false);
+  assert.equal(hasNumericValue('Total 47600', 4760), false);
+  assert.equal(hasNumericValue('Fleet 148 trucks', 48), false);
+});
+
+test('grader v2.1 excel-07 ddof=0 and ddof=1 yield identical EXP-ID sets and ignore headers/Total', () => {
+  const d0 = computeExpectedExpenseOutliers('fixtures/expenses_100.csv', 0).map((r) => r.id);
+  const d1 = computeExpectedExpenseOutliers('fixtures/expenses_100.csv', 1).map((r) => r.id);
+  assert.deepEqual(d0, ['EXP-17', 'EXP-44', 'EXP-73', 'EXP-91']);
+  assert.deepEqual(d1, ['EXP-17', 'EXP-44', 'EXP-73', 'EXP-91']);
+
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['Title Row'],
+    ['Expense ID', 'Amount'],
+    ['EXP-17', 20200],
+    ['EXP-44', 22900],
+    ['EXP-73', 25800],
+    ['EXP-91', 27600],
+    ['Total', 96500],
+  ]);
+  const { ids, extraNonDataRows } = extractExpenseIdSetFromSheet(ws);
+  assert.deepEqual([...ids].sort(), ['EXP-17', 'EXP-44', 'EXP-73', 'EXP-91']);
+  assert.ok(extraNonDataRows > 0);
 });
