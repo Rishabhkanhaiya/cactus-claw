@@ -1,8 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-function verdictForCategory(unassistedCount, totalRuns, hallucinationCount) {
-  const rate = totalRuns > 0 ? unassistedCount / totalRuns : 0;
+function isInfra(r) {
+  if (typeof r.infraError === 'boolean') return r.infraError;
+  return /Gemini HTTP (429|503)|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(r.runtimeError || '');
+}
+
+function verdictForCategory(unassistedCount, validRuns, hallucinationCount, infraErrors) {
+  if (validRuns === 0 && infraErrors > 0) return 'Invalid (infra/quota error)';
+  const rate = validRuns > 0 ? unassistedCount / validRuns : 0;
   if (rate >= 0.85 && hallucinationCount === 0) return 'Reliable enough to sell on';
   if (rate >= 0.5) return 'Works but needs human review every time';
   return 'Not ready';
@@ -14,14 +20,16 @@ export function generateReport(results, outPath = path.resolve('..', 'RELIABILIT
 
   for (const cat of categories) {
     const rows = results.filter((r) => r.category === cat);
-    const total = rows.length;
-    const passed = rows.filter((r) => r.unassistedSuccess).length;
-    const hallucinations = rows.filter((r) => r.hallucinationDetected).length;
-    const errors = rows.filter((r) => r.runtimeError && r.runtimeError !== 'none').length;
-    const avgMs = total > 0 ? Math.round(rows.reduce((a, b) => a + b.durationMs, 0) / total) : 0;
+    const infraRows = rows.filter((r) => isInfra(r));
+    const validRows = rows.filter((r) => !isInfra(r));
+    const total = validRows.length;
+    const passed = validRows.filter((r) => r.unassistedSuccess).length;
+    const hallucinations = validRows.filter((r) => r.hallucinationDetected).length;
+    const taskErrors = validRows.filter((r) => !r.unassistedSuccess).length;
+    const avgMs = rows.length > 0 ? Math.round(rows.reduce((a, b) => a + b.durationMs, 0) / rows.length) : 0;
 
     const failureCounts = new Map();
-    for (const r of rows) {
+    for (const r of validRows) {
       if (!r.unassistedSuccess) {
         const key = r.correctionNeeded || r.runtimeError || 'unknown';
         failureCounts.set(key, (failureCounts.get(key) || 0) + 1);
@@ -34,13 +42,15 @@ export function generateReport(results, outPath = path.resolve('..', 'RELIABILIT
 
     catStats[cat] = {
       total,
+      rawTotal: rows.length,
+      infraErrors: infraRows.length,
       passed,
-      pct: total > 0 ? ((passed / total) * 100).toFixed(1) : '0.0',
+      pct: total > 0 ? ((passed / total) * 100).toFixed(1) : 'N/A',
       hallucinations,
-      errors,
+      taskErrors,
       avgMs,
       topFailures,
-      verdict: verdictForCategory(passed, total, hallucinations),
+      verdict: verdictForCategory(passed, total, hallucinations, infraRows.length),
     };
   }
 
@@ -85,11 +95,12 @@ export function generateReport(results, outPath = path.resolve('..', 'RELIABILIT
     '',
     '## 1. Category Summary & Verdicts',
     '',
-    '| Category | Unassisted Completion | Avg Latency | Hallucinations | Crashes/Errors | Verdict |',
-    '|---|---:|---:|---:|---:|---|',
+    '| Category | Valid Unassisted | Infra Errors (Excluded) | Avg Latency | Hallucinations | Task Failures | Verdict |',
+    '|---|---:|---:|---:|---:|---:|---|',
     ...categories.map((c) => {
       const s = catStats[c];
-      return `| **${c}** | ${s.passed}/${s.total} (${s.pct}%) | ${(s.avgMs / 1000).toFixed(1)}s | ${s.hallucinations} | ${s.errors} | **${s.verdict}** |`;
+      const rateStr = s.total > 0 ? `${s.passed}/${s.total} (${s.pct}%)` : `0/0 (N/A)`;
+      return `| **${c}** | ${rateStr} | ${s.infraErrors} | ${(s.avgMs / 1000).toFixed(1)}s | ${s.hallucinations} | ${s.taskErrors} | **${s.verdict}** |`;
     }),
     '',
     '### Common Failure Modes by Category',
@@ -128,10 +139,14 @@ export function generateReport(results, outPath = path.resolve('..', 'RELIABILIT
     byTask.get(r.taskId).push(r);
   }
   for (const [taskId, runs] of byTask.entries()) {
-    const okCount = runs.filter((r) => r.unassistedSuccess).length;
+    const valid = runs.filter((r) => !isInfra(r));
+    const infraCount = runs.length - valid.length;
+    const okCount = valid.filter((r) => r.unassistedSuccess).length;
     const avg = Math.round(runs.reduce((a, b) => a + b.durationMs, 0) / runs.length);
-    const notes = [...new Set(runs.filter((r) => !r.unassistedSuccess).map((r) => r.correctionNeeded))].join('; ') || 'All runs clean';
-    lines.push(`| \`${taskId}\` | ${runs[0].category} | ${okCount}/${runs.length} | ${(avg / 1000).toFixed(1)}s | ${notes} |`);
+    const taskNotes = [...new Set(valid.filter((r) => !r.unassistedSuccess).map((r) => r.correctionNeeded))];
+    if (infraCount > 0) taskNotes.push(`${infraCount}x infra error (excluded)`);
+    const notes = taskNotes.join('; ') || 'All runs clean';
+    lines.push(`| \`${taskId}\` | ${runs[0].category} | ${okCount}/${valid.length} | ${(avg / 1000).toFixed(1)}s | ${notes} |`);
   }
 
   fs.writeFileSync(outPath, lines.join('\n') + '\n', 'utf8');

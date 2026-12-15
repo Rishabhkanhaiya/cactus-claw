@@ -112,8 +112,14 @@ function executeTool(runDir, name, args) {
   return { error: `Unknown tool: ${name}` };
 }
 
+function isInfraErrorMessage(msg) {
+  if (!msg || msg === 'none') return false;
+  return /Gemini HTTP (429|503)|RESOURCE_EXHAUSTED|UNAVAILABLE|TimeoutError|fetch failed|ECONNRESET/i.test(msg);
+}
+
 async function callGemini(body) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+  const backoffs = [5000, 15000, 30000];
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const resp = await fetch(url, {
       method: 'POST',
@@ -121,8 +127,8 @@ async function callGemini(body) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(45000),
     });
-    if (resp.status === 429 && attempt < 3) {
-      await new Promise((r) => setTimeout(r, 20000));
+    if ((resp.status === 429 || resp.status === 503) && attempt < 3) {
+      await new Promise((r) => setTimeout(r, backoffs[attempt]));
       continue;
     }
     if (!resp.ok) {
@@ -130,6 +136,40 @@ async function callGemini(body) {
       throw new Error(`Gemini HTTP ${resp.status}: ${txt.slice(0, 200)}`);
     }
     return resp.json();
+  }
+}
+
+async function checkQuota(tasksToRun) {
+  const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+  const baseResp = await fetch(probeUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!baseResp.ok) {
+    const txt = await baseResp.text().catch(() => '');
+    throw new Error(`Pre-flight quota check failed (${MODEL} base): HTTP ${baseResp.status} ${txt.slice(0, 200)}`);
+  }
+  console.log(`[quota-check] ${MODEL} base generation: OK`);
+
+  if (tasksToRun.some((t) => t.mode === 'search')) {
+    const searchResp = await fetch(probeUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: 'What is the latest stable Electron version?' }] }],
+        tools: [{ googleSearch: {} }],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!searchResp.ok) {
+      const txt = await searchResp.text().catch(() => '');
+      throw new Error(
+        `Pre-flight quota check failed (${MODEL} googleSearch): HTTP ${searchResp.status} — ${txt.slice(0, 220)}`,
+      );
+    }
+    console.log(`[quota-check] ${MODEL} googleSearch grounding: OK`);
   }
 }
 
@@ -202,6 +242,7 @@ async function runSingleTask(task, runIndex) {
   }
 
   const durationMs = Date.now() - start;
+  const infraError = isInfraErrorMessage(runtimeError);
   let validation = { ok: false, reason: runtimeError, hallucinated: false };
   if (runtimeError === 'none') {
     try {
@@ -216,6 +257,7 @@ async function runSingleTask(task, runIndex) {
     category: task.category,
     run: runIndex,
     unassistedSuccess: Boolean(validation.ok),
+    infraError,
     correctionNeeded: validation.ok ? 'none' : validation.reason,
     durationMs,
     hallucinationDetected: Boolean(validation.hallucinated),
@@ -223,22 +265,57 @@ async function runSingleTask(task, runIndex) {
   };
 }
 
+function parseArgs(argv) {
+  const opts = { tasks: null, category: null, runs: RUNS_PER_TASK, append: false, startRun: 1, skipReport: false };
+  for (const a of argv) {
+    if (a.startsWith('--tasks=')) opts.tasks = a.slice(8).split(',').filter(Boolean);
+    else if (a.startsWith('--category=')) opts.category = a.slice(11);
+    else if (a.startsWith('--runs=')) opts.runs = Number(a.slice(7));
+    else if (a.startsWith('--start-run=')) opts.startRun = Number(a.slice(12));
+    else if (a === '--append') opts.append = true;
+    else if (a === '--skip-report') opts.skipReport = true;
+  }
+  return opts;
+}
+
 async function main() {
-  const results = [];
-  for (const task of TASKS) {
-    for (let r = 1; r <= RUNS_PER_TASK; r += 1) {
+  const opts = parseArgs(process.argv.slice(2));
+  let tasksToRun = TASKS;
+  if (opts.tasks) tasksToRun = tasksToRun.filter((t) => opts.tasks.includes(t.id));
+  if (opts.category) tasksToRun = tasksToRun.filter((t) => t.category.toLowerCase() === opts.category.toLowerCase());
+
+  await checkQuota(tasksToRun);
+
+  const runsJsonPath = path.join(RESULTS_DIR, 'runs.json');
+  let results = [];
+  if (opts.append && fs.existsSync(runsJsonPath)) {
+    results = JSON.parse(fs.readFileSync(runsJsonPath, 'utf8')).map((r) => ({
+      ...r,
+      infraError: typeof r.infraError === 'boolean' ? r.infraError : isInfraErrorMessage(r.runtimeError),
+    }));
+  }
+
+  for (const task of tasksToRun) {
+    if (opts.append && opts.startRun === 1) {
+      results = results.filter((r) => r.taskId !== task.id);
+    }
+    for (let i = 0; i < opts.runs; i += 1) {
+      const r = opts.startRun + i;
       const res = await runSingleTask(task, r);
+      results = results.filter((x) => !(x.taskId === task.id && x.run === r));
       results.push(res);
       console.log(
-        `[${res.taskId}#${r}] ok=${res.unassistedSuccess} ${res.durationMs}ms reason=${res.correctionNeeded}`,
+        `[${res.taskId}#${r}] ok=${res.unassistedSuccess} infra=${res.infraError} ${res.durationMs}ms reason=${res.correctionNeeded}`,
       );
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
-    fs.writeFileSync(path.join(RESULTS_DIR, 'runs.json'), JSON.stringify(results, null, 2));
+    fs.writeFileSync(runsJsonPath, JSON.stringify(results, null, 2));
   }
 
-  const summary = generateReport(results);
-  console.log('Report written to', summary.outPath);
+  if (!opts.skipReport) {
+    const summary = generateReport(results);
+    console.log('Report written to', summary.outPath);
+  }
 }
 
 main().catch((err) => {

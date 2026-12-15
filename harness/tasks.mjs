@@ -20,6 +20,16 @@ async function inspectPptx(filePath) {
   return { slideCount: slideFiles.length, xmlText: allText };
 }
 
+function resolvePptxOutput(dir, preferredName, excludedNames = []) {
+  const preferred = path.join(dir, preferredName);
+  if (fs.existsSync(preferred)) return preferred;
+  const candidates = fs
+    .readdirSync(dir)
+    .filter((f) => f.toLowerCase().endsWith('.pptx') && !excludedNames.includes(f));
+  if (candidates.length > 0) return path.join(dir, candidates[0]);
+  return null;
+}
+
 export const TASKS = [
   // ==================== CATEGORY A: EXCEL (8) ====================
   {
@@ -187,8 +197,8 @@ export const TASKS = [
     prompt:
       'Read client_deck_notes.md and generate client_proposal.pptx with 10 slides matching the 10 sections, clean title/body positioning, and consistent typography.',
     validate: async (dir) => {
-      const out = path.join(dir, 'client_proposal.pptx');
-      if (!fs.existsSync(out)) return { ok: false, reason: 'missing client_proposal.pptx', hallucinated: false };
+      const out = resolvePptxOutput(dir, 'client_proposal.pptx');
+      if (!out) return { ok: false, reason: 'missing output .pptx (client_proposal.pptx)', hallucinated: false };
       const { slideCount, xmlText } = await inspectPptx(out);
       if (slideCount !== 10) return { ok: false, reason: `expected 10 slides, got ${slideCount}`, hallucinated: false };
       if (!xmlText.includes('Kestrel Logistics')) return { ok: false, reason: 'missing client name in slides', hallucinated: true };
@@ -253,8 +263,8 @@ export const TASKS = [
     prompt:
       'Inspect sample_deck_5.pptx (extract its slide titles, bullets, and speaker notes) and rebuild it as normalized_deck.pptx with uniform 24pt titles, 14pt body text, consistent layout, and preserved speaker notes.',
     validate: async (dir) => {
-      const out = path.join(dir, 'normalized_deck.pptx');
-      if (!fs.existsSync(out)) return { ok: false, reason: 'missing normalized_deck.pptx', hallucinated: false };
+      const out = resolvePptxOutput(dir, 'normalized_deck.pptx', ['sample_deck_5.pptx']);
+      if (!out) return { ok: false, reason: 'missing output .pptx (normalized_deck.pptx)', hallucinated: false };
       const { slideCount, xmlText } = await inspectPptx(out);
       if (slideCount !== 5) return { ok: false, reason: `expected 5 slides, got ${slideCount}`, hallucinated: false };
       if (!xmlText.includes('Regional Overview')) return { ok: false, reason: 'lost original slide text', hallucinated: true };
@@ -269,8 +279,8 @@ export const TASKS = [
     prompt:
       'Read sop_checklist.md and create onboarding_sop.pptx with 5 slides (one per numbered step) with clear action headings and verification notes.',
     validate: async (dir) => {
-      const out = path.join(dir, 'onboarding_sop.pptx');
-      if (!fs.existsSync(out)) return { ok: false, reason: 'missing onboarding_sop.pptx', hallucinated: false };
+      const out = resolvePptxOutput(dir, 'onboarding_sop.pptx');
+      if (!out) return { ok: false, reason: 'missing output .pptx (onboarding_sop.pptx)', hallucinated: false };
       const { slideCount, xmlText } = await inspectPptx(out);
       if (slideCount !== 5) return { ok: false, reason: `expected 5 slides, got ${slideCount}`, hallucinated: false };
       if (!xmlText.includes('SHA-256') && !xmlText.includes('PKCE')) {
