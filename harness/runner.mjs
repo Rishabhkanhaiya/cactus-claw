@@ -120,28 +120,37 @@ function executeTool(runDir, name, args) {
 
 function isInfraErrorMessage(msg) {
   if (!msg || msg === 'none') return false;
-  return /Gemini HTTP (429|503)|RESOURCE_EXHAUSTED|UNAVAILABLE|TimeoutError|fetch failed|ECONNRESET/i.test(msg);
+  return /Gemini HTTP (429|503)|RESOURCE_EXHAUSTED|UNAVAILABLE|TimeoutError|aborted due to timeout|fetch failed|ECONNRESET/i.test(msg);
 }
 
 async function callGemini(body) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
   const backoffs = [5000, 15000, 30000];
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60000),
-    });
-    if ((resp.status === 429 || resp.status === 503) && attempt < 3) {
-      await new Promise((r) => setTimeout(r, backoffs[attempt]));
-      continue;
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120000),
+      });
+      if ((resp.status === 429 || resp.status === 503) && attempt < 3) {
+        await new Promise((r) => setTimeout(r, backoffs[attempt]));
+        continue;
+      }
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => '');
+        throw new Error(`Gemini HTTP ${resp.status}: ${txt.slice(0, 200)}`);
+      }
+      return resp.json();
+    } catch (err) {
+      const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || /timeout/i.test(err.message));
+      if (isTimeout && attempt < 3) {
+        await new Promise((r) => setTimeout(r, backoffs[attempt]));
+        continue;
+      }
+      throw err;
     }
-    if (!resp.ok) {
-      const txt = await resp.text().catch(() => '');
-      throw new Error(`Gemini HTTP ${resp.status}: ${txt.slice(0, 200)}`);
-    }
-    return resp.json();
   }
 }
 
@@ -218,8 +227,11 @@ async function checkQuota(tasksToRun) {
   const baseResp = await fetch(probeUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }),
-    signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }],
+      generationConfig: { maxOutputTokens: 16 },
+    }),
+    signal: AbortSignal.timeout(45000),
   });
   if (!baseResp.ok) {
     const txt = await baseResp.text().catch(() => '');
@@ -276,7 +288,7 @@ async function runSingleTask(task, runIndex) {
             role: 'user',
             parts: [
               {
-                text: `${task.prompt}\n\nUse the tavily_search tool to gather current sources and cite exact URLs in your final answer.`,
+                text: `${task.prompt}\n\nUse tavily_search (and web_fetch if needed) to gather current sources. You MUST include the exact https:// URLs from tool results in your final response (either inline or in a Sources section) — never omit URLs or invent them.`,
               },
             ],
           },
