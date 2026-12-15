@@ -42,6 +42,8 @@ export interface OfficeFormat<TInfo extends OfficePackageInfo> {
   inspect: (bytes: Uint8Array) => TInfo;
   /** Log tag such as `[SheetFiles]`. */
   logTag: string;
+  /** Optional post-write hook (e.g. formula recalculation & validation for `.xlsx`). */
+  afterWrite?: (filePath: string) => Promise<void>;
 }
 
 interface FileSession {
@@ -290,6 +292,9 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
         await fs.unlink(this.draftPath(session.filePath)).catch(error => {
           console.warn(`${this.format.logTag} Saved file but could not remove recovery checkpoint:`, error);
         });
+        if (this.format.afterWrite) {
+          await this.format.afterWrite(session.filePath);
+        }
         return { version };
       });
     });
