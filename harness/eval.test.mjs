@@ -11,6 +11,7 @@ import {
 } from './report.mjs';
 import { HELDOUT_TASKS } from './heldoutTasks.mjs';
 import { selectFailedOrFlakyTaskIds } from './runner.mjs';
+import { extractNormalizedPptxSlides, hasNumberWithBoundary } from './gradersV2.mjs';
 
 test('wilsonConfidenceInterval computes exact 95% CI bounds', () => {
   const ci = wilsonConfidenceInterval(8, 10);
@@ -73,4 +74,12 @@ test('selectFailedOrFlakyTaskIds selects only tasks with failures, infra errors,
     { taskId: 'infra-task', unassistedSuccess: false, infraError: true, hallucinationDetected: false },
   ]);
   assert.deepEqual([...flaky].sort(), ['flaky-task', 'infra-task']);
+});
+
+test('grader v2 hasNumberWithBoundary avoids substring false positives like 48 in 148 or 164 in 1640', () => {
+  assert.equal(hasNumberWithBoundary('Fleet has 148 trucks', '48'), false);
+  assert.equal(hasNumberWithBoundary('Fleet has 48 trucks', '48'), true);
+  assert.equal(hasNumberWithBoundary('Latency was 1640ms', '164'), false);
+  assert.equal(hasNumberWithBoundary('Latency was 164 ms and revenue $4.20M', '164'), true);
+  assert.equal(hasNumberWithBoundary('Revenue: $4.20M total', '$4.20M'), true);
 });
