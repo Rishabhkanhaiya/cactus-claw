@@ -35,9 +35,13 @@ SKILLs/**/.server.log
 SKILLs/**/.server.pid
 SKILLs/**/.venv/
 
-# Track the root dependency lock; generated skill lockfiles remain local.
+# Track root and web/server dependency lockfiles; generated skill lockfiles remain local.
 **/package-lock.json
 !/package-lock.json
+!/server/package-lock.json
+!/web/package-lock.json
+!/admin-web/package-lock.json
+!/marketing-site/package-lock.json
 # macOS packaging verifies both bundled skills against their source lockfiles.
 !/SKILLs/imap-smtp-email/package-lock.json
 !/SKILLs/pptx/package-lock.json
