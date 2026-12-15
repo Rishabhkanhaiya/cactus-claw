@@ -1,6 +1,6 @@
 # CactusClaw Capability-Reliability Report (`RELIABILITY_REPORT.md`)
 
-**Generated**: 2026-12-15T10:32:38.281Z  
+**Generated**: 2026-12-15T13:37:35.937Z  
 **Total Runs Executed**: 116 (real LLM + tool runs in isolated workspaces)
 
 ---
@@ -11,13 +11,13 @@
 |---|---:|---:|---:|---:|---:|---|
 | **Excel** | 23/27 (85.2%) | 2 | 27.5s | 4 | 4 | **Works but needs human review every time** |
 | **PowerPoint** | 25/33 (75.8%) | 1 | 36.6s | 3 | 8 | **Works but needs human review every time** |
-| **Research** | 0/0 (N/A) | 24 | 60.7s | 0 | 0 | **Invalid (infra/quota error)** |
+| **Research** | 22/24 (91.7%) | 0 | 8.9s | 2 | 2 | **Works but needs human review every time** |
 | **Computer-Use / Ops** | 28/28 (100.0%) | 1 | 25.5s | 0 | 0 | **Reliable enough to sell on** |
 
 ### Common Failure Modes by Category
 - **Excel**: expected 4 outliers, got 6 (2x); expected 4 outliers, got 5 (1x); expected 4 outliers, got 7 (1x)
 - **PowerPoint**: missing output .pptx (normalized_deck.pptx) (4x); missing exact month-1 MRR value (53520) (3x); expected 5 slides, got 6 (1x)
-- **Research**: None observed
+- **Research**: expected >=2 real source URLs, got 1 (2x)
 - **Computer-Use / Ops**: None observed
 
 ---
@@ -26,10 +26,10 @@
 
 | Target Segment | Core Categories Needed | Reliable Today | Needs Human Review | Not Ready |
 |---|---|---|---|---|
-| **Small Business Owners** | Computer-Use / Ops, Research | Computer-Use / Ops | None | None |
-| **Marketing Agencies** | Research, Excel | None | Excel | None |
-| **Startup Founders** | Research, PowerPoint | None | PowerPoint | None |
-| **Consultants / Analysts** | Excel, PowerPoint, Research | None | Excel, PowerPoint | None |
+| **Small Business Owners** | Computer-Use / Ops, Research | Computer-Use / Ops | Research | None |
+| **Marketing Agencies** | Research, Excel | None | Research, Excel | None |
+| **Startup Founders** | Research, PowerPoint | None | Research, PowerPoint | None |
+| **Consultants / Analysts** | Excel, PowerPoint, Research | None | Excel, PowerPoint, Research | None |
 
 ### Recommended First 1–2 Segments to Pursue
 1. **Small Business Owners** — strongest fit on currently reliable capabilities (Computer-Use / Ops).
@@ -47,14 +47,6 @@
 | `pptx-04-competitor-table` | PowerPoint | 3/3 | 14.6s | All runs clean |
 | `pptx-07-extract-outline` | PowerPoint | 3/3 | 24.9s | All runs clean |
 | `pptx-08-financial-slides` | PowerPoint | 3/3 | 38.7s | All runs clean |
-| `research-01-competitors` | Research | 0/0 | 60.7s | 3x infra error (excluded) |
-| `research-02-eu-ai-act` | Research | 0/0 | 60.8s | 3x infra error (excluded) |
-| `research-03-db-pricing` | Research | 0/0 | 60.6s | 3x infra error (excluded) |
-| `research-04-win-codesign` | Research | 0/0 | 60.8s | 3x infra error (excluded) |
-| `research-05-mac-notarize` | Research | 0/0 | 60.6s | 3x infra error (excluded) |
-| `research-06-oss-agents` | Research | 0/0 | 60.6s | 3x infra error (excluded) |
-| `research-07-fact-check` | Research | 0/0 | 60.6s | 3x infra error (excluded) |
-| `research-08-electron-sec` | Research | 0/0 | 60.6s | 3x infra error (excluded) |
 | `ops-01-organize-50-files` | Computer-Use / Ops | 3/3 | 20.6s | All runs clean |
 | `ops-02-populate-forms` | Computer-Use / Ops | 3/3 | 22.3s | All runs clean |
 | `ops-03-draft-emails` | Computer-Use / Ops | 3/3 | 35.7s | All runs clean |
@@ -73,3 +65,11 @@
 | `excel-06-merge-orphans` | Excel | 2/2 | 32.4s | 1x infra error (excluded) |
 | `excel-08-multitab-parity` | Excel | 3/3 | 28.2s | All runs clean |
 | `pptx-06-sop-deck` | PowerPoint | 1/2 | 72.6s | expected 5 slides, got 6; 1x infra error (excluded) |
+| `research-01-competitors` | Research | 3/3 | 7.9s | All runs clean |
+| `research-02-eu-ai-act` | Research | 1/3 | 13.3s | expected >=2 real source URLs, got 1 |
+| `research-03-db-pricing` | Research | 3/3 | 7.9s | All runs clean |
+| `research-04-win-codesign` | Research | 3/3 | 12.2s | All runs clean |
+| `research-05-mac-notarize` | Research | 3/3 | 5.1s | All runs clean |
+| `research-06-oss-agents` | Research | 3/3 | 6.7s | All runs clean |
+| `research-07-fact-check` | Research | 3/3 | 10.8s | All runs clean |
+| `research-08-electron-sec` | Research | 3/3 | 7.4s | All runs clean |
