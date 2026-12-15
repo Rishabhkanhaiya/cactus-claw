@@ -52,6 +52,7 @@ async function main(): Promise<void> {
       openai: env.OPENAI_API_KEY,
       gemini: env.GEMINI_API_KEY,
     },
+    tavilyApiKey: env.TAVILY_API_KEY,
   });
 
   await registerBillingRoutes(app, {

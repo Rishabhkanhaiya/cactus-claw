@@ -35,9 +35,41 @@ export interface ProxyRoutesOptions {
   store: ProxyStore;
   sessionSecret: string;
   providerKeys: ProviderKeys;
+  tavilyApiKey?: string;
   rateLimiter?: RateLimiter;
   fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
 }
+
+const DEFAULT_RETRY_DELAYS_MS = [500, 1500];
+
+async function fetchWithRetry(
+  fetchFn: typeof fetch,
+  sleepFn: (ms: number) => Promise<void>,
+  url: string,
+  init: RequestInit,
+  maxRetries = 2,
+): Promise<Response> {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const resp = await fetchFn(url, init);
+    if ((resp.status === 429 || resp.status === 503) && attempt < maxRetries) {
+      const retryAfterSec = Number(resp.headers.get('retry-after'));
+      const delayMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 5000)
+          : DEFAULT_RETRY_DELAYS_MS[attempt] ?? 1500;
+      await sleepFn(delayMs);
+      continue;
+    }
+    return resp;
+  }
+  return fetchFn(url, init);
+}
+
+const SearchBody = z.object({
+  query: z.string().min(1).max(500),
+  maxResults: z.number().int().min(1).max(10).default(5),
+});
 
 const ChatMessageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant']),
@@ -135,6 +167,7 @@ function extractUsageTokens(provider: AiProvider, json: Record<string, unknown>)
 export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoutesOptions): Promise<void> {
   const limiter = opts.rateLimiter ?? new InMemoryRateLimiter();
   const fetchFn = opts.fetchImpl ?? fetch;
+  const sleepFn = opts.sleepImpl ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   app.post('/v1/ai/chat/completions', async (req, reply) => {
     const claims = await authenticateRequest(req, reply, opts.sessionSecret);
@@ -168,7 +201,9 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
     }
 
     const upstream = buildUpstreamRequest(provider, apiKey, parsed.data);
-    const upstreamResp = await fetchFn(upstream.url, upstream.init);
+    const upstreamResp = stream
+      ? await fetchFn(upstream.url, upstream.init)
+      : await fetchWithRetry(fetchFn, sleepFn, upstream.url, upstream.init);
 
     if (!upstreamResp.ok) {
       return reply.code(upstreamResp.status).send({ error: 'upstream_provider_error', status: upstreamResp.status });
@@ -237,5 +272,49 @@ export async function registerProxyRoutes(app: FastifyInstance, opts: ProxyRoute
     req.log.info({ userId: claims.sub, provider, model, inputTokens, outputTokens, costMicros }, 'ai proxy stream completed');
     reply.raw.end();
     return reply;
+  });
+
+  app.post('/v1/ai/search', async (req, reply) => {
+    const claims = await authenticateRequest(req, reply, opts.sessionSecret);
+    if (!claims) return;
+
+    const parsed = SearchBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
+
+    if (!opts.tavilyApiKey) {
+      return reply.code(503).send({ error: 'search_not_configured' });
+    }
+
+    const planInfo = await opts.store.getUserPlan(claims.sub);
+    const policy = resolvePlanPolicy(planInfo.planId);
+    const withinRateLimit = await limiter.consume(claims.sub, policy.rpmLimit);
+    if (!withinRateLimit) {
+      return reply.code(429).send({ error: 'rate_limit_exceeded' });
+    }
+
+    const upstreamResp = await fetchWithRetry(fetchFn, sleepFn, 'https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        api_key: opts.tavilyApiKey,
+        query: parsed.data.query,
+        search_depth: 'basic',
+        max_results: parsed.data.maxResults,
+      }),
+    });
+
+    if (!upstreamResp.ok) {
+      return reply.code(upstreamResp.status).send({ error: 'search_upstream_error', status: upstreamResp.status });
+    }
+
+    const data = (await upstreamResp.json()) as {
+      results?: Array<{ title?: string; url?: string; content?: string }>;
+    };
+    const results = (data.results ?? []).map((r) => ({
+      title: r.title ?? '',
+      url: r.url ?? '',
+      snippet: (r.content ?? '').slice(0, 800),
+    }));
+    return reply.code(200).send({ query: parsed.data.query, results });
   });
 }

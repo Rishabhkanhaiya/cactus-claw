@@ -5,6 +5,17 @@ const joinWithOr = (items: readonly string[]): string =>
     ? items.join('')
     : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
 
+export function buildOfficeFileCreationGuidance(): string {
+  return [
+    '## Creating & Transforming Office Files',
+    '',
+    '- Single-pass inspection: when reading or transforming an existing `.xlsx`, `.pptx`, `.docx`, or `.csv` file, extract all needed sheets, slides, notes, and styles in one script before building the output.',
+    '- Spreadsheets & formulas: use a formula-preserving workbook API (e.g. `exceljs` `cell.value = { formula: "..." }`) rather than `aoa_to_sheet()` (which stores `"=..."` as plain text or drops formula objects). Never append unrequested `Total` or summary rows to cleaned/filtered data sheets.',
+    '- Presentations: follow explicit slide-count requirements strictly (do not prepend an unrequested title/cover slide when an exact slide count is requested). With `pptxgenjs`, use valid layouts (`"LAYOUT_16x9"`) and string shape names (`"rect"`, `"line"`).',
+    '- Numeric fidelity & verification: preserve exact source figures without rounding or omission, state/apply standard statistical definitions consistently, and inspect the saved output file (row/slide counts, formula cells, and key numbers) before finishing.',
+  ].join('\n');
+}
+
 /**
  * The managed AGENTS.md section for the Office editors. Every format follows the same rules
  * (prefer the live editor, answer from the edit reply, no shell checks), so they are written once
@@ -32,5 +43,7 @@ export function buildOfficeAgentPrompt(editors: readonly OfficeEditorSpec[]): st
     `- Use file-based tools only for what the editor tools cannot do${fileBasedFor ? ` (${fileBasedFor})` : ''}, when the file is reported as read-only or an edit is refused, or to create a new file.`,
     `- After a successful ${editTools}, answer from its reply (the changed ${replyShows} as they now read, and the save status) and your earlier read, also when the user asks you to verify or check the change: the reply comes from the same open file a read would return, so another read verifies nothing and costs a full extra model request.`,
     '- The editor tools open the file and report whether it saved; do not check the file with shell commands before or after editing.',
+    '',
+    buildOfficeFileCreationGuidance(),
   ].join('\n');
 }
