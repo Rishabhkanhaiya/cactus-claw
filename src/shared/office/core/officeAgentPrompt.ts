@@ -13,6 +13,7 @@ export function buildOfficeFileCreationGuidance(): string {
     '- Spreadsheets & formulas: use a formula-preserving workbook API (e.g. `exceljs` `cell.value = { formula: "..." }`) rather than `aoa_to_sheet()` (which stores `"=..."` as plain text or drops formula objects). Never append unrequested `Total` or summary rows to cleaned/filtered data sheets.',
     '- Presentations: follow explicit slide-count requirements strictly (do not prepend an unrequested title/cover slide when an exact slide count is requested). With `pptxgenjs`, use valid layouts (`"LAYOUT_16x9"`) and string shape names (`"rect"`, `"line"`).',
     '- Numeric fidelity & verification: preserve exact source figures without rounding or omission, state/apply standard statistical definitions consistently, and inspect the saved output file (row/slide counts, formula cells, and key numbers) before finishing.',
+    '- Verify-before-finishing checklist: turn the request into an explicit checklist (exact output path/filename, file type, counts for slides/rows/columns/sheets/lines, required sections, and source-traced values). Reopen the saved file from disk to verify every item (fixing and re-checking if anything fails), and report in your final message what was verified—or state plainly what could not be verified.',
     '- Tool failure recovery: if a search, fetch, or file tool returns an error or empty result, either retry with a narrower query/approach or state plainly what information could not be retrieved. Never invent URLs, numbers, or facts.',
   ].join('\n');
 }
