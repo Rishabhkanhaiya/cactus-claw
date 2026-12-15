@@ -32,6 +32,7 @@ function fixture(env: Record<string, string> = credentials) {
       if (id === '@electron/notarize') return { notarize };
       if (id === 'dotenv') return { config: vi.fn() };
       if (id === './mac-webauthn-entitlements.cjs') return { verifyMacWebAuthnEntitlements };
+      if (id === './signingGuard.cjs') return require('../scripts/signingGuard.cjs');
       return require(id);
     },
   }, { filename: hookPath });

@@ -1,8 +1,10 @@
 {
   "version": 2,
-  "description": "Default skill configuration for LobsterAI",
+  "description": "Default skill configuration for CactusClaw",
   "defaults": {
     "web-search": { "order": 15, "enabled": true, "alwaysEnabled": true },
+    "excel-workbook": { "order": 25, "enabled": true, "alwaysEnabled": true },
+    "pptx-deck": { "order": 30, "enabled": true, "alwaysEnabled": true },
     "lobsterai-image-processing": { "order": 45, "enabled": true, "alwaysEnabled": true },
     "frontend-design": { "order": 100, "enabled": true, "alwaysEnabled": true },
     "imap-smtp-email": { "order": 211, "enabled": true, "alwaysEnabled": true },
