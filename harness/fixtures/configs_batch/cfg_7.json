@@ -1,0 +1,5 @@
+{
+  "service": "svc-7",
+  "port": "3007",
+  "enabled": "true"
+}
