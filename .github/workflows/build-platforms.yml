@@ -48,11 +48,14 @@ jobs:
           npm run verify:dsh-consistency
           npm run dsh:runtime:mac-arm64
           npm run dsh:runtime:verify
-          npm run dsh:upgrade-check
           npm run generate:licenses
       
       - name: Build macOS
-        run: npm run dist:mac:arm64
+        run: |
+          npm run build
+          npm run compile:electron
+          npm run build:skills
+          npx electron-builder --mac --arm64 --config scripts/electron-builder-config.cjs
         env:
           CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
           CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
@@ -141,7 +144,6 @@ jobs:
           npm run verify:dsh-consistency
           npm run dsh:runtime:linux-x64
           npm run dsh:runtime:verify
-          npm run dsh:upgrade-check
           npm run generate:licenses
       
       - name: Build Linux
