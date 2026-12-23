@@ -180,7 +180,7 @@ config.linux = {
   ...(config.linux || {}),
   target: ['AppImage', 'deb'],
   category: 'Office',
-  icon: 'build/icons/win/icon.ico',
+  icon: 'build/icons/png',
   artifactName: `CactusClaw-linux-\${arch}-\${version}-${keyfrom}.\${ext}`,
   extraResources: [
     ...(config.linux?.extraResources || []),

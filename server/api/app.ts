@@ -20,6 +20,7 @@ import { registerBillingRoutes } from './billing/routes.js';
 import { registerRazorpayRoutes } from './billing/razorpayRoutes.js';
 import { PgBillingStore } from './billing/store.js';
 import { registerStoreRoutes } from './store/routes.js';
+import { registerDesktopToolsRoutes } from './desktopTools/routes.js';
 import { PgClientIntegrityStore, registerClientIntegrityHook } from './integrity/middleware.js';
 import { registerPilotReportRoutes } from './pilotReportRoutes.js';
 import {
@@ -174,6 +175,11 @@ export async function createApiApp(options: { serveStaticPortal?: boolean } = {}
 
   await registerStoreRoutes(app, {
     publicWebOrigin: env.PUBLIC_WEB_ORIGIN,
+  });
+
+  await registerDesktopToolsRoutes(app, {
+    sessionSecret: env.SESSION_SECRET,
+    geminiApiKey: env.GEMINI_API_KEY,
   });
 
   await registerRazorpayRoutes(app, {
