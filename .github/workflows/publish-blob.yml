@@ -61,7 +61,19 @@ jobs:
             import fs from 'node:fs';
             import path from 'node:path';
             import crypto from 'node:crypto';
-            import { put } from '@vercel/blob';
+            import { del, list, put } from '@vercel/blob';
+
+            const toDelete = [
+              'releases/CactusClaw-Setup-x64-2026.12.27-official.exe',
+              'releases/CactusClaw-linux-amd64-2026.12.27-official.deb',
+            ];
+            const existing = await list({ prefix: 'releases/' });
+            for (const b of existing.blobs) {
+              if (toDelete.includes(b.pathname)) {
+                console.log('Deleting old blob to free quota:', b.pathname, b.size);
+                await del(b.url);
+              }
+            }
 
             function walk(dir) {
               if (!fs.existsSync(dir)) return [];
