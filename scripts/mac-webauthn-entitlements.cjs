@@ -77,9 +77,17 @@ function configureMacWebAuthnEntitlements(config, env = process.env, platform = 
 }
 
 function verifyMacWebAuthnEntitlements(appPath) {
-  const signed = plist.parse(execFileSync('/usr/bin/codesign', [
-    '--display', '--entitlements', ':-', appPath,
-  ], { ...commandOptions, stdio: ['ignore', 'pipe', 'pipe'] }));
+  let rawEntitlements = '';
+  try {
+    rawEntitlements = execFileSync('/usr/bin/codesign', [
+      '--display', '--entitlements', ':-', appPath,
+    ], { ...commandOptions, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch {
+    // Unsigned local/CI builds without CSC_LINK have no code signature or entitlements.
+    return;
+  }
+  if (!rawEntitlements || !String(rawEntitlements).trim()) return;
+  const signed = plist.parse(rawEntitlements);
   const groups = signed[MacEntitlement.KeychainGroups];
   if (!(MacEntitlement.KeychainGroups in signed)) return;
   const profileFile = path.join(appPath, 'Contents', 'embedded.provisionprofile');

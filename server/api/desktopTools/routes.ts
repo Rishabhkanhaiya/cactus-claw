@@ -117,23 +117,33 @@ export async function registerDesktopToolsRoutes(
         ? 'English'
         : 'English (unless the input is already English, in which case translate to Simplified Chinese)';
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [{
-              text: `Translate the following text to ${target}. Return ONLY the translated text with no extra commentary.\n\n${text}`,
+    let geminiRes: Response | null = null;
+    let lastErrBody = '';
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              role: 'user',
+              parts: [{
+                text: `Translate the following text to ${target}. Return ONLY the translated text with no extra commentary.\n\n${text}`,
+              }],
             }],
-          }],
-        }),
-      },
-    );
-    if (!geminiRes.ok) {
-      return reply.status(502).send({ code: 42506, error: 'Upstream translation failed' });
+          }),
+        },
+      );
+      if (res.ok) {
+        geminiRes = res;
+        break;
+      }
+      lastErrBody = `${res.status}: ${await res.text().catch(() => '')}`;
+    }
+    if (!geminiRes) {
+      req.log.warn({ lastErrBody }, 'desktop-tools translate upstream failed');
+      return reply.status(502).send({ code: 42506, error: 'Upstream translation failed', details: lastErrBody.slice(0, 300) });
     }
     const payload = (await geminiRes.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -171,27 +181,37 @@ export async function registerDesktopToolsRoutes(
     }
 
     const clipped = text.slice(0, 4_000);
-    const ttsRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: clipped }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: 'Kore' },
+    let ttsRes: Response | null = null;
+    let lastTtsErr = '';
+    for (const ttsModel of ['gemini-2.5-flash-preview-tts', 'gemini-3.5-flash-preview-tts', 'gemini-3.5-flash']) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: clipped }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Kore' },
+                },
               },
             },
-          },
-        }),
-      },
-    );
+          }),
+        },
+      );
+      if (res.ok) {
+        ttsRes = res;
+        break;
+      }
+      lastTtsErr = `${res.status}: ${await res.text().catch(() => '')}`;
+    }
 
-    if (!ttsRes.ok) {
-      return reply.status(502).send({ code: 42506, error: 'Upstream TTS failed' });
+    if (!ttsRes) {
+      req.log.warn({ lastTtsErr }, 'desktop-tools tts upstream failed');
+      return reply.status(502).send({ code: 42506, error: 'Upstream TTS failed', details: lastTtsErr.slice(0, 300) });
     }
     const ttsJson = (await ttsRes.json()) as {
       candidates?: Array<{
