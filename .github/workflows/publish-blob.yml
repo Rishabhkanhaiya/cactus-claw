@@ -63,17 +63,24 @@ jobs:
             import crypto from 'node:crypto';
             import { del, list, put } from '@vercel/blob';
 
-            const toDelete = [
-              'releases/CactusClaw-Setup-x64-2026.12.27-official.exe',
-              'releases/CactusClaw-linux-amd64-2026.12.27-official.deb',
-            ];
-            const existing = await list({ prefix: 'releases/' });
-            for (const b of existing.blobs) {
-              if (toDelete.includes(b.pathname)) {
-                console.log('Deleting old blob to free quota:', b.pathname, b.size);
-                await del(b.url);
+            const keep = new Set([
+              'releases/CactusClaw-darwin-arm64-2026.12.27-official.dmg',
+              'releases/CactusClaw-linux-x86_64-2026.12.27-official.AppImage',
+              'runtimes/dsh-runtime-0.2.2-rc.5-win-x64.tar.gz',
+            ]);
+            let cursor;
+            do {
+              const page = await list({ cursor });
+              for (const b of page.blobs) {
+                if (!keep.has(b.pathname)) {
+                  console.log('Deleting old blob to free quota:', b.pathname, b.size);
+                  await del(b.url);
+                } else {
+                  console.log('Keeping blob:', b.pathname, b.size);
+                }
               }
-            }
+              cursor = page.cursor;
+            } while (cursor);
 
             function walk(dir) {
               if (!fs.existsSync(dir)) return [];
