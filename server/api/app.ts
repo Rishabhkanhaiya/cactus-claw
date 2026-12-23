@@ -179,7 +179,9 @@ export async function createApiApp(options: { serveStaticPortal?: boolean } = {}
 
   await registerDesktopToolsRoutes(app, {
     sessionSecret: env.SESSION_SECRET,
+    proxyStore,
     geminiApiKey: env.GEMINI_API_KEY,
+    bharatRouterApiKey: env.BHARATROUTER_API_KEY,
   });
 
   await registerRazorpayRoutes(app, {

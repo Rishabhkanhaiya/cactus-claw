@@ -1,9 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { authenticateRequest as requireUserAuth } from '../auth/routes.js';
+import type { ProxyStore } from '../proxy/store.js';
 
 export interface DesktopToolsRoutesOptions {
   sessionSecret: string;
+  proxyStore: ProxyStore;
   geminiApiKey?: string;
+  bharatRouterApiKey?: string;
 }
 
 const TRANSLATION_MAX_CHARS = 5_000;
@@ -168,6 +171,18 @@ export async function registerDesktopToolsRoutes(
     const auth = await requireUserAuth(req, reply, opts.sessionSecret);
     if (!auth) return;
 
+    const userPlan = await opts.proxyStore.getUserPlan(auth.sub);
+    const hasPaidAccess =
+      userPlan.planId === 'pro' ||
+      userPlan.planId === 'team' ||
+      (userPlan.paidCreditBalanceMicros ?? 0) > 0;
+    if (!hasPaidAccess) {
+      return reply.status(403).send({
+        code: 42503,
+        error: 'Voice (Read aloud) is a premium feature. Please upgrade to Pro or Team, or purchase credits to unlock it.',
+      });
+    }
+
     const body = (req.body ?? {}) as { text?: string };
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     if (!text) {
@@ -176,61 +191,97 @@ export async function registerDesktopToolsRoutes(
     if ([...text].length > TTS_MAX_CHARS) {
       return reply.status(400).send({ code: 42502, error: 'Text too long' });
     }
-    if (!opts.geminiApiKey) {
+    if (!opts.bharatRouterApiKey && !opts.geminiApiKey) {
       return reply.status(503).send({ code: 42500, error: 'Speech service unavailable' });
     }
 
     const clipped = text.slice(0, 4_000);
-    let ttsRes: Response | null = null;
+    let audioBase64 = '';
+    let mimeType = 'audio/mpeg';
     let lastTtsErr = '';
-    for (const ttsModel of ['gemini-2.5-flash-preview-tts', 'gemini-3.5-flash-preview-tts', 'gemini-3.5-flash']) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
-        {
+
+    // 1. Try BharatRouter Kokoro TTS first (fast, low-cost INR billing)
+    if (opts.bharatRouterApiKey) {
+      try {
+        const brRes = await fetch('https://api.bharatrouter.com/v1/audio/speech', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${opts.bharatRouterApiKey}`,
+          },
           body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: clipped }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: 'Kore' },
-                },
-              },
-            },
+            model: 'kokoro',
+            input: clipped,
+            response_format: 'mp3',
           }),
-        },
-      );
-      if (res.ok) {
-        ttsRes = res;
-        break;
+        });
+        if (brRes.ok) {
+          const buf = Buffer.from(await brRes.arrayBuffer());
+          if (buf.length > 0) {
+            audioBase64 = buf.toString('base64');
+            mimeType = 'audio/mpeg';
+          }
+        } else {
+          lastTtsErr = `bharatrouter ${brRes.status}: ${await brRes.text().catch(() => '')}`;
+        }
+      } catch (err) {
+        lastTtsErr = `bharatrouter error: ${err instanceof Error ? err.message : String(err)}`;
       }
-      lastTtsErr = `${res.status}: ${await res.text().catch(() => '')}`;
     }
 
-    if (!ttsRes) {
+    // 2. Fallback to Gemini TTS if BharatRouter did not return audio
+    if (!audioBase64 && opts.geminiApiKey) {
+      let ttsRes: Response | null = null;
+      for (const ttsModel of ['gemini-2.5-flash-preview-tts', 'gemini-3.5-flash-preview-tts', 'gemini-3.5-flash']) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${encodeURIComponent(opts.geminiApiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: clipped }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: 'Kore' },
+                  },
+                },
+              },
+            }),
+          },
+        );
+        if (res.ok) {
+          ttsRes = res;
+          break;
+        }
+        lastTtsErr = `${res.status}: ${await res.text().catch(() => '')}`;
+      }
+
+      if (ttsRes) {
+        const ttsJson = (await ttsRes.json()) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{
+                inlineData?: { mimeType?: string; data?: string };
+              }>;
+            };
+          }>;
+        };
+        const inline = ttsJson.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+        if (inline?.data) {
+          const rawMime = (inline.mimeType || 'audio/L16;rate=24000').toLowerCase();
+          const isPcm = rawMime.includes('l16') || rawMime.includes('pcm');
+          audioBase64 = isPcm ? pcm16ToWavBase64(inline.data, 24_000, 1) : inline.data;
+          mimeType = isPcm ? 'audio/wav' : rawMime;
+        }
+      }
+    }
+
+    if (!audioBase64) {
       req.log.warn({ lastTtsErr }, 'desktop-tools tts upstream failed');
       return reply.status(502).send({ code: 42506, error: 'Upstream TTS failed', details: lastTtsErr.slice(0, 300) });
     }
-    const ttsJson = (await ttsRes.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{
-            inlineData?: { mimeType?: string; data?: string };
-          }>;
-        };
-      }>;
-    };
-    const inline = ttsJson.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-    if (!inline?.data) {
-      return reply.status(502).send({ code: 42506, error: 'Empty TTS audio' });
-    }
-
-    const rawMime = (inline.mimeType || 'audio/L16;rate=24000').toLowerCase();
-    const isPcm = rawMime.includes('l16') || rawMime.includes('pcm');
-    const audioBase64 = isPcm ? pcm16ToWavBase64(inline.data, 24_000, 1) : inline.data;
-    const mimeType = isPcm ? 'audio/wav' : rawMime;
 
     reply.hijack();
     reply.raw.writeHead(200, {
