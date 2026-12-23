@@ -1,0 +1,91 @@
+name: Publish Artifacts to Vercel Blob
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_run_id:
+        description: 'GitHub Actions run ID containing macos-build'
+        required: false
+        default: ''
+      linux_run_id:
+        description: 'GitHub Actions run ID containing linux-build'
+        required: false
+        default: ''
+      windows_run_id:
+        description: 'GitHub Actions run ID containing windows-build'
+        required: false
+        default: ''
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Install @vercel/blob
+        run: npm install --no-save @vercel/blob
+
+      - name: Download macOS artifact
+        if: ${{ inputs.macos_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-build
+          path: artifacts/macos
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.macos_run_id }}
+
+      - name: Download Linux artifact
+        if: ${{ inputs.linux_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-build
+          path: artifacts/linux
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.linux_run_id }}
+
+      - name: Download Windows artifact
+        if: ${{ inputs.windows_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+          path: artifacts/windows
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.windows_run_id }}
+
+      - name: Upload to Vercel Blob & print SHA-256
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: |
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import path from 'node:path';
+            import crypto from 'node:crypto';
+            import { put } from '@vercel/blob';
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return [];
+              const out = [];
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) out.push(...walk(full));
+                else out.push(full);
+              }
+              return out;
+            }
+
+            const files = walk('artifacts');
+            const results = [];
+            for (const file of files) {
+              const name = path.basename(file);
+              const data = fs.readFileSync(file);
+              const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+              const blob = await put('releases/' + name, data, {
+                access: 'public',
+                addRandomSuffix: false,
+                allowOverwrite: true,
+              });
+              results.push({ name, size: data.length, sha256, url: blob.url });
+            }
+            console.log('PUBLISHED_ARTIFACTS_JSON=' + JSON.stringify(results, null, 2));
+          "
