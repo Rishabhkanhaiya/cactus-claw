@@ -23,8 +23,6 @@ updates:
         update-types: ["version-update:semver-minor"]
       - dependency-name: "@tailwindcss/typography"
         update-types: ["version-update:semver-minor"]
-      - dependency-name: "@wecom/wecom-aibot-sdk"
-        update-types: ["version-update:semver-minor"]
       - dependency-name: "@xmldom/xmldom"
         update-types: ["version-update:semver-minor"]
       - dependency-name: "docx-preview"

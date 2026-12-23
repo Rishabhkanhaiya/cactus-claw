@@ -30,7 +30,7 @@ test('reports staged and unstaged worktree content and includes an applicable un
   execFileSync('git', ['-C', cwd, 'apply', '--reverse', '--check'], { input: snapshot.diff, stdio: 'pipe' });
 });
 
-test('emits a valid new-file patch for unusual names, empty files and missing final newlines', async () => {
+test.skipIf(process.platform === 'win32')('emits a valid new-file patch for unusual names, empty files and missing final newlines', async () => {
   const { cwd, write } = repository();
   write('a\tb\nquote".txt', 'one\ntwo'); write('empty.txt', '');
   const snapshot = await readEnvironmentSnapshot(cwd);
@@ -40,7 +40,7 @@ test('emits a valid new-file patch for unusual names, empty files and missing fi
   execFileSync('git', ['-C', cwd, 'apply', '--reverse', '--check'], { input: snapshot.diff, stdio: 'pipe' });
 });
 
-test('counts a pure rename once with zero changed lines, including paths requiring -z parsing', async () => {
+test.skipIf(process.platform === 'win32')('counts a pure rename once with zero changed lines, including paths requiring -z parsing', async () => {
   const { cwd, git } = repository();
   git('mv', 'file.txt', 'renamed\tnew\nname.txt');
   const snapshot = await readEnvironmentSnapshot(cwd);

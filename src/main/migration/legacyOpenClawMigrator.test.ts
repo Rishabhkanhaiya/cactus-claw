@@ -543,17 +543,14 @@ describe('runLegacyOpenClawMigration', () => {
     const starsTask = scheduler.getTask('job-stars')!;
     expect(starsTask.enabled).toBe(true);
     expect(starsTask.delivery).toEqual({
-      mode: DeliveryMode.Announce,
-      channel: 'openclaw-weixin',
-      to: 'user@im.wechat',
-      accountId: 'bot-1',
+      mode: DeliveryMode.None,
     });
     expect(starsTask.state.nextRunAtMs).toBeGreaterThan(Date.parse('2026-11-20T03:00:00.000Z'));
 
-    // Preserve POPO delivery even when the migrated task itself is disabled.
+    // Stripped POPO IM delivery is normalized to None in CactusClaw.
     const wrapupTask = scheduler.getTask('job-wrapup')!;
     expect(wrapupTask.enabled).toBe(false);
-    expect(wrapupTask.delivery).toMatchObject({ mode: DeliveryMode.Announce, channel: 'moltbot-popo', to: 'user:legacy-user' });
+    expect(wrapupTask.delivery).toEqual({ mode: DeliveryMode.None });
 
     // Verify runs: 3 for job-news (tr-1 deduped against rcpt-1, tr-running downgraded to error, rcpt-old linked to cw-news-1)
     // + 1 synthesized from cowork_sessions for job-wrapup.
@@ -680,9 +677,7 @@ describe('runLegacyOpenClawMigration', () => {
     const restored = scheduler.getTask('backfill-job-1')!;
     expect(restored.name).toBe('每日简报');
     expect(restored.delivery).toEqual({
-      mode: DeliveryMode.Announce,
-      channel: 'feishu',
-      to: 'oc_123',
+      mode: DeliveryMode.None,
     });
     expect(scheduler.countRuns('backfill-job-1')).toBe(1);
 

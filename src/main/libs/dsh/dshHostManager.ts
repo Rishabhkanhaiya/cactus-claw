@@ -36,6 +36,7 @@ import {
   DshSearchPolicy,
   WORKSPACES_DIR_NAME,
 } from '../../../shared/dshEngine/hostConstants';
+import { isImChannelsRuntimeEnabled } from '../../../shared/featureFlags';
 import type { McpToolFilter } from '../../../shared/mcp/toolFilter';
 import type { LOBSTERAI_REQUEST_OPTIONS_VERSION } from '../../../shared/providers/lobsterAIRequestOptions';
 import type { ModelRuntimeProfile } from '../../../shared/providers/modelRuntimeProfiles';
@@ -44,6 +45,7 @@ import type {
   ModelThinkingLevel,
 } from '../../../shared/providers/modelThinking';
 import { EMAIL_SKILL_CONFIG_DIR_NAME } from '../../../shared/skills/constants';
+import { getActiveEgressGuard } from '../../security/egressGuard';
 import { DSH_NODE_EXEC_ARGV, DSH_RUNTIME_ENTRY_RELPATH } from '../dshRuntime';
 import {
   type DshPluginModelCatalogSnapshot,
@@ -396,7 +398,7 @@ export interface DshHostManagerOptions {
   instanceId?: string;
   /** Search routing policy passed to `@lobsterai/dsh-bundle`. */
   searchPolicy?: DshSearchPolicy;
-  /** Boot timeout in ms (default 90_000 on Windows, 45_000 elsewhere). */
+  /** Boot timeout in ms (default 180_000 on Windows, 45_000 elsewhere). */
   bootTimeoutMs?: number;
   /** Max automatic crash restarts before entering Failed phase (default 3). */
   maxAutoRestarts?: number;
@@ -425,7 +427,7 @@ export interface DshHostManagerOptions {
 }
 
 const DEFAULT_BOOT_TIMEOUT_MS = 45_000;
-const DEFAULT_WINDOWS_BOOT_TIMEOUT_MS = 90_000;
+const DEFAULT_WINDOWS_BOOT_TIMEOUT_MS = 180_000;
 const DEFAULT_MAX_AUTO_RESTARTS = 3;
 const MAX_BRIDGE_BODY_BYTES = 32 * 1024 * 1024;
 const BRIDGE_KEEPALIVE_MS = 30_000;
@@ -484,7 +486,8 @@ function mergeEnvPathEntries(
   return merged.length > 0 ? merged.join(path.delimiter) : existingPath;
 }
 
-function resolvePackagedDshRuntimeDir(resourcesDir: string): string {
+function resolvePackagedDshRuntimeDir(resourcesDir: string, useStandaloneNode = false): string {
+  if (useStandaloneNode) return path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime');
   const asarRuntimeDir = path.join(resourcesDir, 'app.asar', 'dsh-runtime');
   if (fs.existsSync(path.join(asarRuntimeDir, ...DSH_RUNTIME_ENTRY_RELPATH.split('/')))) {
     return asarRuntimeDir;
@@ -503,6 +506,7 @@ export function resolveBundledDshPaths(options: {
   isPackaged: boolean;
   appRootDir: string;
   resourcesDir?: string;
+  useStandaloneNode?: boolean;
 }): {
   runtimeDir: string;
   hostBundleDir: string;
@@ -512,11 +516,11 @@ export function resolveBundledDshPaths(options: {
     ? options.resourcesDir
     : options.appRootDir;
   const runtimeDir = options.isPackaged && options.resourcesDir
-    ? resolvePackagedDshRuntimeDir(options.resourcesDir)
+    ? resolvePackagedDshRuntimeDir(options.resourcesDir, options.useStandaloneNode)
     : path.join(options.appRootDir, 'vendor', 'dsh-runtime', 'current');
   const hostBundleDir = path.join(baseDir, 'dsh-bundles', 'lobsterai-host');
   const candidateChannels = path.join(baseDir, 'dsh-bundles', 'lobsterai-channels');
-  const channelsBundleDir = fs.existsSync(path.join(candidateChannels, 'package.json'))
+  const channelsBundleDir = isImChannelsRuntimeEnabled() && fs.existsSync(path.join(candidateChannels, 'package.json'))
     ? candidateChannels
     : null;
   return { runtimeDir, hostBundleDir, channelsBundleDir };
@@ -585,6 +589,10 @@ export function buildIsolatedDshChildEnv(params: {
   }
   if (params.emailEnvPath?.trim()) {
     env.EMAIL_ENV_PATH = params.emailEnvPath.trim();
+  }
+  const activeEgressGuard = getActiveEgressGuard();
+  if (activeEgressGuard) {
+    Object.assign(env, activeEgressGuard.buildChildEnv());
   }
 
   if (params.executablePath?.trim()) {
@@ -773,6 +781,22 @@ export class DshHostManager extends EventEmitter {
       hostBundleDir: this.options.hostBundleDir,
       channelsBundleDir: this.options.channelsBundleDir,
     });
+  }
+
+  getDshHomeDir(): string {
+    return this.dshHomeDir;
+  }
+
+  getProfileDir(): string {
+    return this.profileDir;
+  }
+
+  getRuntimeDir(): string {
+    return this.options.runtimeDir;
+  }
+
+  setRuntimeDir(runtimeDir: string): void {
+    this.options.runtimeDir = runtimeDir;
   }
 
   getNodeToolchain(): DshNodeToolchain | null {
@@ -1420,6 +1444,7 @@ export class DshHostManager extends EventEmitter {
   private spawnAndWaitForLaunchUrl(
     launchEntryPath: string, childEnv: NodeJS.ProcessEnv, startRequestedAt: number,
   ): Promise<string> {
+    fs.mkdirSync(this.dshHomeDir, { recursive: true, mode: 0o700 });
     const args = [
       ...DSH_NODE_EXEC_ARGV,
       launchEntryPath,
@@ -1431,7 +1456,6 @@ export class DshHostManager extends EventEmitter {
       '--port',
       '0',
     ];
-    fs.mkdirSync(this.dshHomeDir, { recursive: true, mode: 0o700 });
     const child = spawn(this.options.executablePath, args, {
       cwd: this.dshHomeDir,
       env: childEnv,

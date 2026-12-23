@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import Stripe from 'stripe';
 import { z } from 'zod';
@@ -206,5 +207,141 @@ export async function registerBillingRoutes(app: FastifyInstance, opts: BillingR
 
       return { received: true };
     });
+
+    scope.post('/v1/billing/paddle/webhook', async (req, reply) => {
+      const webhookSecret = (process.env.PADDLE_WEBHOOK_SECRET || '').trim();
+      if (!webhookSecret) {
+        return reply.code(503).send({ error: 'paddle_webhook_not_configured' });
+      }
+      const rawSig = req.headers['paddle-signature'];
+      if (typeof rawSig !== 'string' || !rawSig) {
+        return reply.code(400).send({ error: 'missing_paddle_signature' });
+      }
+      const sigParts = Object.fromEntries(
+        rawSig.split(';').map((part) => {
+          const [k, v] = part.split('=');
+          return [k?.trim(), v?.trim()];
+        }),
+      );
+      if (!sigParts.ts || !sigParts.h1) {
+        return reply.code(400).send({ error: 'invalid_paddle_signature' });
+      }
+      const rawBody = (req.body as Buffer).toString('utf8');
+      const expected = crypto
+        .createHmac('sha256', webhookSecret)
+        .update(`${sigParts.ts}:${rawBody}`)
+        .digest('hex');
+      const valid =
+        expected.length === sigParts.h1.length &&
+        crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sigParts.h1));
+      if (!valid) {
+        return reply.code(400).send({ error: 'invalid_paddle_signature' });
+      }
+
+      const event = JSON.parse(rawBody) as {
+        event_id?: string;
+        event_type?: string;
+        data?: {
+          id?: string;
+          status?: string;
+          custom_data?: { userId?: string; planId?: string };
+        };
+      };
+      const eventId = event.event_id || `paddle_${crypto.randomUUID()}`;
+      const eventType = event.event_type || '';
+      const userId = event.data?.custom_data?.userId;
+      const planRaw = event.data?.custom_data?.planId;
+      const planId: PlanId | null = planRaw === 'pro' || planRaw === 'team' ? planRaw : null;
+
+      await opts.store.processWebhookEvent(eventId, eventType, userId ?? null, async (store) => {
+        if (!userId) return;
+        if ((eventType === 'transaction.completed' || eventType === 'subscription.activated') && planId) {
+          await store.appendCreditEntry({
+            userId,
+            deltaMicros: PLAN_POLICIES[planId].monthlySpendCapMicros,
+            reason: 'subscription_grant',
+            idempotencyKey: `paddle:evt:${event.data?.id ?? eventId}`,
+            referenceId: event.data?.id ?? eventId,
+          });
+          await store.setEffectivePlan(userId, planId);
+        } else if (eventType === 'subscription.canceled' || eventType === 'subscription.past_due') {
+          await store.setEffectivePlan(userId, 'free');
+        }
+      });
+
+      return { received: true };
+    });
+  });
+
+  app.get('/v1/billing/paddle/config', async (_req, reply) => {
+    const apiKey = (process.env.PADDLE_API_KEY || '').trim();
+    const env = (process.env.PADDLE_ENV || 'production').trim() === 'sandbox' ? 'sandbox' : 'production';
+    const proMonthly = (process.env.PADDLE_PRO_MONTHLY_PRICE_ID || '').trim();
+    const proAnnual = (process.env.PADDLE_PRO_ANNUAL_PRICE_ID || '').trim();
+    const teamMonthly = (process.env.PADDLE_TEAM_MONTHLY_PRICE_ID || '').trim();
+    const teamAnnual = (process.env.PADDLE_TEAM_ANNUAL_PRICE_ID || '').trim();
+    const configured = Boolean(apiKey && (proMonthly || proAnnual || teamMonthly || teamAnnual));
+    return reply.send({
+      configured,
+      env,
+      clientToken: (process.env.PADDLE_CLIENT_TOKEN || '').trim() || null,
+    });
+  });
+
+  app.post('/v1/billing/paddle/checkout', async (req, reply) => {
+    const claims = await authenticateRequest(req, reply, opts.sessionSecret);
+    if (!claims) return;
+    const apiKey = (process.env.PADDLE_API_KEY || '').trim();
+    const paddleBase =
+      (process.env.PADDLE_ENV || 'production').trim() === 'sandbox'
+        ? 'https://sandbox-api.paddle.com'
+        : 'https://api.paddle.com';
+
+    const parsed = z
+      .object({
+        planId: z.enum(['pro', 'team']),
+        interval: z.enum(['monthly', 'annual']).default('monthly'),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_input' });
+
+    const priceMap: Record<string, string> = {
+      'pro:monthly': (process.env.PADDLE_PRO_MONTHLY_PRICE_ID || '').trim(),
+      'pro:annual': (process.env.PADDLE_PRO_ANNUAL_PRICE_ID || '').trim(),
+      'team:monthly': (process.env.PADDLE_TEAM_MONTHLY_PRICE_ID || '').trim(),
+      'team:annual': (process.env.PADDLE_TEAM_ANNUAL_PRICE_ID || '').trim(),
+    };
+    const priceId = priceMap[`${parsed.data.planId}:${parsed.data.interval}`];
+    if (!apiKey || !priceId) {
+      return reply.code(503).send({ error: 'paddle_not_configured' });
+    }
+
+    const txnResp = await fetch(`${paddleBase}/transactions`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: [{ price_id: priceId, quantity: 1 }],
+        custom_data: {
+          userId: claims.sub,
+          email: claims.email,
+          planId: parsed.data.planId,
+          interval: parsed.data.interval,
+        },
+      }),
+    });
+    const txnData = (await txnResp.json().catch(() => ({}))) as {
+      data?: { id?: string; checkout?: { url?: string } };
+      error?: { detail?: string };
+    };
+    if (!txnResp.ok || !txnData.data?.id) {
+      return reply.code(502).send({ error: txnData.error?.detail || 'paddle_checkout_failed' });
+    }
+    return {
+      transactionId: txnData.data.id,
+      checkoutUrl: txnData.data.checkout?.url ?? null,
+    };
   });
 }

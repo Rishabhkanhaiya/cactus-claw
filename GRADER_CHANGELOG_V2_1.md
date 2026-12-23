@@ -1,5 +1,7 @@
 # Grader v2.1 changelog and regrade
 
+> **v2.2 Addendum (DEV-only)**: `pptx-03-qbr-tables#1..3` (rows 304–306 below, listed as `"Original flag, unreviewed | missing exact month-1 MRR value (53520)"`) were resolved in [GRADER_CHANGELOG_V2_2.md](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/GRADER_CHANGELOG_V2_2.md): the source CSV has `53270`, all 3 decks contain exact `53,270`/`$53,270` in a table cell, and all 3 pass `v2.2` with `hallucinated: false` (**0 confirmed hallucinations** across all reviewed Excel and PowerPoint rows; `excel-07` flips remain pending human review).
+
 Regrading archived outputs measures **grader calibration only**. It supplies no evidence of improved product performance. Every fail-to-pass transition **needs human review**.
 
 ## Scope and verification

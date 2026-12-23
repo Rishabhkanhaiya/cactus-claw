@@ -13,16 +13,17 @@ const {
 } = require('../../../scripts/obfuscate-brand.cjs');
 
 describe('Selective obfuscation for CactusClaw modules', () => {
-  test('targets only CactusClaw-added modules and leaves upstream main.js untouched', () => {
+  test.each(['.', 'src'])('selectively obfuscates modules in the %s compiler output directory', layout => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cactus-obf-test-'));
     try {
-      fs.mkdirSync(path.join(tmpDir, 'main', 'auth'), { recursive: true });
-      fs.mkdirSync(path.join(tmpDir, 'main', 'security'), { recursive: true });
-      fs.mkdirSync(path.join(tmpDir, 'main', 'libs'), { recursive: true });
+      const compiledRoot = path.join(tmpDir, layout);
+      fs.mkdirSync(path.join(compiledRoot, 'main', 'auth'), { recursive: true });
+      fs.mkdirSync(path.join(compiledRoot, 'main', 'security'), { recursive: true });
+      fs.mkdirSync(path.join(compiledRoot, 'main', 'libs'), { recursive: true });
 
-      const upstreamMain = path.join(tmpDir, 'main', 'main.js');
-      const brandJs = path.join(tmpDir, 'brand.js');
-      const authJs = path.join(tmpDir, 'main', 'auth', 'pkceLogin.js');
+      const upstreamMain = path.join(compiledRoot, 'main', 'main.js');
+      const brandJs = path.join(compiledRoot, 'brand.js');
+      const authJs = path.join(compiledRoot, 'main', 'auth', 'pkceLogin.js');
 
       fs.writeFileSync(upstreamMain, 'exports.upstreamMarker = "readable-upstream-code";\n');
       fs.writeFileSync(brandJs, 'exports.secretTag = "cactus-internal-brand-literal";\n');

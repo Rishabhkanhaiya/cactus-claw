@@ -3,6 +3,7 @@
 const path = require('path');
 
 const config = require('../electron-builder.json');
+const pkg = require('../package.json');
 const { BuildEnv, PackagingEnv } = require('./build-env.cjs');
 const { readBuildKeyfrom } = require('./build-keyfrom.cjs');
 const { configureMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');
@@ -81,6 +82,9 @@ function resourceKey(resource) {
   return `${resource?.from || ''}->${resource?.to || ''}`;
 }
 
+const isStrictRelease = isTruthyBuildEnv('CACTUS_RELEASE_BUILD');
+const includeImChannelsBundle = !isStrictRelease && isTruthyBuildEnv('CACTUS_ENABLE_IM_CHANNELS');
+
 function mergeExtraResources(platformName) {
   const baseResources = asArray(config.extraResources);
   const platformConfig = config[platformName] || {};
@@ -89,6 +93,14 @@ function mergeExtraResources(platformName) {
   const seen = new Set();
 
   for (const resource of [...baseResources, ...platformResources]) {
+    if (
+      !includeImChannelsBundle
+      && typeof resource === 'object'
+      && resource !== null
+      && String(resource.from || '').includes('lobsterai-channels')
+    ) {
+      continue;
+    }
     const key = resourceKey(resource);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -116,8 +128,41 @@ configureMacWebAuthnEntitlements(config, packagingEnv(path.join(__dirname, '..')
 // RFC 3161 timestamping. Fail release builds if signing credentials are absent.
 assertReleaseSigningEnv(process.platform);
 
+const winRuntimeUrl = (pkg.dsh?.runtimes?.['win-x64']?.url || '').trim();
+const useOnDemandWinDshRuntime = process.platform === 'win32'
+  && Boolean(winRuntimeUrl)
+  && process.env.CACTUS_BUNDLE_DSH_RUNTIME !== '1';
+
+if (useOnDemandWinDshRuntime) {
+  if (Array.isArray(config.files)) {
+    config.files = config.files.filter(
+      (entry) => !(entry && typeof entry === 'object' && entry.from === 'vendor/dsh-runtime/current'),
+    );
+  }
+  if (Array.isArray(config.asarUnpack)) {
+    config.asarUnpack = config.asarUnpack.filter(
+      (entry) => !(typeof entry === 'string' && entry.startsWith('vendor/dsh-runtime/current')),
+    );
+  }
+  console.log(`[OnDemandRuntime] win-x64 dsh-runtime will be downloaded on first launch (${winRuntimeUrl})`);
+}
+
 config.win = {
   ...config.win,
+  asarUnpack: [
+    ...asArray(config.win?.asarUnpack).filter(
+      (entry) => !(useOnDemandWinDshRuntime && typeof entry === 'string' && entry.startsWith('vendor/dsh-runtime/current')),
+    ),
+    ...(useOnDemandWinDshRuntime ? [] : ['vendor/dsh-runtime/current/**']),
+  ],
+  extraResources: [
+    ...asArray(config.win?.extraResources),
+    { from: process.execPath, to: 'node-runtime/node.exe' },
+    {
+      from: process.env.CACTUS_WINDOWS_NODE_LICENSE || path.join(path.dirname(process.execPath), 'LICENSE'),
+      to: 'node-runtime/LICENSE',
+    },
+  ],
   rfc3161TimeStampServer:
     (process.env.WIN_CSC_TIMESTAMP_SERVER || '').trim() || 'http://timestamp.digicert.com',
   timeStampServer:
@@ -131,8 +176,25 @@ config.dmg = {
   artifactName: `CactusClaw-darwin-\${arch}-\${version}-${keyfrom}.\${ext}`,
 };
 
+config.linux = {
+  ...(config.linux || {}),
+  target: ['AppImage', 'deb'],
+  category: 'Office',
+  icon: 'build/icons/win/icon.ico',
+  artifactName: `CactusClaw-linux-\${arch}-\${version}-${keyfrom}.\${ext}`,
+  extraResources: [
+    ...(config.linux?.extraResources || []),
+    { from: 'SKILLs', to: 'SKILLs', filter: ['**/*', '!**/*.map', '!**/*.d.ts'] },
+    { from: 'resources/skin-pack', to: 'skin-pack', filter: ['**/*'] },
+  ],
+};
+
+config.compression = 'normal';
+
 config.nsis = {
   ...(config.nsis || {}),
+  differentialPackage: false,
+  useZip: true,
   artifactName: `CactusClaw-Setup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
 };
 

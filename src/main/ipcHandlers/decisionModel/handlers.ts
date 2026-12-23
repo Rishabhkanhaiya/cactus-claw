@@ -5,14 +5,18 @@ import { ipcMain, session } from 'electron';
 
 import {
   DECISION_MODEL_CONFIG_STORE_KEY,
+  DecisionModelErrorCode,
   DecisionModelIpcChannel,
 } from '../../../shared/decisionModel/constants';
 import { canSaveDecisionModelEndpoint } from '../../../shared/decisionModel/endpoint';
+import { isDecisionModelRuntimeEnabled } from '../../../shared/featureFlags';
+import { ModelDiscoveryErrorCode } from '../../../shared/providers/modelDiscovery';
 import { t } from '../../i18n';
 import { type DecisionFetch, testDecisionModelConnection } from '../../libs/decisionModelClient';
 import {
   applyDecisionModelConfigUpdate,
   type DecisionModelConfig,
+  DEFAULT_DECISION_MODEL_CONFIG,
   isDecisionModelActive,
   normalizeDecisionModelConfig,
   toDecisionModelConfigView,
@@ -45,6 +49,36 @@ export function isDecisionModelFeatureActive(store: DecisionModelStoreLike): boo
 const sessionFetch: DecisionFetch = (url, init) => session.defaultSession.fetch(url, init);
 
 export function registerDecisionModelHandlers(deps: DecisionModelHandlerDeps): void {
+  if (!isDecisionModelRuntimeEnabled()) {
+    const disabledConfig = { ...DEFAULT_DECISION_MODEL_CONFIG, enabled: false };
+    deps.setDecisionToolHandler(async () => ({
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          status: 'unavailable',
+          reason: 'The decision model feature is disabled in this build.',
+          guidance: 'Judge the items directly without calling a decision model.',
+        }),
+      }],
+      isError: true,
+    }));
+    ipcMain.handle(DecisionModelIpcChannel.GetConfig, () => toDecisionModelConfigView(disabledConfig));
+    ipcMain.handle(DecisionModelIpcChannel.SaveConfig, async () => {
+      throw new Error('The decision model feature is disabled in this build.');
+    });
+    ipcMain.handle(DecisionModelIpcChannel.TestConnection, async () => ({
+      ok: false,
+      errorCode: DecisionModelErrorCode.InvalidEndpoint,
+      error: 'The decision model feature is disabled in this build.',
+    }));
+    ipcMain.handle(DecisionModelIpcChannel.DiscoverModels, async () => ({
+      ok: false,
+      code: ModelDiscoveryErrorCode.InvalidBaseUrl,
+      message: 'The decision model feature is disabled in this build.',
+    }));
+    return;
+  }
+
   deps.setDecisionToolHandler((request, signal) => handleDecisionToolRequest(request, {
     getConfig: () => readDecisionModelConfig(deps.getStore()),
     fetch: sessionFetch,

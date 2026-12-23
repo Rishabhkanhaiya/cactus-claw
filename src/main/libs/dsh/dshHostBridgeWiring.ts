@@ -142,7 +142,7 @@ export function evaluateDshToolApproval(
     if (officeGuiBlock.matched) {
       return {
         kind: 'deny',
-        reason: officeGuiBlock.reason ?? '禁止启动桌面办公软件进行预览或转换。',
+        reason: officeGuiBlock.reason ?? 'Launching desktop Office GUI applications for preview or conversion is not allowed.',
       };
     }
   }
@@ -283,10 +283,10 @@ function formatScheduleSummary(schedule: Schedule): string {
 }
 
 function formatScheduledTaskLine(task: ScheduledTask): string {
-  const status = task.enabled ? '启用' : '暂停';
+  const status = task.enabled ? 'enabled' : 'paused';
   const nextRun = task.state.nextRunAtMs
     ? new Date(task.state.nextRunAtMs).toISOString()
-    : '无';
+    : 'none';
   const promptText = task.payload.kind === PayloadKind.AgentTurn
     ? task.payload.message
     : task.payload.text;
@@ -294,8 +294,8 @@ function formatScheduledTaskLine(task: ScheduledTask): string {
     ? task.payload.workingDirectory?.trim()
     : undefined;
   const preview = promptText.replace(/\s+/g, ' ').trim().slice(0, 80);
-  const cwdPart = workingDirectory ? ` | 目录: ${workingDirectory}` : '';
-  return `- [${task.id}] ${task.name}（${status}）| ${formatScheduleSummary(task.schedule)} | 下次执行: ${nextRun}${cwdPart} | 指令: ${preview}`;
+  const cwdPart = workingDirectory ? ` | cwd: ${workingDirectory}` : '';
+  return `- [${task.id}] ${task.name} (${status}) | ${formatScheduleSummary(task.schedule)} | next run: ${nextRun}${cwdPart} | prompt: ${preview}`;
 }
 
 function parseScheduleFromArgs(
@@ -312,7 +312,7 @@ function parseScheduleFromArgs(
       ? args.cronExpr.trim()
       : (fallbackCron?.expr ?? '');
     if (!expr) {
-      throw new Error('scheduleKind="cron" 时必须提供 5 段 cronExpr（如 "0 9 * * *"）');
+      throw new Error('5-field cronExpr is required when scheduleKind="cron" (e.g. "0 9 * * *")');
     }
     const tz = typeof args.tz === 'string' && args.tz.trim().length > 0
       ? args.tz.trim()
@@ -336,7 +336,7 @@ function parseScheduleFromArgs(
       ? (typeof args.everyMinutes === 'number' ? args.everyMinutes : Number(args.everyMinutes))
       : fallbackMinutes;
     if (!Number.isFinite(minutes) || minutes < 1) {
-      throw new Error('scheduleKind="every" 时 everyMinutes 必须为不小于 1 的数字');
+      throw new Error('everyMinutes must be a number >= 1 when scheduleKind="every"');
     }
     return {
       kind: ScheduleKind.Every,
@@ -351,10 +351,10 @@ function parseScheduleFromArgs(
       : fallbackAt;
     const parsedMs = at ? Date.parse(at) : Number.NaN;
     if (!at || !Number.isFinite(parsedMs)) {
-      throw new Error('scheduleKind="at" 时必须提供合法的 ISO 时间字符串（如 "2026-11-21T09:00:00+08:00"）');
+      throw new Error('Valid ISO timestamp is required when scheduleKind="at" (e.g. "2026-11-21T09:00:00-05:00")');
     }
     if (parsedMs <= Date.now()) {
-      throw new Error(`一次性定时时间 "${at}" 必须晚于当前时间`);
+      throw new Error(`One-time schedule "${at}" must be in the future`);
     }
     return {
       kind: ScheduleKind.At,
@@ -362,7 +362,7 @@ function parseScheduleFromArgs(
     };
   }
 
-  throw new Error('scheduleKind 必须是 "cron"、"every" 或 "at"');
+  throw new Error('scheduleKind must be "cron", "every", or "at"');
 }
 
 /**
@@ -382,21 +382,21 @@ export function executeLobsterScheduleTool(
     case LobsterScheduleAction.List: {
       const tasks = scheduler.listTasks();
       if (tasks.length === 0) {
-        return { ok: true, mutated: false, tasks: [], text: '当前没有定时任务。' };
+        return { ok: true, mutated: false, tasks: [], text: 'No scheduled tasks found.' };
       }
       return {
         ok: true,
         mutated: false,
         tasks,
-        text: `共 ${tasks.length} 个定时任务：\n${tasks.map(formatScheduledTaskLine).join('\n')}`,
+        text: `Found ${tasks.length} scheduled task(s):\n${tasks.map(formatScheduledTaskLine).join('\n')}`,
       };
     }
 
     case LobsterScheduleAction.Create: {
       const name = typeof args.name === 'string' ? args.name.trim() : '';
       const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
-      if (!name) throw new Error('创建定时任务时必须提供 name');
-      if (!prompt) throw new Error('创建定时任务时必须提供 prompt');
+      if (!name) throw new Error('name is required when creating a scheduled task');
+      if (!prompt) throw new Error('prompt is required when creating a scheduled task');
       const schedule = parseScheduleFromArgs(args);
       const enabled = typeof args.enabled === 'boolean' ? args.enabled : true;
       const trimmedWorkspaceDir = workspaceDir?.trim();
@@ -423,15 +423,15 @@ export function executeLobsterScheduleTool(
         ok: true,
         mutated: true,
         task,
-        text: `已创建定时任务：\n${formatScheduledTaskLine(task)}`,
+        text: `Created scheduled task:\n${formatScheduledTaskLine(task)}`,
       };
     }
 
     case LobsterScheduleAction.Update: {
       const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : '';
-      if (!taskId) throw new Error('修改定时任务时必须提供 taskId');
+      if (!taskId) throw new Error('taskId is required when updating a scheduled task');
       const existing = scheduler.getTask(taskId);
-      if (!existing) throw new Error(`未找到 ID 为 "${taskId}" 的定时任务`);
+      if (!existing) throw new Error(`Scheduled task "${taskId}" not found`);
 
       const patch: Partial<ScheduledTaskInput> = {};
       const delivery = readPopoScheduleDelivery(args, resolvePopoGroup);
@@ -465,46 +465,46 @@ export function executeLobsterScheduleTool(
       }
 
       const updated = scheduler.updateTask(taskId, patch);
-      if (!updated) throw new Error(`更新定时任务 "${taskId}" 失败`);
+      if (!updated) throw new Error(`Failed to update scheduled task "${taskId}"`);
       return {
         ok: true,
         mutated: true,
         task: updated,
-        text: `已更新定时任务：\n${formatScheduledTaskLine(updated)}`,
+        text: `Updated scheduled task:\n${formatScheduledTaskLine(updated)}`,
       };
     }
 
     case LobsterScheduleAction.Toggle: {
       const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : '';
-      if (!taskId) throw new Error('启停定时任务时必须提供 taskId');
+      if (!taskId) throw new Error('taskId is required when toggling a scheduled task');
       if (typeof args.enabled !== 'boolean') {
-        throw new Error('启停定时任务时必须提供布尔值 enabled');
+        throw new Error('boolean enabled is required when toggling a scheduled task');
       }
       const updated = scheduler.toggleTask(taskId, args.enabled);
-      if (!updated) throw new Error(`未找到 ID 为 "${taskId}" 的定时任务`);
+      if (!updated) throw new Error(`Scheduled task "${taskId}" not found`);
       return {
         ok: true,
         mutated: true,
         task: updated,
-        text: `已${args.enabled ? '启用' : '暂停'}定时任务：\n${formatScheduledTaskLine(updated)}`,
+        text: `${args.enabled ? 'Enabled' : 'Paused'} scheduled task:\n${formatScheduledTaskLine(updated)}`,
       };
     }
 
     case LobsterScheduleAction.Delete: {
       const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : '';
-      if (!taskId) throw new Error('删除定时任务时必须提供 taskId');
+      if (!taskId) throw new Error('taskId is required when deleting a scheduled task');
       const deleted = scheduler.deleteTask(taskId);
-      if (!deleted) throw new Error(`未找到 ID 为 "${taskId}" 的定时任务`);
+      if (!deleted) throw new Error(`Scheduled task "${taskId}" not found`);
       return {
         ok: true,
         mutated: true,
         deletedId: taskId,
-        text: `已删除定时任务 "${taskId}"。`,
+        text: `Deleted scheduled task "${taskId}".`,
       };
     }
 
     default:
-      throw new Error(`不支持的定时任务操作 "${action}"，请使用 list / create / update / toggle / delete`);
+      throw new Error(`Unsupported schedule action "${action}". Use list / create / update / toggle / delete.`);
   }
 }
 
@@ -639,7 +639,7 @@ export function wireDshHostBridge(options: {
 
   registerBuiltin(BUILTIN_SCHEDULE_TOOL_NAME, (req) => {
     if (!scheduler) {
-      throw new Error('当前环境未启用 LobsterScheduler 定时任务服务');
+      throw new Error('LobsterScheduler service is not enabled in the current environment');
     }
     if (req.remoteRequestId && (req.args.action !== LobsterScheduleAction.List || !req.coworkSessionId || !scheduler.withSessionAccess)) {
       throw new Error(t('remoteScheduleReadOnly'));

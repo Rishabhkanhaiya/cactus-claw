@@ -571,7 +571,7 @@ const DEFAULT_IDENTITY_EN = 'Your name is LobsterAI, a full-scenario personal as
 function getDefaultIdentity(): string {
   try {
     const locale = app.getLocale();
-    return locale.startsWith('zh') ? DEFAULT_IDENTITY_ZH : DEFAULT_IDENTITY_EN;
+    return locale.toLowerCase().startsWith('zh') ? DEFAULT_IDENTITY_ZH : DEFAULT_IDENTITY_EN;
   } catch {
     return DEFAULT_IDENTITY_EN;
   }

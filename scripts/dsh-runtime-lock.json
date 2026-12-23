@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "npmPackage": "@deepseek-ai/dsh",
+  "dshVersion": "0.2.2-rc.5",
+  "pnpmVersion": "11.28.5",
+  "patchesTreeSha256": null,
+  "referencePatchHash": "97bd61d1b95598401f011e19f79ab84fd92d772904ebbcf6d6f721b0d2d7f032",
+  "buildPolicy": "ci-build-per-target-os",
+  "prunedHeavyPackages": [
+    "@deepseek-ai/libreoffice-kit-wasm",
+    "@deepseek-ai/libreoffice-kit-win32-x64",
+    "sherpa-onnx-node",
+    "sherpa-onnx-win-x64"
+  ]
+}

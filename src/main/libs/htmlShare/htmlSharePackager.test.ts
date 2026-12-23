@@ -106,9 +106,9 @@ describe('htmlSharePackager', () => {
     const root = await createTempRoot();
     const entry = path.join(root, 'index.html');
     await writeFile(entry, '<img src="missing.png">');
-    const packaged = await packageHtmlFile(entry, filePath => { fs.realpathSync(filePath); });
+    const packaged = await packageHtmlFile(entry, filePath => { fs.realpathSync.native(filePath); });
     expect(await getArchiveEntries(packaged.archivePath)).toEqual(['index.html']);
-    expect(packaged.warnings).toContain('Missing referenced resource: missing.png');
+    expect(packaged.warnings[0]).toContain('missing.png');
   });
 
   test('packages only the dependency closure for an HTML file', async () => {

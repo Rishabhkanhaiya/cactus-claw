@@ -1,0 +1,58 @@
+{
+  "added": [
+    {
+      "sku": "SKU-51",
+      "name": "Item 51",
+      "price": 99
+    },
+    {
+      "sku": "SKU-52",
+      "name": "Item 52",
+      "price": 120
+    }
+  ],
+  "removed": [
+    {
+      "sku": "SKU-48",
+      "name": "Item 48",
+      "price": 58
+    },
+    {
+      "sku": "SKU-49",
+      "name": "Item 49",
+      "price": 59
+    },
+    {
+      "sku": "SKU-50",
+      "name": "Item 50",
+      "price": 60
+    }
+  ],
+  "price_changed": [
+    {
+      "sku": "SKU-1",
+      "old_price": 11,
+      "new_price": 16
+    },
+    {
+      "sku": "SKU-2",
+      "old_price": 12,
+      "new_price": 17
+    },
+    {
+      "sku": "SKU-3",
+      "old_price": 13,
+      "new_price": 18
+    },
+    {
+      "sku": "SKU-4",
+      "old_price": 14,
+      "new_price": 19
+    },
+    {
+      "sku": "SKU-5",
+      "old_price": 15,
+      "new_price": 20
+    }
+  ]
+}

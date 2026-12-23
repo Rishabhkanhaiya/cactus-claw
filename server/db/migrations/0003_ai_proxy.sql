@@ -1,15 +1,15 @@
 -- Step D: Server-side AI proxy plans and usage metering (no prompt/response content stored)
 
-CREATE TABLE IF NOT EXISTS user_plans (
-  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+CREATE TABLE cactusclaw.user_plans (
+  user_id UUID PRIMARY KEY REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL DEFAULT 'free',
   monthly_spend_cap_micros BIGINT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS usage_events (
+CREATE TABLE cactusclaw.usage_events (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL,
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
@@ -19,4 +19,4 @@ CREATE TABLE IF NOT EXISTS usage_events (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_usage_events_user_month ON usage_events(user_id, created_at);
+CREATE INDEX idx_usage_events_user_month ON cactusclaw.usage_events(user_id, created_at);

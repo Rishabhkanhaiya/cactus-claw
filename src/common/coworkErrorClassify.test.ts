@@ -136,7 +136,18 @@ test('billing: LobsterAI monthly quota JSON payload', () => {
 
 test('billing: detects LobsterAI quota exhausted for proxy helpers', () => {
   expect(isLobsterAIQuotaExhaustedError('monthly credits exhausted')).toBe(true);
+  expect(isLobsterAIQuotaExhaustedError('monthly_spend_cap_reached')).toBe(true);
+  expect(isLobsterAIQuotaExhaustedError('{"code":40202,"error":"monthly_spend_cap_reached","message":"Monthly credits limit reached."}')).toBe(true);
+  expect(isLobsterAIQuotaExhaustedError('starter_daily_cap_reached')).toBe(true);
+  expect(isLobsterAIQuotaExhaustedError('starter_credits_disabled')).toBe(true);
+  expect(isLobsterAIQuotaExhaustedError('HTTP 402: Limit reached')).toBe(true);
   expect(isLobsterAIQuotaExhaustedError('Request failed with status 402')).toBe(false);
+  expect(classifyErrorKey('{"code":40202,"error":"monthly_spend_cap_reached","message":"Monthly credits limit reached."}', ProviderName.LobsteraiServer))
+    .toBe(CoworkErrorI18nKey.QuotaExhausted);
+  expect(classifyErrorKey('starter_daily_cap_reached', ProviderName.LobsteraiServer))
+    .toBe(CoworkErrorI18nKey.QuotaExhausted);
+  expect(classifyErrorKey('starter_credits_disabled', ProviderName.LobsteraiServer))
+    .toBe(CoworkErrorI18nKey.QuotaExhausted);
 });
 
 test('billing: OpenRouter insufficient credits', () => {

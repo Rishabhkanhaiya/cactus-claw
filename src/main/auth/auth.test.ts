@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
+
 import { describe, expect, test } from 'vitest';
 
+import { AuthAccessPolicy } from '../../shared/auth/constants';
+import { evaluateAuthAccessState } from '../libs/authAccessPolicy';
 import { buildPkceAuthorizeUrl, createPkcePair, exchangePkceCode } from './pkceLogin';
 import {
   clearSecureAuthTokens,
@@ -11,7 +14,7 @@ import {
 } from './secureTokenStore';
 
 describe('Step C desktop auth', () => {
-  test('saveSecureAuthTokens encrypts via OS keychain and removes legacy plaintext', () => {
+  test('a required-login desktop unlocks after saving encrypted credentials and locks after clearing them', () => {
     const map = new Map<string, unknown>([['auth_tokens', { accessToken: 'old', refreshToken: 'old' }]]);
     const store: TokenKeyValueStore = {
       get: <T>(k: string) => map.get(k) as T | undefined,
@@ -23,14 +26,25 @@ describe('Step C desktop auth', () => {
       encryptString: (txt) => Buffer.from(txt.split('').reverse().join(''), 'utf8'),
       decryptString: (buf) => buf.toString('utf8').split('').reverse().join(''),
     };
+    const getAccessState = (credentialCipher = cipher) => evaluateAuthAccessState({
+      policy: AuthAccessPolicy.LoginRequired,
+      enterpriseLoginHidden: false,
+      hasCredentials: getSecureAuthTokens(store, credentialCipher) !== null,
+      lastSessionChangeReason: null,
+      privacyAgreed: true,
+    });
 
+    expect(getAccessState().blocked).toBe(true);
     saveSecureAuthTokens(store, cipher, { accessToken: 'at-123', refreshToken: 'rt-456' });
     expect(map.has('auth_tokens')).toBe(false);
     expect(JSON.stringify([...map.entries()])).not.toContain('at-123');
     expect(getSecureAuthTokens(store, cipher)).toEqual({ accessToken: 'at-123', refreshToken: 'rt-456' });
+    expect(getAccessState().blocked).toBe(false);
+    expect(getAccessState({ ...cipher, isEncryptionAvailable: () => false }).blocked).toBe(true);
 
     clearSecureAuthTokens(store);
     expect(getSecureAuthTokens(store, cipher)).toBeNull();
+    expect(getAccessState().blocked).toBe(true);
   });
 
   test('saveSecureAuthTokens refuses plaintext fallback when OS keychain is unavailable', () => {

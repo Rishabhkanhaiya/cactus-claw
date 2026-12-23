@@ -1,8 +1,12 @@
 # Hosted Office release QA
 
-**Status on 15 December 2026: blocked before execution.** The repository reports zero GitHub Deployments, zero releases, and no Windows or macOS release installer artifacts. The most recent CI artifacts are intermediate builds or scan results. No signed installer was found in local release outputs, and the Windows certificate stores exposed no active code-signing certificate with a private key. The checkout at `7c74e9588` contains in-progress changes and is not a verified build identity. No hosted pass, failure, provider call, or credit movement has been recorded.
+**Status on 20 December 2026: blocked before execution.** The installed Windows build `2026.12.11` targets `https://vibeguard.treliotech.com`. Its `/portal` served the CactusClaw sign-in portal and `/readyz` reported healthy DB and Redis checks. The public responses establish availability. QA account access, staging isolation for the test run, and provider test credits still need verification.
 
-The configured site `vibeguard.treliotech.com` responded as the VibeGuard marketing site. The configured API and update hosts and the candidate staging hostname did not resolve in the direct HTTPS check. `infra/.env.staging` is absent. Provider settings exist in the development files, but an authorized staging provider entitlement has not been verified. This check used public metadata without authentication or provider calls.
+The linked Vercel project has ready Preview deployments and no custom staging environment. The latest Preview returned HTTP 302 for an unauthenticated readiness request. Preview and Production each list database, Redis, and provider settings. The settings were checked by name and target only, so the backing services and test entitlement remain unverified.
+
+The installed executable and the local Windows installer examined for this build returned `NotSigned`. No active code-signing certificate with a private key was available locally, and the GitHub repository listed no Actions signing secrets. The sign-in fix is in the working tree at `959301517` plus local changes. A signed build identity, hosted workflow results, and test-credit movement are still pending.
+
+Local build verification passed for the release bundles, both preview entries, renderer and Electron type checks, and 80 targeted tests. The bundled main process included the configured API origin, and the renderer bundle omitted the old admin entry action.
 
 The OneDrive Desktop launcher `Launch Cactus Claw.bat` sets `CACTUS_SERVER_BASE_URL` to `http://127.0.0.1:3000` and `CACTUS_RELEASE_BUILD` to `0`. It starts Electron from the local checkout in preview or development mode. The launcher was inspected and left unrun.
 

@@ -7,6 +7,7 @@ import { FASTIFY_REDACT_PATHS } from './logger.js';
 export interface ReadinessChecks {
   checkDb: () => Promise<void>;
   checkRedis: () => Promise<void>;
+  trustProxy?: boolean;
 }
 
 /**
@@ -19,6 +20,7 @@ export function createServiceApp(
   checks: ReadinessChecks,
 ): FastifyInstance {
   const app = Fastify({
+    trustProxy: Boolean(checks.trustProxy),
     logger: {
       level: logLevel,
       redact: { paths: FASTIFY_REDACT_PATHS, censor: '[REDACTED]' },

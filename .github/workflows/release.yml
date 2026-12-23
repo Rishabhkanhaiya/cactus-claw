@@ -21,12 +21,22 @@ jobs:
         include:
           - os: macos-latest
             platform: mac
+            certificate_secret: CSC_LINK
+            certificate_password_secret: CSC_KEY_PASSWORD
+            dsh_build_cmd: npm run dsh:runtime:mac-arm64
             dist_cmd: npm run dist:mac
           - os: windows-latest
             platform: win
+            certificate_secret: WIN_CSC_LINK
+            certificate_password_secret: WIN_CSC_KEY_PASSWORD
+            dsh_build_cmd: npm run dsh:runtime:win-x64
             dist_cmd: npm run dist:win
 
     runs-on: ${{ matrix.os }}
+    env:
+      CACTUS_BRAND_DOMAIN: ${{ vars.CACTUS_BRAND_DOMAIN }}
+      CACTUS_SERVER_BASE_URL: ${{ vars.CACTUS_SERVER_BASE_URL }}
+      CACTUS_UPDATE_FEED_URL: ${{ vars.CACTUS_UPDATE_FEED_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,30 +48,55 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts && npx patch-package --error-on-fail
 
-      - name: Verify release brand & runtime URLs
-        env:
-          CACTUS_BRAND_DOMAIN: ${{ vars.CACTUS_BRAND_DOMAIN }}
-          CACTUS_RUNTIME_CDN_BASE_URL: ${{ vars.CACTUS_RUNTIME_CDN_BASE_URL }}
+      - name: Verify release brand, DSH pin & results integrity
         run: |
           node scripts/verify-release-brand.cjs
-          node scripts/verify-dsh-runtime-urls.cjs
+          node scripts/verify-dsh-runtime-consistency.cjs
+          node scripts/verify-results-integrity.cjs
+
+      - name: Build & verify target DSH runtime in CI
+        run: |
+          ${{ matrix.dsh_build_cmd }}
+          npm run dsh:runtime:verify
+          npm run dsh:upgrade-check
+          npm run generate:licenses
 
       - name: Typecheck, build & unit tests
         run: |
           npx tsc
           npm run compile:electron
-          npx vitest run src/brand.test.ts src/main/security/security.test.ts src/main/auth/auth.test.ts src/main/libs/cactusProxyConfig.test.ts src/main/updates/updaterConfig.test.ts
+          npx vitest run src/brand.test.ts src/main/security/security.test.ts src/main/security/egressGuard.test.ts src/main/auth/auth.test.ts src/main/libs/cactusProxyConfig.test.ts src/main/updates/updaterConfig.test.ts src/main/libs/decisionModelClient.test.ts src/main/ipcHandlers/decisionModel/handlers.test.ts
 
       - name: Build & sign installer
         env:
-          CACTUS_BRAND_DOMAIN: ${{ vars.CACTUS_BRAND_DOMAIN }}
-          CACTUS_UPDATE_FEED_URL: ${{ vars.CACTUS_UPDATE_FEED_URL }}
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ secrets[matrix.certificate_secret] }}
+          CSC_KEY_PASSWORD: ${{ secrets[matrix.certificate_password_secret] }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: ${{ matrix.dist_cmd }}
+
+      - name: Verify Windows installer signatures
+        if: ${{ matrix.platform == 'win' }}
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath release -Filter '*.exe' -File)
+          if ($installers.Count -eq 0) {
+            throw 'No Windows installers found in release.'
+          }
+          foreach ($installer in $installers) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $installer.FullName
+            if ($signature.Status -ne 'Valid') {
+              throw "Invalid Authenticode signature for $($installer.Name): $($signature.Status)"
+            }
+          }
+
+      - name: Scan built artifacts & record runtime provenance for release notes
+        shell: bash
+        run: |
+          npm run verify:no-banned-domains
+          node scripts/verify-dsh-runtime-consistency.cjs --release-notes > release/DSH_PROVENANCE_${{ matrix.platform }}.md
+          sha256sum release/*.exe release/*.dmg release/*.zip 2>/dev/null >> release/DSH_PROVENANCE_${{ matrix.platform }}.md || true
 
       - name: Upload signed installers to S3/R2
         if: ${{ vars.R2_BUCKET_URL != '' }}

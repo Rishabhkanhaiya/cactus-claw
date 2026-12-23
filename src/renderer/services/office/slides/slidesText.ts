@@ -72,7 +72,7 @@ function runPropertiesOf(paragraph: Element | undefined): Element | undefined {
 
 function makeRun(document: Document, text: string, rPr?: Element): Element {
   const run = create(document, 'a:r');
-  run.appendChild(rPr ? rPr.cloneNode(true) : create(document, 'a:rPr', { lang: 'zh-CN', altLang: 'en-US', dirty: '0' }));
+  run.appendChild(rPr ? rPr.cloneNode(true) : create(document, 'a:rPr', { lang: 'en-US', dirty: '0' }));
   const t = create(document, 'a:t');
   t.textContent = text;
   run.appendChild(t);

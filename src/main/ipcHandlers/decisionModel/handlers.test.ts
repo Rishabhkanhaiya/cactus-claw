@@ -202,4 +202,53 @@ describe('registerDecisionModelHandlers', () => {
     expect(store.get(DECISION_MODEL_CONFIG_STORE_KEY)).toEqual(before);
     expect(syncOpenClawConfig).not.toHaveBeenCalled();
   });
+
+  test('makes zero outbound requests and blocks save/test/discover/tool calls in release builds', async () => {
+    const prevFlag = (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__;
+    const prevRelease = (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+    (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__ = false;
+    (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = true;
+    try {
+      const store = createMemoryStore({
+        [DECISION_MODEL_CONFIG_STORE_KEY]: {
+          enabled: true,
+          provider: DecisionModelProvider.OpenRouter,
+          apiKey: 'sk-or-release-key',
+          model: 'typesafe/jev-1.13',
+        },
+      });
+      let toolHandler: ((req: unknown, signal?: AbortSignal) => Promise<{ isError?: boolean }>) | undefined;
+      const syncOpenClawConfig = vi.fn();
+      registerDecisionModelHandlers({
+        getStore: () => store,
+        setDecisionToolHandler: (h) => { toolHandler = h as typeof toolHandler; },
+        syncOpenClawConfig,
+      });
+
+      const getConfig = registeredHandlers.get(DecisionModelIpcChannel.GetConfig)!;
+      const saveConfig = registeredHandlers.get(DecisionModelIpcChannel.SaveConfig)!;
+      const testConn = registeredHandlers.get(DecisionModelIpcChannel.TestConnection)!;
+      const discover = registeredHandlers.get(DecisionModelIpcChannel.DiscoverModels)!;
+
+      expect(getConfig({})).toMatchObject({ enabled: false, active: false });
+      await expect(saveConfig({}, { enabled: true })).rejects.toThrow(/disabled/i);
+      expect(await testConn({}, { apiKey: 'sk-or-release-key' })).toMatchObject({ ok: false });
+      expect(await discover({}, { apiKey: 'sk-or-release-key' })).toMatchObject({ ok: false });
+      const toolResult = await toolHandler!({ args: { state: 'secret', questions: [] }, context: {} });
+      expect(toolResult.isError).toBe(true);
+      expect(sessionFetchMock).not.toHaveBeenCalled();
+      expect(syncOpenClawConfig).not.toHaveBeenCalled();
+    } finally {
+      if (prevFlag === undefined) {
+        delete (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__;
+      } else {
+        (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__ = prevFlag;
+      }
+      if (prevRelease === undefined) {
+        delete (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+      } else {
+        (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = prevRelease;
+      }
+    }
+  });
 });

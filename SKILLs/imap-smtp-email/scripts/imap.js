@@ -3,7 +3,7 @@
 /**
  * IMAP Email CLI
  * Works with any standard IMAP server (Gmail, ProtonMail Bridge, Fastmail, etc.)
- * Supports IMAP ID extension (RFC 2971) for 163.com and other servers
+ * Supports IMAP ID extension (RFC 2971) for standard IMAP servers
  */
 
 const Imap = require('imap');
@@ -18,12 +18,12 @@ const {
   withAccountResult,
 } = require('./config');
 
-// IMAP ID information for 163.com compatibility
+// IMAP ID information (RFC 2971)
 const IMAP_ID = {
-  name: 'moltbot',
-  version: '0.0.1',
-  vendor: 'netease',
-  'support-email': 'kefu@188.com'
+  name: 'cactusclaw',
+  version: '1.0.0',
+  vendor: 'cactusclaw',
+  'support-email': process.env.CACTUS_SUPPORT_EMAIL || 'support@cactusclaw.app'
 };
 const IMAP_OPERATION_TIMEOUT_MS = Math.max(
   1000,
@@ -87,7 +87,7 @@ async function connect(account) {
     const imap = new Imap(config);
 
     imap.once('ready', () => {
-      // Send IMAP ID command for 163.com compatibility when advertised by the server
+      // Send IMAP ID command (RFC 2971) when advertised by the server
       if (typeof imap.id === 'function' && typeof imap.serverSupports === 'function' && imap.serverSupports('ID')) {
         console.error('[imap-debug] Connection ready, sending ID command...');
         imap.id(IMAP_ID, (err) => {

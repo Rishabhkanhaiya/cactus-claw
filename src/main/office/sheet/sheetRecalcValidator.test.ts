@@ -415,4 +415,91 @@ describe('sheetRecalcValidator', () => {
     fs.writeFileSync(fakeBin, '');
     expect(detectLibreOfficePath({ LIBREOFFICE_PATH: fakeBin })).toBe(fakeBin);
   });
+
+  it('never blocks or rolls back when LibreOffice is missing, still runs structural checks, and returns install hint + audit entry', async () => {
+    const validFormulaBook = writeWorkbook('no-lo-valid.xlsx', {
+      Summary: makeSheet(
+        {
+          A1: { t: 'n', v: 10 },
+          B1: { t: 'n', v: 20 },
+          C1: { t: 'n', f: 'A1+B1', v: 30 },
+        },
+        'A1:C1',
+      ),
+    });
+    const beforeBytes = fs.readFileSync(validFormulaBook);
+    const auditLogPath = path.join(tmpRoot, 'logs', 'sheet-recalc-audit.jsonl');
+
+    const loopRes = await runSheetRepairLoop(
+      validFormulaBook,
+      null,
+      { sofficePath: null, auditLogPath },
+      1,
+    );
+    expect(loopRes.delivered).toBe(true);
+    expect(loopRes.rolledBack).toBe(false);
+    expect(loopRes.ok).toBe(false); // honest: formulas were not recalculated
+    expect(loopRes.installHint).toMatch(/LibreOffice/i);
+    expect(loopRes.warnings.some((w) => /not installed/i.test(w) && /LibreOffice/i.test(w))).toBe(true);
+    expect(loopRes.finalReport.errors).toHaveLength(0);
+    expect(loopRes.finalReport.deadRefs).toHaveLength(0);
+    expect(fs.readFileSync(validFormulaBook).equals(beforeBytes)).toBe(true);
+    expect(fs.existsSync(auditLogPath)).toBe(true);
+    const auditLine = JSON.parse(fs.readFileSync(auditLogPath, 'utf8').trim()) as { finalStatus: string; formulaCount: number };
+    expect(auditLine.finalStatus).toBe('unverified');
+    expect(auditLine.formulaCount).toBe(1);
+
+    // Structural checks without LibreOffice still catch missing-sheet dead references.
+    const brokenRefBook = writeWorkbook('no-lo-deadref.xlsx', {
+      Summary: makeSheet(
+        {
+          A1: { t: 'n', f: 'MissingTab!B2', v: 0 },
+        },
+        'A1:A1',
+      ),
+    });
+    const deadReport = await recalculateAndValidateWorkbook(brokenRefBook, { sofficePath: null });
+    expect(deadReport.libreOfficeFound).toBe(false);
+    expect(deadReport.deadRefs).toHaveLength(1);
+    expect(deadReport.deadRefs[0].errorType).toBe('DEAD_REF');
+  });
+
+  it('runSheetRepairLoop rolls back and logs on LibreOffice timeout and corrupted files', async () => {
+    const validBook = writeWorkbook('loop-timeout.xlsx', {
+      Sheet1: makeSheet({ A1: { t: 'n', v: 10 }, B1: { t: 'n', f: 'A1*2', v: 20 } }, 'A1:B1'),
+    });
+    const timeoutLog = path.join(tmpRoot, 'logs', 'timeout-audit.jsonl');
+    const timeoutRes = await runSheetRepairLoop(
+      validBook,
+      null,
+      {
+        sofficePath: '/usr/bin/soffice',
+        runLibreOffice: async () => ({ exitCode: 1, timedOut: true, stderr: 'timeout' }),
+        auditLogPath: timeoutLog,
+      },
+      1,
+    );
+    expect(timeoutRes.ok).toBe(false);
+    expect(timeoutRes.delivered).toBe(false);
+    expect(timeoutRes.rolledBack).toBe(true);
+    expect(timeoutRes.finalReport.fatalError).toMatch(/timed out/i);
+    expect(fs.existsSync(timeoutLog)).toBe(true);
+
+    const corruptPath = path.join(tmpRoot, 'loop-corrupt.xlsx');
+    const corruptBytes = Buffer.from('NOT_A_ZIP_FILE');
+    fs.writeFileSync(corruptPath, corruptBytes);
+    const corruptLog = path.join(tmpRoot, 'logs', 'corrupt-audit.jsonl');
+    const corruptRes = await runSheetRepairLoop(
+      corruptPath,
+      null,
+      { sofficePath: null, auditLogPath: corruptLog },
+      1,
+    );
+    expect(corruptRes.ok).toBe(false);
+    expect(corruptRes.delivered).toBe(false);
+    expect(corruptRes.rolledBack).toBe(true);
+    expect(corruptRes.finalReport.fatalError).toMatch(/Corrupted/i);
+    expect(fs.readFileSync(corruptPath).equals(corruptBytes)).toBe(true);
+    expect(fs.existsSync(corruptLog)).toBe(true);
+  });
 });

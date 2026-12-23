@@ -4,60 +4,65 @@ import { SITE_CONFIG } from '@/lib/siteConfig';
 
 export function Footer() {
   return (
-    <footer className="border-t border-[#E7E9E4] bg-white">
-      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-12">
-          <div className="md:col-span-4">
-            <Link href="/">
+    <footer className="w-full border-t border-[#E2E8F0] bg-white/15 pt-16 pb-12">
+      <div className="mx-auto max-w-[1320px] px-5 md:px-8">
+        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <Link
+              href="/"
+              className="inline-block rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6FED] focus-visible:ring-offset-2"
+            >
               <BrandMark />
             </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#5B6168]">
-              Autonomous desktop AI workspace with server-side key custody, OS keychain sessions, and zero prompt logging.
+            <p className="mt-4 max-w-[36ch] text-[15px] leading-[1.6] text-[#334155]">
+              Desktop AI assistant for spreadsheets, presentations, sourced research, and everyday office tasks — reviewed by you before anything goes anywhere.
             </p>
-            <p className="mt-4 text-xs text-[#5B6168]">
-              Contact:{' '}
-              <a href={`mailto:${SITE_CONFIG.supportEmail}`} className="text-[#14171A] underline decoration-[#E7E9E4] hover:text-[#1E8E4F]">
-                {SITE_CONFIG.supportEmail}
-              </a>
+            <p className="mt-5 text-[14px] text-[#334155]">
+              Questions or support:{' '}
+              <Link
+                href="/contact"
+                className="font-semibold text-[#2F6FED] underline decoration-[#CBD5E1] underline-offset-4 hover:text-[#2459C7]"
+              >
+                Contact us
+              </Link>
             </p>
           </div>
 
-          <div className="md:col-span-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#14171A]">Product</h3>
-            <ul className="mt-3 space-y-2.5 text-sm text-[#5B6168]">
-              <li><Link href="/product" className="hover:text-[#14171A]">Overview</Link></li>
-              <li><Link href="/solutions" className="hover:text-[#14171A]">Solutions</Link></li>
-              <li><Link href="/demo" className="hover:text-[#14171A]">Demo</Link></li>
-              <li><Link href="/pricing" className="hover:text-[#14171A]">Pricing</Link></li>
-              <li><Link href="/download" className="hover:text-[#14171A]">Download</Link></li>
+          <div className="lg:col-span-2">
+            <h3 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#0F1B33]">Product</h3>
+            <ul className="mt-4 space-y-3 text-[15px] text-[#334155]">
+              <li><Link href="/product" className="hover:text-[#2F6FED]">Product</Link></li>
+              <li><Link href="/pricing" className="hover:text-[#2F6FED]">Pricing</Link></li>
+              <li><Link href="/download" className="hover:text-[#2F6FED]">Download</Link></li>
+              <li><Link href="/enterprise" className="hover:text-[#2F6FED]">Enterprise</Link></li>
             </ul>
           </div>
 
-          <div className="md:col-span-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#14171A]">Trust &amp; Resources</h3>
-            <ul className="mt-3 space-y-2.5 text-sm text-[#5B6168]">
-              <li><Link href="/security" className="hover:text-[#14171A]">Security &amp; Trust</Link></li>
-              <li><Link href="/docs" className="hover:text-[#14171A]">Documentation</Link></li>
-              <li><Link href="/status" className="hover:text-[#14171A]">System Status</Link></li>
-              <li><a href={SITE_CONFIG.portalUrl} className="hover:text-[#14171A]">Customer Portal</a></li>
-              <li><a href={SITE_CONFIG.social.github} target="_blank" rel="noreferrer" className="hover:text-[#14171A]">GitHub Repository</a></li>
+          <div className="lg:col-span-3">
+            <h3 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#0F1B33]">Resources</h3>
+            <ul className="mt-4 space-y-3 text-[15px] text-[#334155]">
+              <li><Link href="/docs" className="hover:text-[#2F6FED]">Documentation</Link></li>
+              <li><Link href="/releases" className="hover:text-[#2F6FED]">Changelog</Link></li>
+              <li><Link href="/contact" className="hover:text-[#2F6FED]">Contact &amp; Support</Link></li>
+              <li><a href="/portal#/login" className="hover:text-[#2F6FED]">Customer Portal</a></li>
             </ul>
           </div>
 
-          <div className="md:col-span-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#14171A]">Legal &amp; Open Source</h3>
-            <ul className="mt-3 space-y-2.5 text-sm text-[#5B6168]">
-              <li><Link href="/legal/terms" className="hover:text-[#14171A]">Terms of Service</Link></li>
-              <li><Link href="/legal/privacy" className="hover:text-[#14171A]">Privacy Policy</Link></li>
-              <li><Link href="/legal/dpa" className="hover:text-[#14171A]">Data Processing Addendum</Link></li>
-              <li><Link href="/legal/notice" className="font-medium text-[#1E8E4F] hover:underline">Built on open source (NOTICE)</Link></li>
+          <div className="lg:col-span-3">
+            <h3 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#0F1B33]">Legal</h3>
+            <ul className="mt-4 space-y-3 text-[15px] text-[#334155]">
+              <li><Link href="/legal/terms" className="hover:text-[#2F6FED]">Terms of Service</Link></li>
+              <li><Link href="/legal/privacy" className="hover:text-[#2F6FED]">Privacy Policy</Link></li>
+              <li><Link href="/legal/acceptable-use" className="hover:text-[#2F6FED]">Acceptable Use Policy</Link></li>
+              <li><Link href="/legal/subprocessors" className="hover:text-[#2F6FED]">Subprocessors</Link></li>
+              <li><Link href="/legal/dpa" className="hover:text-[#2F6FED]">Data Processing Addendum</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-[#E7E9E4] pt-6 text-xs text-[#5B6168] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} {SITE_CONFIG.brandName}. Built on open source — see <Link href="/legal/notice" className="underline hover:text-[#14171A]">NOTICE.md</Link>.</p>
-          <p className="font-mono text-[11px]">Zero prompt logging • Signed releases</p>
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#E2E8F0] pt-8 text-[14px] text-[#526075] sm:flex-row sm:items-center">
+          <p>© {new Date().getFullYear()} {SITE_CONFIG.brandName}.</p>
+          <p>Windows desktop • Human review required</p>
         </div>
       </div>
     </footer>

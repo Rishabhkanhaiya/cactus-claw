@@ -1,3 +1,4 @@
+import { ENABLE_IM_CHANNELS } from '../featureFlags';
 import { PlatformRegistry } from '../platform';
 
 export const WeixinPlugin = {
@@ -6,7 +7,7 @@ export const WeixinPlugin = {
   LoginWait: 'web.login.wait',
 } as const;
 
-export const WEIXIN_DEFAULT_BASE_URL = 'https://ilinkai.weixin.qq.com';
+export const WEIXIN_DEFAULT_BASE_URL = ENABLE_IM_CHANNELS ? 'https://ilinkai.weixin.qq.com' : '';
 
 /** OpenClaw's account key for an iLink bot ID, also used in its filenames and DM keys. */
 export function legacyWeixinAccountId(id: string): string {

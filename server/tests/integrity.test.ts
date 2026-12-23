@@ -6,6 +6,7 @@ import Fastify from 'fastify';
 import {
   type ClientIntegrityStore,
   type ClientReleaseStatus,
+  PgClientIntegrityStore,
   registerClientIntegrityHook,
   type TamperAuditEntry,
 } from '../api/integrity/middleware.js';
@@ -111,6 +112,26 @@ describe('Client integrity & version enforcement', () => {
       payload: {},
     });
     assert.equal(webhookRes.statusCode, 200);
+
+    // 5. PgClientIntegrityStore truncates raw IP addresses before persisting tamper logs
+    const recordedParams: unknown[][] = [];
+    const pgStore = new PgClientIntegrityStore({
+      query: async (_sql: string, params: unknown[]) => {
+        recordedParams.push(params);
+        return { rows: [] };
+      },
+    } as unknown as import('pg').Pool);
+    await pgStore.recordTamperAttempt({
+      userId: 'user-123',
+      ipAddress: '198.51.100.42',
+      deviceId: 'dev-abc-999',
+      clientVersion: '2026.12.14',
+      buildHash: validBuildHash,
+      asarHash: 'f'.repeat(64),
+      reason: 'unrecognized_release_hash',
+      path: '/v1/ping',
+    });
+    assert.equal(recordedParams[0][2], '198.51.100.0');
 
     await app.close();
   });

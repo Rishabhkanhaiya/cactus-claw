@@ -13,6 +13,7 @@ import {
 } from '../../../shared/mcp/auth';
 import { isCliConnectorId, WECOM_CONNECTOR_ID } from '../../../shared/mcp/cliConnector';
 import { McpIpcChannel, McpManagedProvider, McpMarketplaceSource, McpToolStatus } from '../../../shared/mcp/constants';
+import { lookupGoogleWorkspaceMcp } from '../../../shared/mcp/googleWorkspace';
 import {
   McpToolDiscoveryErrorCode,
   type McpToolDiscoveryResult,
@@ -205,6 +206,7 @@ interface NativeLoginOptions {
   openExternal?: (url: string) => Promise<void>;
   timeoutMs?: number;
   metadata?: McpOAuthMetadata;
+  clientCredentials?: McpOAuthClientCredentials;
 }
 
 export async function runNativeMcpOAuthLogin(options: NativeLoginOptions): Promise<void> {
@@ -222,7 +224,15 @@ async function requestNativeMcpOAuthToken(options: NativeLoginOptions) {
   signal.throwIfAborted();
   const receivedPage = new URL(serverUrl).origin === 'https://mcp.notion.com'
     ? await renderNotionOAuthCallbackPage()
-    : '<html><body><h3>Authorization complete. You may close this tab and return to LobsterAI.</h3></body></html>';
+    : `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return to CactusClaw</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:white;color:#14221b;font:16px system-ui,sans-serif}
+main{max-width:420px;margin:24px;padding:32px;border:1px solid #dce6df;border-radius:18px}
+p{color:#45584d;line-height:1.5}
+</style></head><body><main><h1>Return to CactusClaw</h1>
+<p>The browser received your authorization. Return to the desktop app to check the connection.</p>
+</main></body></html>`;
   let expectedState: string | undefined;
   let resolveCallback!: (params: { code: string; state: string }) => void;
   let rejectCallback!: (error: Error) => void;
@@ -259,7 +269,7 @@ async function requestNativeMcpOAuthToken(options: NativeLoginOptions) {
       res.end('<html><body><h3>Missing authorization code or state.</h3></body></html>');
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     res.end(receivedPage);
     resolveCallback({ code, state });
   });
@@ -289,8 +299,8 @@ async function requestNativeMcpOAuthToken(options: NativeLoginOptions) {
     const metadata = options.metadata ?? await oauthManager.discoverMetadata(serverUrl);
     if (signal.aborted) throw new Error('CANCELLED');
 
-    let clientCredentials: McpOAuthClientCredentials = { clientId: DEFAULT_MCP_OAUTH_CLIENT_ID };
-    if (metadata.registrationEndpoint) {
+    let clientCredentials: McpOAuthClientCredentials = options.clientCredentials ?? { clientId: DEFAULT_MCP_OAUTH_CLIENT_ID };
+    if (!options.clientCredentials && metadata.registrationEndpoint) {
       clientCredentials = await oauthManager.registerDynamicClient({
         registrationEndpoint: metadata.registrationEndpoint,
         signal,
@@ -736,8 +746,22 @@ export function registerMcpHandlers(deps: McpHandlerDeps): void {
           throw error;
         }
       } else {
+        const google = lookupGoogleWorkspaceMcp(server.registryId);
+        const clientId = process.env.CACTUS_GOOGLE_WORKSPACE_TEST_CLIENT_ID?.trim();
+        const clientSecret = process.env.CACTUS_GOOGLE_WORKSPACE_TEST_CLIENT_SECRET?.trim();
+        if (google && (server.url !== google.url || !clientId || !clientSecret)) {
+          throw new Error('Google Workspace testing requires the configured CactusClaw desktop test client.');
+        }
         await runNativeMcpOAuthLogin({
           oauthManager, serverId: id, serverUrl: server.url, signal: controller.signal,
+          ...(google && clientId && clientSecret ? {
+            metadata: {
+              authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+              tokenEndpoint: 'https://oauth2.googleapis.com/token',
+              defaultScope: google.scopes.join(' '),
+            },
+            clientCredentials: { clientId, clientSecret, tokenEndpointAuthMethod: 'client_secret_post' },
+          } : {}),
         });
         await syncMcpConfig('mcp-oauth-authorized');
       }

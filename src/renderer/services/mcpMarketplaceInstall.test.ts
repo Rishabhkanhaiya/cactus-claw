@@ -4,7 +4,7 @@ import { McpAuthMode } from '../../shared/mcp/auth';
 import { McpConnectorBuildError, McpTokenValueError } from '../../shared/mcp/marketplace';
 import type { McpMarketplaceServer, McpRegistryEntry } from '../types/mcp';
 import {
-  buildOAuthRegistryInstallData,
+  buildOneClickRegistryInstallData,
   buildRegistryRemoteServerData,
   convertMarketplaceToRegistry,
   getRegistryInstallDefaults,
@@ -172,7 +172,7 @@ describe('install defaults and one-click OAuth installs', () => {
   });
 
   test('builds the full create payload for an OAuth connector', () => {
-    expect(buildOAuthRegistryInstallData(convertOne(notion), { name: 'Notion', description: 'Notes' })).toEqual({
+    expect(buildOneClickRegistryInstallData(convertOne(notion), { name: 'Notion', description: 'Notes' })).toEqual({
       ok: true,
       data: {
         name: 'Notion',

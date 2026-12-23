@@ -1,52 +1,36 @@
 import type { Metadata } from 'next';
-import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
+import { SITE_CONFIG } from '@/lib/siteConfig';
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-space-grotesk',
-  display: 'swap',
-});
-
-const jakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
-  display: 'swap',
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-jetbrains',
+  variable: '--font-inter',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'CactusClaw — Autonomous Desktop AI Workspace',
+  metadataBase: new URL(SITE_CONFIG.siteUrl),
+  title: 'CactusClaw — Your AI Assistant for Everyday Office Work',
   description:
-    'A commercial desktop AI workspace for engineering, documents, and operations — with server-side key custody, zero prompt logging, and signed releases.',
+    'Describe the task. CactusClaw builds the spreadsheet, slide deck, or research summary on your computer, and you review it before it goes anywhere.',
   openGraph: {
-    title: 'CactusClaw — Autonomous Desktop AI Workspace',
+    title: 'CactusClaw — Your AI Assistant for Everyday Office Work',
     description:
-      'Server-side key custody, zero prompt logging, and signed desktop releases.',
-    images: [{ url: '/brand/og-image.svg', width: 1200, height: 630, alt: 'CactusClaw' }],
+      'Build spreadsheets, slide decks, and sourced research summaries on your computer, reviewed by you before sharing.',
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${spaceGrotesk.variable} ${jakarta.variable} ${jetbrains.variable}`}
-    >
-      <body className="min-h-screen flex flex-col bg-[#FAFAF8] text-[#14171A] selection:bg-[#1E8E4F]/15 selection:text-[#14171A]">
+    <html lang="en" className={inter.variable}>
+      <body className="marketing-site min-h-screen flex flex-col text-[#44506A] selection:bg-[#EAF2FF] selection:text-[#0F1B33]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[#1E8E4F] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-[12px] focus:bg-[#2F6FED] focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#2F6FED] focus:ring-offset-2"
         >
           Skip to main content
         </a>

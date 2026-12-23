@@ -638,12 +638,12 @@ describe('DshBootstrap.syncAllConfig', () => {
       { deferSseWait: true },
     );
 
-    // Deferred IM sync starts asynchronously in the background after critical sync resolves.
+    // Deferred IM sync is disabled in release/default builds when ENABLE_IM_CHANNELS is false.
     await new Promise((r) => setTimeout(r, 10));
-    expect(syncImSpy).toHaveBeenCalledTimes(1);
+    expect(syncImSpy).not.toHaveBeenCalled();
     imGate.resolve({
       ok: true,
-      started: ['feishu:default'],
+      started: [],
       stopped: [],
       errors: [],
       skippedRetiredPlatforms: [],

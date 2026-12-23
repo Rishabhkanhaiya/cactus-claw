@@ -15,7 +15,7 @@ export interface TokenKeyValueStore {
   delete(key: string): void;
 }
 
-const SECURE_AUTH_TOKENS_KEY = 'auth_tokens_encrypted_v1';
+export const SECURE_AUTH_TOKENS_KEY = 'auth_tokens_encrypted_v1';
 const LEGACY_PLAINTEXT_TOKENS_KEY = 'auth_tokens';
 
 /**

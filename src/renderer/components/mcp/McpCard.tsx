@@ -33,7 +33,9 @@ export const McpIconTile: React.FC<McpIconTileProps> = ({
   const normalizedIcon = icon?.trim();
 
   if (normalizedIcon && !imageFailed) {
-    const imageStyle = brandIconStyles.get(normalizedIcon) ?? 'bg-surface-raised object-cover';
+    const imageStyle = brandIconStyles.get(normalizedIcon)
+      ?? (normalizedIcon.startsWith('connector-icons/marketplace/')
+        ? 'border border-black/5 bg-white object-contain p-2' : 'bg-surface-raised object-cover');
     return (
       <img
         alt=""

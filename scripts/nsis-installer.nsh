@@ -121,8 +121,8 @@ Var lobsterHiddenExecLaunchError
 !define LOBSTER_LANGID_TRADCHINESE "1028"
 !define LOBSTER_SKILL_BACKUP_ABORT_MOVE_ZH "LobsterAI 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：安装目录里有你自己添加的技能。升级前要先把它们备份好，这次备份没有成功，为了不丢失这些技能，升级已自动停止。$\r$\n$\r$\n请按下面的步骤处理后再升级：$\r$\n1. 打开这个文件夹：$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. 把下面这些文件夹剪切（不是复制）到 %APPDATA%\LobsterAI\SKILLs 里：$\r$\n    $lobsterLegacySkillNames$\r$\n3. 回到 LobsterAI，重新升级。$\r$\n$\r$\n小提示：$\r$\n• 在文件资源管理器顶部的地址栏粘贴 %APPDATA%\LobsterAI\SKILLs 并回车，就能打开第 2 步的文件夹。$\r$\n• 如果那里已经有同名文件夹，把安装目录里的这一份移到桌面即可。$\r$\n• 按 Ctrl+C 可以复制这段提示，方便粘贴路径。$\r$\n$\r$\n移动后这些技能照常可用，以后升级也不会再因为这个原因停止。$\r$\n错误代码：$lobsterLegacySkillsStatus"
 !define LOBSTER_SKILL_BACKUP_ABORT_RETRY_ZH "LobsterAI 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：升级前需要检查并备份安装目录里你自己添加的技能，这一步没有完成，为了不丢失数据，升级已自动停止。$\r$\n$\r$\n请重启电脑后再升级一次。如果还是出现这个提示，请截图本窗口联系客服，并提供这个文件：$\r$\n    $APPDATA\LobsterAI\install-timing.log$\r$\n$\r$\n错误代码：$lobsterLegacySkillsStatus"
-!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_EN "LobsterAI was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: some skills you added yourself are stored in the LobsterAI installation folder. They have to be backed up before an update, the backup did not succeed, and the update stopped so those skills are not lost.$\r$\n$\r$\nTo update, move them out first:$\r$\n1. Open this folder:$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. Cut (not copy) these folders into %APPDATA%\LobsterAI\SKILLs:$\r$\n    $lobsterLegacySkillNames$\r$\n3. Go back to LobsterAI and update again.$\r$\n$\r$\nTips:$\r$\n• To open the folder in step 2, paste %APPDATA%\LobsterAI\SKILLs into the File Explorer address bar and press Enter.$\r$\n• If a folder with the same name is already there, move the one from the installation folder to your desktop instead.$\r$\n• Press Ctrl+C to copy this message, paths included.$\r$\n$\r$\nYour skills keep working after the move, and future updates will not stop for this reason again.$\r$\nError code: $lobsterLegacySkillsStatus"
-!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_EN "LobsterAI was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: before an update, LobsterAI has to check for and back up skills you added to its installation folder. That step did not complete, so the update stopped to keep your data safe.$\r$\n$\r$\nRestart your computer and update again. If you still see this message, take a screenshot of it and contact support with this file:$\r$\n    $APPDATA\LobsterAI\install-timing.log$\r$\n$\r$\nError code: $lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_EN "CactusClaw was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: some skills you added yourself are stored in the CactusClaw installation folder. They have to be backed up before an update, the backup did not succeed, and the update stopped so those skills are not lost.$\r$\n$\r$\nTo update, move them out first:$\r$\n1. Open this folder:$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. Cut (not copy) these folders into %APPDATA%\CactusClaw\SKILLs:$\r$\n    $lobsterLegacySkillNames$\r$\n3. Go back to CactusClaw and update again.$\r$\n$\r$\nTips:$\r$\n• To open the folder in step 2, paste %APPDATA%\CactusClaw\SKILLs into the File Explorer address bar and press Enter.$\r$\n• If a folder with the same name is already there, move the one from the installation folder to your desktop instead.$\r$\n• Press Ctrl+C to copy this message, paths included.$\r$\n$\r$\nYour skills keep working after the move, and future updates will not stop for this reason again.$\r$\nError code: $lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_EN "CactusClaw was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: before an update, CactusClaw has to check for and back up skills you added to its installation folder. That step did not complete, so the update stopped to keep your data safe.$\r$\n$\r$\nRestart your computer and update again. If you still see this message, take a screenshot of it and contact support with this file:$\r$\n    $APPDATA\CactusClaw\install-timing.log$\r$\n$\r$\nError code: $lobsterLegacySkillsStatus"
 
 ; -- Design invariant --
 ; Nothing destructive may run before the user confirms the wizard (or the
@@ -2539,14 +2539,19 @@ FunctionEnd
   StrCpy $lobsterNewInstallValidationReason "app-asar-missing"
   IfFileExists "$INSTDIR\resources\app.asar" 0 NewInstallPrevalidateFailed
 
+!ifdef LOBSTER_ON_DEMAND_DSH_RUNTIME
+  IfFileExists "$INSTDIR\resources\node-runtime\node.exe" NewInstallPrevalidateBundleAssets
+  StrCpy $lobsterNewInstallValidationReason "node-runtime-missing"
+  Goto NewInstallPrevalidateFailed
+!else
   IfFileExists "$INSTDIR\resources\app.asar.unpacked\dsh-runtime\package-manager\pnpm\package.json" NewInstallPrevalidateBundleAssets
   StrCpy $lobsterNewInstallValidationReason "runtime-unpacked-missing"
   Goto NewInstallPrevalidateFailed
+!endif
 
   NewInstallPrevalidateBundleAssets:
     StrCpy $lobsterNewInstallValidationReason "runtime-bundle-assets-missing"
-    IfFileExists "$INSTDIR\resources\dsh-bundles\lobsterai-host\package.json" 0 NewInstallPrevalidateFailed
-    IfFileExists "$INSTDIR\resources\dsh-bundles\lobsterai-channels\package.json" NewInstallPrevalidateSkills
+    IfFileExists "$INSTDIR\resources\dsh-bundles\lobsterai-host\package.json" NewInstallPrevalidateSkills
     Goto NewInstallPrevalidateFailed
 
   NewInstallPrevalidateSkills:

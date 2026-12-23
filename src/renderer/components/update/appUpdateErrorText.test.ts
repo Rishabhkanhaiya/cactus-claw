@@ -11,7 +11,7 @@ import { formatAppUpdateError } from './appUpdateErrorText';
 
 describe('formatAppUpdateError', () => {
   afterEach(() => {
-    i18nService.setLanguage('zh', { persist: false });
+    i18nService.setLanguage('en', { persist: false });
   });
 
   test('localizes stable Windows update errors in Chinese', () => {

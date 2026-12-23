@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "cleanUrls": true,
+  "installCommand": "npm --prefix server ci && npm --prefix marketing-site ci && npm --prefix web ci",
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "vercel-public",
+  "functions": {
+    "api/backend.mjs": {
+      "maxDuration": 300,
+      "includeFiles": "server/dist/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/v1/(.*)", "destination": "/api/backend?__vercel_path=/v1/$1" },
+    { "source": "/api/(.*)", "destination": "/api/backend?__vercel_path=/api/$1" },
+    { "source": "/download/([^/]+)", "destination": "/api/backend?__vercel_path=/download/$1" },
+    { "source": "/healthz", "destination": "/api/backend?__vercel_path=/healthz" },
+    { "source": "/readyz", "destination": "/api/backend?__vercel_path=/readyz" },
+    { "source": "/portal/(.*)", "destination": "/portal" },
+    { "source": "/verify-email", "destination": "/portal" },
+    { "source": "/verify-email/(.*)", "destination": "/portal" },
+    { "source": "/reset-password", "destination": "/portal" },
+    { "source": "/reset-password/(.*)", "destination": "/portal" }
+  ]
+}

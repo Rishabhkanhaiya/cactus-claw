@@ -8,7 +8,8 @@ COPY server/worker ./worker
 COPY server/admin ./admin
 COPY server/db ./db
 COPY server/shared ./shared
-RUN npm run build
+COPY shared ./parent-shared
+RUN mkdir -p /shared && cp ./parent-shared/plans.json /shared/plans.json && npm run build
 
 FROM node:24-alpine AS web-builder
 WORKDIR /web
@@ -32,6 +33,7 @@ ENV NODE_ENV=production
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=server-builder /app/dist ./dist
+COPY shared/plans.json /shared/plans.json
 COPY server/db/migrations ./dist/db/migrations
 COPY --from=web-builder /web/dist /web/dist
 COPY --from=admin-web-builder /admin-web/dist /admin-web/dist

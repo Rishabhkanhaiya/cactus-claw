@@ -59,6 +59,10 @@ npm run dist:win:web -- --keyfrom <channel> [--silent] [--pkg-base-url <cdn-dir>
   `setup:python-runtime`. Windows builds may also prepare portable Git via
   `npm run setup:mingit` (pass `-- --required` before `dsh:e2e` on Windows to
   test Git-sourced DSH plugin installs without system Git).
+- Windows packages bundle the Node.js executable used to build the package.
+  Use a supported Windows Node.js distribution matching the target architecture.
+  If its license file is outside the executable directory, set
+  `CACTUS_WINDOWS_NODE_LICENSE` to the matching distribution's `LICENSE`.
 - `npm run verify:installer-patches` is the Windows installer gate. It runs
   automatically at the start of `dist:win` and of the `dist:win:web` stub pass:
   it re-applies `patches/app-builder-lib+*.patch` and runs the installer

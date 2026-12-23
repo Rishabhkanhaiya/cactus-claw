@@ -4,15 +4,17 @@ import React, { useCallback,useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 
+import { ENABLE_ONLINE_MARKETPLACE } from '../../../shared/featureFlags';
 import { McpAuthMode, McpOAuthErrorCode, McpOAuthState } from '../../../shared/mcp/auth';
 import { cliConnectorIds, type CliConnectProgress, CliConnectStage, isCliConnectorId, WECOM_CONNECTOR_ID } from '../../../shared/mcp/cliConnector';
 import { getQichachaServiceUrl, McpManagedConnection, McpManagedProvider, McpToolStatus, QICHACHA_SERVICES } from '../../../shared/mcp/constants';
 import { NeteaseMail } from '../../../shared/neteaseMail/constants';
+import { cactusMarketplaceIds, cactusMarketplaceRegistry, googleWorkspacePilotRegistry } from '../../data/cactusMarketplace';
 import { mcpCategories, neteaseMailEntry, selectMarketplaceRegistry, supportedMarketplaceEntries } from '../../data/mcpRegistry';
 import { isTestModeEnabled } from '../../services/endpoints';
 import { i18nService } from '../../services/i18n';
 import { mcpService } from '../../services/mcp';
-import { buildOAuthRegistryInstallData, isOAuthRegistryEntry } from '../../services/mcpMarketplaceInstall';
+import { buildOneClickRegistryInstallData, hasMarketplaceTools, isOAuthRegistryEntry } from '../../services/mcpMarketplaceInstall';
 import {
   buildInstalledMcpItems,
   getRegistryEntryDisplayName,
@@ -50,6 +52,7 @@ import {
   getServerAnalyticsParams,
   reportMcpAction,
 } from './analytics';
+import { BUILT_IN_CONNECTORS } from './builtInConnectors';
 import ConnectorDialog from './ConnectorDialog';
 import McpCard from './McpCard';
 import McpDetailModal, { type McpDetailInfoRow, type McpDetailStat } from './McpDetailModal';
@@ -58,6 +61,10 @@ import { MCP_TAB_LABEL_KEYS, MCP_TAB_ORDER, McpTab } from './mcpTabs';
 import { describeMcpToolFilter } from './mcpToolFilterLabels';
 
 const WECOM_CHECK_TIMEOUT_MS = 5_000;
+const SHOW_GOOGLE_WORKSPACE_PILOT = import.meta.env.VITE_CACTUS_GOOGLE_WORKSPACE_PILOT === '1';
+
+const isPublicMarketplaceEntry = (entry: McpRegistryEntry): boolean =>
+  cactusMarketplaceIds.has(entry.id) && !isOAuthRegistryEntry(entry) && !entry.connector?.tokenSchema;
 
 // Allow 288px per card and 16px between cards, up to three columns.
 const CONNECTOR_GRID_CLASS =
@@ -231,9 +238,16 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
   }, []);
   useEffect(() => cancelConnectionAttempt, [cancelConnectionAttempt]);
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
-  const [initialCache] = useState(() => mcpService.getCachedMarketplace());
+  const [initialCache] = useState(() => ENABLE_ONLINE_MARKETPLACE ? mcpService.getCachedMarketplace() : null);
   const [dynamicRegistry, setDynamicRegistry] = useState<McpRegistryEntry[]>(() =>
-    initialCache?.registry ?? selectMarketplaceRegistry(undefined, isTestModeEnabled()),
+    ENABLE_ONLINE_MARKETPLACE ? initialCache?.registry ?? selectMarketplaceRegistry(undefined, isTestModeEnabled())
+      : SHOW_GOOGLE_WORKSPACE_PILOT || isTestModeEnabled()
+        ? [...cactusMarketplaceRegistry, ...googleWorkspacePilotRegistry] : cactusMarketplaceRegistry,
+  );
+  const connectorQuery = searchQuery.trim().toLowerCase();
+  const builtInConnectors = BUILT_IN_CONNECTORS.filter(connector =>
+    [i18nService.t(connector.nameKey), i18nService.t(connector.descriptionKey), 'fileType' in connector ? connector.fileType : '']
+      .some(text => text.toLowerCase().includes(connectorQuery)),
   );
   const installedRegistry = useMemo(() => {
     const listedIds = new Set(dynamicRegistry.map(entry => entry.id));
@@ -339,6 +353,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
   }, [dispatch, refreshOAuthStates]);
 
   useEffect(() => {
+    if (!ENABLE_ONLINE_MARKETPLACE) return;
     let isActive = true;
     const fetchMarketplace = async () => {
       const result = await mcpService.fetchMarketplace();
@@ -571,9 +586,8 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
   useEffect(() => {
     const query = searchQuery.trim();
     if (!query) return undefined;
-    const resultCount = activeTab === McpTab.Marketplace
-      ? filteredRegistry.length
-      : installedResultCount;
+    const resultCount = activeTab === McpTab.Marketplace ? filteredRegistry.length
+      : activeTab === McpTab.BuiltIn ? builtInConnectors.length : installedResultCount;
     const timer = window.setTimeout(() => {
       reportMcpAction('search', {
         source: 'mcp_manager',
@@ -588,6 +602,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
     activeTab,
     activeCategory,
     installedResultCount,
+    builtInConnectors.length,
     filteredRegistry.length,
     searchQuery,
   ]);
@@ -888,8 +903,8 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
       activeCategory,
       ...getRegistryAnalyticsParams(entry),
     });
-    if (isOAuthRegistryEntry(entry)) {
-      void handleInstallOAuthRegistryEntry(entry);
+    if (isOAuthRegistryEntry(entry) || isPublicMarketplaceEntry(entry)) {
+      void handleInstallRemoteRegistryEntry(entry);
       return;
     }
     setEditingServer(null);
@@ -898,18 +913,20 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
   };
 
   /**
-   * An OAuth connector has nothing to fill in, so it installs in one click and
-   * its card then offers Sign in, like a hand-added OAuth server.
+   * Check public servers before saving. OAuth servers need a saved configuration
+   * so the callback can attach the user's authorization.
    */
-  const handleInstallOAuthRegistryEntry = async (entry: McpRegistryEntry) => {
+  const handleInstallRemoteRegistryEntry = async (entry: McpRegistryEntry) => {
+    if (connectingRegistryId || servers.some(server => server.registryId === entry.id)) return;
     setActionError('');
-    const name = (entry.id === 'notion-oauth' || entry.id === 'connector-github') && servers.some(server => server.name === entry.name)
-      ? entry.name + ' (OAuth)' : entry.name;
+    const hasNameConflict = servers.some(server => server.name === entry.name);
+    const name = hasNameConflict && cactusMarketplaceIds.has(entry.id) ? entry.name + ' (Marketplace)'
+      : hasNameConflict && (entry.id === 'notion-oauth' || entry.id === 'connector-github') ? entry.name + ' (OAuth)' : entry.name;
     if (servers.some(server => server.name === name)) {
       setActionError(i18nService.t('mcpNameExists'));
       return;
     }
-    const built = buildOAuthRegistryInstallData(entry, {
+    const built = buildOneClickRegistryInstallData(entry, {
       name,
       description: getRegistryEntryDescription(entry),
     });
@@ -921,6 +938,13 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
     reportMcpAction('create_submit', analyticsParams);
     setConnectingRegistryId(entry.id);
     try {
+      if (isPublicMarketplaceEntry(entry)) {
+        const discovered = await mcpService.listTools({ name, transportType: 'http', url: built.data.url });
+        if (!discovered.success || !hasMarketplaceTools(entry, discovered.tools)) {
+          setActionError(i18nService.t('mcpMarketplaceConnectionFailed'));
+          return;
+        }
+      }
       const result = await mcpService.createServer(built.data);
       if (!result.success) {
         setActionError(result.error || i18nService.t('mcpCreateFailed'));
@@ -982,7 +1006,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
     setActionError('');
     try {
       let server = existingServer ?? servers.find(item => item.registryId === entry.id);
-      if (!server) server = await handleInstallOAuthRegistryEntry(entry);
+      if (!server) server = await handleInstallRemoteRegistryEntry(entry);
       if (!server || attempt.cancelled) return;
       if (!server.enabled) {
         const updated = await mcpService.setServerEnabled(server.id, true);
@@ -1306,6 +1330,9 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
   };
 
   const getConnectorTryAction = (entry: McpRegistryEntry, server?: McpServerConfig) => {
+    if (server?.enabled && cactusMarketplaceIds.has(entry.id) && !isOAuthRegistryEntry(entry)) {
+      return (example?: string) => openConnectorChat(entry, example ?? getRegistryEntryExamples(entry, currentLanguage)[0]);
+    }
     if (isQichachaRegistryEntry(entry)) {
       const ready = QICHACHA_SERVICES.every(service => servers.some(member =>
         member.registryId === entry.id && member.name === 'qcc-' + service && member.enabled
@@ -1427,6 +1454,9 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
     if (entry.oauthProvider === McpManagedProvider.NeteaseMail) return i18nService.t('neteaseMailConnect');
     if (isQichachaRegistryEntry(entry)) {
       return i18nService.t(isConnecting ? 'mcpQichachaConnecting' : 'mcpQichachaConnect');
+    }
+    if (cactusMarketplaceIds.has(entry.id)) {
+      return i18nService.t(isConnecting ? 'mcpCheckingConnection' : 'mcpConnectAction');
     }
     return i18nService.t(isConnecting ? 'mcpInstalling' : 'mcpInstall');
   };
@@ -1816,13 +1846,13 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
         stats={stats}
         info={info}
         examples={getRegistryEntryExamples(entry, currentLanguage)}
+        error={actionError}
         onClose={closeDetail}
         action={isInstalled ? renderMarketplaceInstalledState(entry, 'detail') : (
           <button
             type="button"
             onClick={() => {
-              // One-click installs stay in the dialog so its header can offer Sign in next.
-              if (!isOAuthRegistryEntry(entry)) closeDetail();
+              if (!isOAuthRegistryEntry(entry) && !isPublicMarketplaceEntry(entry)) closeDetail();
               handleInstallFromRegistry(entry);
             }}
             disabled={isConnecting}
@@ -1886,7 +1916,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
         data-skin-management-toolbar="true"
         className="sticky top-0 z-10 space-y-3 bg-background pb-2"
       >
-        <ManagementSearchHeader description={i18nService.t('mcpDescription')}>
+        <ManagementSearchHeader description={i18nService.t(activeTab === McpTab.BuiltIn ? 'mcpCactusCatalogDescription' : 'mcpDescription')}>
           <div className="management-search-header__search relative min-w-0">
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
             <input
@@ -1907,9 +1937,8 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
                     activeTab,
                     activeCategory,
                     searchKeywordLength: searchQuery.trim().length,
-                    resultCount: activeTab === McpTab.Marketplace
-                      ? filteredRegistry.length
-                      : installedResultCount,
+                    resultCount: activeTab === McpTab.Marketplace ? filteredRegistry.length
+                      : activeTab === McpTab.BuiltIn ? builtInConnectors.length : installedResultCount,
                   });
                   setSearchQuery('');
                 }}
@@ -1925,7 +1954,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
             className="h-9 px-3.5 text-sm font-medium whitespace-nowrap rounded-xl transition-colors bg-action text-action-foreground hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface flex shrink-0 items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <PlusIcon className="h-5 w-5" aria-hidden="true" />
-            <span>{i18nService.t('mcpAddServer')}</span>
+            <span>{i18nService.t('mcpAddCustomConnector')}</span>
           </button>
         </ManagementSearchHeader>
         <ContextCleanupBanner className="mb-3" />
@@ -1933,7 +1962,9 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
         <div className="flex items-center border-b border-border">
           {MCP_TAB_ORDER.map(tab => {
             const selected = activeTab === tab;
-            const count = tab === McpTab.Marketplace ? dynamicRegistry.length : installedItems.length + installedCli.length;
+            const count = tab === McpTab.Marketplace
+              ? dynamicRegistry.length
+              : tab === McpTab.BuiltIn ? BUILT_IN_CONNECTORS.length : installedItems.length + installedCli.length;
             return (
               <button
                 key={tab}
@@ -2023,7 +2054,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
                   className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-surface-raised"
                 >
                   <PlusCircleIcon className="h-3.5 w-3.5 text-secondary" />
-                  {i18nService.t('mcpAddServer')}
+                  {i18nService.t('mcpAddCustomConnector')}
                 </button>
               </div>
             </div>
@@ -2113,6 +2144,24 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
       )}
 
       {/* ── Tab: Marketplace ────────────────────────────── */}
+      {activeTab === McpTab.BuiltIn && (
+        <div className={CONNECTOR_GRID_CLASS}>
+          {builtInConnectors.map(({ id, nameKey, descriptionKey, icon: Icon }) => (
+            <article key={id} className="flex items-start gap-3.5 rounded-xl border border-border bg-surface p-4">
+              <div className="rounded-lg bg-primary-muted p-2.5 text-primary">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-semibold text-foreground">{i18nService.t(nameKey)}</h2>
+                <p className="mt-1 text-sm text-secondary">{i18nService.t(descriptionKey)}</p>
+              </div>
+            </article>
+          ))}
+          {builtInConnectors.length === 0 && (
+            <p className="col-span-full py-10 text-center text-sm text-secondary">{i18nService.t('noMcpServersAvailable')}</p>
+          )}
+        </div>
+      )}
       {activeTab === McpTab.Marketplace && (
         <div>
           <div className={CONNECTOR_GRID_CLASS}>
@@ -2132,6 +2181,10 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
                     key={entry.id}
                     title={getRegistryEntryName(entry)}
                     description={getRegistryEntryDescription(entry)}
+                    meta={cactusMarketplaceIds.has(entry.id) ? (
+                      <span>{i18nService.t(isOAuthRegistryEntry(entry) ? 'mcpAuthOAuth'
+                        : entry.connector?.tokenSchema ? 'mcpMarketplaceApiKey' : 'mcpMarketplacePublic')}</span>
+                    ) : undefined}
                     icon={entry.icon}
                     onOpenDetail={() => openMarketplaceDetail(entry)}
                     onReauthorize={needsWecomAuthorization(entry) ? () => void connectCliEntry(entry) : undefined}
@@ -2140,6 +2193,8 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
                     onRetryCheck={onRetryCheck}
                     actions={onTry || onRetryCheck || checking || needsWecomAuthorization(entry) ? undefined : isInstalled && entry.transportType !== 'skill' && !isOAuthRegistryEntry(entry) && !isQichachaRegistryEntry(entry) ? (
                       <CheckIcon aria-label={i18nService.t('mcpInstalled')} className="h-4 w-4 text-secondary" />
+                    ) : cactusMarketplaceIds.has(entry.id) ? (
+                      <span className={CARD_SECONDARY_PILL_CLASS}>{i18nService.t('mcpConnectAction')}</span>
                     ) : (
                       <span aria-hidden="true" className="rounded-md bg-surface-raised p-1 text-secondary">
                         <PlusIcon className="h-4 w-4" />

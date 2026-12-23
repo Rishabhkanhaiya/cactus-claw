@@ -109,6 +109,19 @@ describe('collectOpenWithArgv', () => {
   const isExistingPath = (filePath: string) => existing.has(filePath);
   const devElectron = 'C:\\repo\\node_modules\\electron\\dist\\electron.exe';
 
+  test('skips private connector scripts while preserving user files', () => {
+    const root = path.win32.join('C:\\Users\\me\\AppData\\Roaming\\CactusClaw', 'dsh-generated-mcp');
+    const script = path.win32.join(root.toUpperCase(), 'lobster-excel-mcp-server.mjs');
+    const userScript = path.win32.join(`${root}-examples`, 'notes.mjs');
+    const argv = ['C:\\Program Files\\CactusClaw\\CactusClaw.exe', script, userScript];
+    expect(findBundledPathArg(argv, { cwd: root, bundledRoots: [root], pathApi: path.win32 })).toBe(script);
+    expect(collectOpenWithArgv(argv, {
+      cwd: root,
+      internalRoots: [root],
+      isExistingPath: () => true,
+    })).toEqual([{ arg: userScript, path: userScript }]);
+  });
+
   test('takes the paths Explorer passes to the packaged exe', () => {
     const entries = collectOpenWithArgv(
       ['C:\\Program Files\\LobsterAI\\LobsterAI.exe', 'C:\\Users\\me\\Documents\\季度报告.docx'],

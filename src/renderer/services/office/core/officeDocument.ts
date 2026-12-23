@@ -25,6 +25,8 @@ export interface OfficeDocumentState<TReason extends string = string> {
   readOnlyReasons: TReason[];
   /** Another program, such as Excel or WPS, holds the file open; edits wait here until it closes it. */
   inUse: boolean;
+  /** Non-blocking notices returned when the file saved without full verification (e.g. LibreOffice missing). */
+  warnings?: string[];
 }
 
 export interface OfficeEditorPort {
@@ -209,8 +211,13 @@ export class OfficeDocument<TInfo extends OfficePackageInfo> {
         }
         this.baseVersion = result.value.version;
         this.savedRevision = checkpoint.revision;
-        this.publish({ status: this.dirty ? OfficeSaveState.Pending : OfficeSaveState.Saved, errorCode: undefined, inUse: false,
-          restored: false });
+        this.publish({
+          status: this.dirty ? OfficeSaveState.Pending : OfficeSaveState.Saved,
+          errorCode: undefined,
+          inUse: false,
+          restored: false,
+          warnings: result.value.warnings,
+        });
       }
     } catch (error) {
       if (error instanceof OfficeExportRefusal) {

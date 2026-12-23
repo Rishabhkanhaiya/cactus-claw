@@ -8,11 +8,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs=require('node:fs');fs.cpSync('db/migrations','dist/db/migrations',{recursive:true});\"",
     "start:api": "node dist/api/index.js",
     "start:worker": "node dist/worker/index.js",
     "start:admin": "node dist/admin/index.js",
     "migrate": "node dist/db/migrate.js",
+    "preflight:prod": "node dist/scripts/preflight-prod.js",
     "dev:api": "tsx watch api/index.ts",
     "dev:worker": "tsx watch worker/index.ts",
     "dev:admin": "tsx watch admin/index.ts",

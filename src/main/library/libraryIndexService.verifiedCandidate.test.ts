@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const directory = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'verified-library-candidate-'));
+  const directory = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'verified-library-candidate-'));
   disposables.push(() => fs.rmSync(directory, { recursive: true, force: true }));
   const source = path.join(directory, 'report.md');
   fs.writeFileSync(source, 'Delivered report');

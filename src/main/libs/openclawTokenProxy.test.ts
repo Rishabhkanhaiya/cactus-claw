@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 import { net } from 'electron';
 
 import { formatLlmTraceparent, NATIVE_RUN_LLM_TRACE_PROXY_PATH } from '../../shared/cowork/llmTurnUsage';
+import { setActiveClientFingerprint } from '../security/clientFingerprint';
 import { clearLlmUsageContexts, configureLlmUsageContextResolver, getLlmUsageHeaders, LlmUsageHeader, registerLlmUsageContext } from './llmUsageContext';
 import { claimNativeRunTurnUsage } from './nativeRunTurnUsage';
 import {
@@ -1586,6 +1587,60 @@ test('notifies onServerRequestFinished for active-account 2xx responses only', a
     });
     expect(onServerRequestFinished).toHaveBeenCalledTimes(1);
   } finally {
+    stopOpenClawTokenProxy();
+  }
+});
+
+test('forwards active client fingerprint headers on upstream /api/proxy/v1/* requests and captures 402 cap errors', async () => {
+  vi.mocked(net.fetch).mockReset();
+  vi.mocked(net.fetch).mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        code: 40202,
+        error: 'monthly_spend_cap_reached',
+        message: 'Monthly credits limit reached.',
+      }),
+      { status: 402, headers: { 'content-type': 'application/json' } },
+    ),
+  );
+  setActiveClientFingerprint({
+    version: '2026.12.16',
+    buildHash: 'b'.repeat(64),
+    asarHash: 'a'.repeat(64),
+    deviceId: 'dev-proxy-123',
+    os: 'win32',
+    osRelease: '10.0.22631',
+    arch: 'x64',
+  });
+  const { port } = await startOpenClawTokenProxy({
+    getAuthTokens: () => ({ accessToken: 'account-jwt', refreshToken: 'account-refresh' }),
+    refreshToken: vi.fn(),
+    getServerBaseUrl: () => 'https://server.example',
+    getClientVersion: () => '2026.12.16',
+  });
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'gpt-4o', messages: [] }),
+    });
+    expect(res.status).toBe(402);
+    const [upstreamUrl, upstreamInit] = vi.mocked(net.fetch).mock.calls[0];
+    expect(upstreamUrl).toBe('https://server.example/api/proxy/v1/chat/completions');
+    const upstreamHeaders = new Headers(upstreamInit?.headers);
+    expect(upstreamHeaders.get('x-cactus-version')).toBe('2026.12.16');
+    expect(upstreamHeaders.get('x-cactus-build-hash')).toBe('b'.repeat(64));
+    expect(upstreamHeaders.get('x-cactus-asar-hash')).toBe('a'.repeat(64));
+    expect(upstreamHeaders.get('x-cactus-device-id')).toBe('dev-proxy-123');
+    expect(upstreamHeaders.get('x-cactus-os')).toBe('win32');
+
+    const captured = consumeRecentOpenClawTokenProxyQuotaError();
+    expect(captured).toMatchObject({
+      code: 40202,
+      message: 'Monthly credits limit reached.',
+    });
+  } finally {
+    setActiveClientFingerprint(null as unknown as Parameters<typeof setActiveClientFingerprint>[0]);
     stopOpenClawTokenProxy();
   }
 });

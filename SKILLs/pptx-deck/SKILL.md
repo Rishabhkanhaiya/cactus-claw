@@ -12,13 +12,13 @@ Use this skill whenever creating, transforming, or retheming `.pptx` presentatio
 - Do not waste turns inspecting one slide at a time.
 
 ## 2. Building Decks with `pptxgenjs`
-- Always set `pres.layout = 'LAYOUT_16x9'` (never `'LAYOUT_169'`).
-- Always pass string shape names (`'rect'`, `'line'`, `'roundRect'`) to `slide.addShape(...)` (never `pres.ShapeType.*`).
+- Always set `pres.layout = 'LAYOUT_16x9'` using a valid `pptxgenjs` layout name.
+- Always pass lowercase string shape names (`'rect'`, `'line'`, `'roundRect'`) to `slide.addShape(...)`.
 - Keep slide text concise, avoid overlapping shapes, and use consistent palette and typography across slides.
 
 ## 3. Slide Count & Exact Source Figures
 - **Strict slide count**: if the user asks for *N* slides, produce **exactly** *N* slides. Do **not** prepend an unrequested title or cover slide.
-- **Exact figures**: copy source numbers accurately (never round `$53,520` to `$53.5K` or invent metrics unless the user explicitly asks for rounded summaries).
+- **Exact figures**: copy source table and KPI numbers accurately from the source data (avoid unrequested rounding or inventing metrics unless the user explicitly asks for rounded summaries).
 
 ## 4. Mandatory Post-Write Verification
 After writing the `.pptx` to the exact requested path:

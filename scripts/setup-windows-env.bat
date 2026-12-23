@@ -236,7 +236,7 @@ if exist "node_modules\.bin\electron-builder.cmd" (
         echo.
         echo       [警告] npm install 执行出错，请检查网络连接后重试
         echo       也可以尝试设置镜像源后重试：
-        echo         npm config set registry https://registry.npmmirror.com
+        echo         npm config set registry https://registry.npmjs.org
         echo         npm install
     ) else (
         echo.

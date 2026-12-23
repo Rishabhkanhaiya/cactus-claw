@@ -136,7 +136,7 @@ describe('startAuthLocalCallback', () => {
   test('returns a success page that redirects back to the portal when return_to is safe', async () => {
     const callback = await startAuthLocalCallback({ onCode: () => {} });
     const returnTo = encodeURIComponent(
-      'https://lobsterai.youdao.com/portal#/login?source=electron&electronLogin=success',
+      'https://cactusclaw.example.com/portal#/login?source=electron&electronLogin=success',
     );
 
     const response = await fetch(

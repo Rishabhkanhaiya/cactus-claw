@@ -57,7 +57,51 @@ export interface BillingStore {
   listInvoices(userId: string): Promise<InvoiceRecord[]>;
 }
 
-export class PgBillingStore implements BillingStore {
+export interface RazorpayOrderRecord {
+  id: string;
+  userId: string;
+  razorpayOrderId: string;
+  kind: 'topup' | 'subscription_initial';
+  planId: PlanId;
+  amountCents: number;
+  currency: string;
+  creditsMicros: number;
+  status: string;
+  razorpayPaymentId: string;
+}
+
+export interface ActiveSubscriptionRecord {
+  externalSubscriptionId: string;
+  planId: PlanId;
+  status: string;
+  currentPeriodEnd: Date | null;
+}
+
+export interface RazorpayBillingStore extends BillingStore {
+  createRazorpayOrder(input: {
+    userId: string;
+    razorpayOrderId: string;
+    kind: 'topup' | 'subscription_initial';
+    planId: PlanId;
+    amountCents: number;
+    currency: string;
+    creditsMicros: number;
+  }): Promise<void>;
+  getRazorpayOrder(razorpayOrderId: string): Promise<RazorpayOrderRecord | null>;
+  markRazorpayOrderPaid(
+    razorpayOrderId: string,
+    razorpayPaymentId: string,
+  ): Promise<RazorpayOrderRecord | null>;
+  findSubscriptionByExternalId(externalSubscriptionId: string): Promise<{ userId: string; planId: PlanId } | null>;
+  getActiveSubscription(userId: string): Promise<ActiveSubscriptionRecord | null>;
+  processRazorpayWebhookEvent(
+    eventId: string,
+    eventType: string,
+    apply: (store: RazorpayBillingStore) => Promise<void>,
+  ): Promise<boolean>;
+}
+
+export class PgBillingStore implements RazorpayBillingStore {
   constructor(private readonly pool: pg.Pool, private readonly db: pg.Pool | pg.PoolClient = pool) {}
 
   async getOrCreateStripeCustomerId(userId: string): Promise<string | null> {
@@ -194,5 +238,156 @@ export class PgBillingStore implements BillingStore {
       creditBalanceMicros: Number(balRes.rows[0]?.balance ?? 0),
       invoices,
     };
+  }
+
+  async createRazorpayOrder(input: {
+    userId: string;
+    razorpayOrderId: string;
+    kind: 'topup' | 'subscription_initial';
+    planId: PlanId;
+    amountCents: number;
+    currency: string;
+    creditsMicros: number;
+  }): Promise<void> {
+    await this.db.query(
+      `INSERT INTO razorpay_orders (
+         id, user_id, razorpay_order_id, kind, plan_id, amount_cents, currency, credits_micros, status
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'created')
+       ON CONFLICT (razorpay_order_id) DO NOTHING`,
+      [
+        randomUUID(),
+        input.userId,
+        input.razorpayOrderId,
+        input.kind,
+        input.planId,
+        input.amountCents,
+        input.currency,
+        input.creditsMicros,
+      ],
+    );
+  }
+
+  async getRazorpayOrder(razorpayOrderId: string): Promise<RazorpayOrderRecord | null> {
+    const res = await this.db.query(
+      `SELECT id, user_id, razorpay_order_id, kind, plan_id, amount_cents, currency, credits_micros, status, razorpay_payment_id
+       FROM razorpay_orders WHERE razorpay_order_id = $1`,
+      [razorpayOrderId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      razorpayOrderId: row.razorpay_order_id,
+      kind: row.kind === 'subscription_initial' ? 'subscription_initial' : 'topup',
+      planId: row.plan_id === 'pro' || row.plan_id === 'team' ? row.plan_id : 'free',
+      amountCents: Number(row.amount_cents),
+      currency: row.currency,
+      creditsMicros: Number(row.credits_micros),
+      status: row.status,
+      razorpayPaymentId: row.razorpay_payment_id ?? '',
+    };
+  }
+
+  async markRazorpayOrderPaid(
+    razorpayOrderId: string,
+    razorpayPaymentId: string,
+  ): Promise<RazorpayOrderRecord | null> {
+    const res = await this.db.query(
+      `UPDATE razorpay_orders
+       SET status = 'paid', razorpay_payment_id = $2, paid_at = COALESCE(paid_at, NOW())
+       WHERE razorpay_order_id = $1 AND status <> 'paid'
+       RETURNING id, user_id, razorpay_order_id, kind, plan_id, amount_cents, currency, credits_micros, status, razorpay_payment_id`,
+      [razorpayOrderId, razorpayPaymentId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    const record: RazorpayOrderRecord = {
+      id: row.id,
+      userId: row.user_id,
+      razorpayOrderId: row.razorpay_order_id,
+      kind: row.kind === 'subscription_initial' ? 'subscription_initial' : 'topup',
+      planId: row.plan_id === 'pro' || row.plan_id === 'team' ? row.plan_id : 'free',
+      amountCents: Number(row.amount_cents),
+      currency: row.currency,
+      creditsMicros: Number(row.credits_micros),
+      status: row.status,
+      razorpayPaymentId: row.razorpay_payment_id ?? '',
+    };
+    if (record.creditsMicros > 0) {
+      await this.appendCreditEntry({
+        userId: record.userId,
+        deltaMicros: record.creditsMicros,
+        reason: 'topup',
+        idempotencyKey: `razorpay:order:${record.razorpayOrderId}`,
+        referenceId: razorpayPaymentId,
+      });
+    }
+    await this.recordInvoice({
+      userId: record.userId,
+      stripeInvoiceId: `rzp_pay_${razorpayPaymentId}`,
+      amountPaidCents: record.amountCents,
+      currency: record.currency.toLowerCase(),
+      status: 'paid',
+      hostedInvoiceUrl: '',
+    });
+    return record;
+  }
+
+  async findSubscriptionByExternalId(
+    externalSubscriptionId: string,
+  ): Promise<{ userId: string; planId: PlanId } | null> {
+    const res = await this.db.query(
+      'SELECT user_id, plan_id FROM subscriptions WHERE stripe_subscription_id = $1 LIMIT 1',
+      [externalSubscriptionId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      userId: row.user_id,
+      planId: row.plan_id === 'pro' || row.plan_id === 'team' ? row.plan_id : 'free',
+    };
+  }
+
+  async getActiveSubscription(userId: string): Promise<ActiveSubscriptionRecord | null> {
+    const res = await this.db.query(
+      `SELECT stripe_subscription_id, plan_id, status, current_period_end
+       FROM subscriptions
+       WHERE user_id = $1 AND status IN ('active', 'authenticated', 'past_due')
+       ORDER BY updated_at DESC LIMIT 1`,
+      [userId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      externalSubscriptionId: row.stripe_subscription_id,
+      planId: row.plan_id === 'pro' || row.plan_id === 'team' ? row.plan_id : 'free',
+      status: row.status,
+      currentPeriodEnd: row.current_period_end ?? null,
+    };
+  }
+
+  async processRazorpayWebhookEvent(
+    eventId: string,
+    eventType: string,
+    apply: (store: RazorpayBillingStore) => Promise<void>,
+  ): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query(
+        'INSERT INTO razorpay_webhook_events (event_id, event_type) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING',
+        [eventId, eventType],
+      );
+      const fresh = (res.rowCount ?? 0) > 0;
+      if (fresh) await apply(new PgBillingStore(this.pool, client));
+      await client.query('COMMIT');
+      return fresh;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

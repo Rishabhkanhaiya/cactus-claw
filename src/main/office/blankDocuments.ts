@@ -108,17 +108,17 @@ export function buildBlankWordBytes(): Uint8Array {
       + '<w:defaultTabStop w:val="420"/>'
       + '<w:characterSpacingControl w:val="compressPunctuation"/>'
       + '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>'
-      + '<w:themeFontLang w:val="en-US" w:eastAsia="zh-CN"/>'
+      + '<w:themeFontLang w:val="en-US"/>'
       + '</w:settings>',
     'word/fontTable.xml': `${XML_DECL}<w:fonts xmlns:w="${WORD_NS}">`
-      + '<w:font w:name="等线"><w:altName w:val="DengXian"/><w:charset w:val="86"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font>'
+      + '<w:font w:name="Calibri"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font>'
       + '</w:fonts>',
     'word/styles.xml': `${XML_DECL}<w:styles xmlns:w="${WORD_NS}">`
       + '<w:docDefaults>'
       + '<w:rPrDefault><w:rPr>'
-      + '<w:rFonts w:ascii="等线" w:hAnsi="等线" w:eastAsia="等线" w:cs="等线"/>'
+      + '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>'
       + '<w:sz w:val="24"/><w:szCs w:val="24"/>'
-      + '<w:lang w:val="en-US" w:eastAsia="zh-CN"/>'
+      + '<w:lang w:val="en-US"/>'
       + '</w:rPr></w:rPrDefault>'
       + '<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
       + '</w:docDefaults>'
@@ -215,14 +215,14 @@ export function buildBlankSlidesBytes(): Uint8Array {
       2,
       'Title Placeholder 1',
       '<p:ph type="title"/>',
-      '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>',
+      '<a:p><a:endParaRPr lang="en-US"/></a:p>',
       `<p:spPr>${slideXfrm(838200, 365125, 10515600, 1325563)}</p:spPr>`,
     )
     + slidePlaceholder(
       3,
       'Text Placeholder 2',
       '<p:ph type="body" idx="1"/>',
-      '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>',
+      '<a:p><a:endParaRPr lang="en-US"/></a:p>',
       `<p:spPr>${slideXfrm(838200, 1825625, 10515600, 4351338)}</p:spPr>`,
     )
     + '</p:spTree></p:cSld>'
@@ -231,7 +231,7 @@ export function buildBlankSlidesBytes(): Uint8Array {
     + '<p:txStyles>'
     + '<p:titleStyle><a:lvl1pPr algn="l" defTabSz="914400"><a:buNone/><a:defRPr sz="4400" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/><a:ea typeface="+mj-ea"/><a:cs typeface="+mj-cs"/></a:defRPr></a:lvl1pPr></p:titleStyle>'
     + '<p:bodyStyle><a:lvl1pPr marL="228600" indent="-228600" algn="l" defTabSz="914400"><a:defRPr sz="2400" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:bodyStyle>'
-    + '<p:otherStyle><a:defPPr><a:defRPr lang="zh-CN"/></a:defPPr><a:lvl1pPr marL="0" algn="l" defTabSz="914400"><a:defRPr sz="1800" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:otherStyle>'
+    + '<p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr><a:lvl1pPr marL="0" algn="l" defTabSz="914400"><a:defRPr sz="1800" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:otherStyle>'
     + '</p:txStyles></p:sldMaster>';
 
   const titleLayout = `${XML_DECL}<p:sldLayout ${SLIDES_NS} type="title" preserve="1"><p:cSld name="Title Slide"><p:spTree>${SLIDE_GROUP_HEADER}`
@@ -239,7 +239,7 @@ export function buildBlankSlidesBytes(): Uint8Array {
       2,
       'Title 1',
       '<p:ph type="ctrTitle"/>',
-      '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>',
+      '<a:p><a:endParaRPr lang="en-US"/></a:p>',
       `<p:spPr>${slideXfrm(1524000, 1600000, 9144000, 1800000)}</p:spPr>`,
       '<a:bodyPr anchor="b"/><a:lstStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="5400"/></a:lvl1pPr></a:lstStyle>',
     )
@@ -247,20 +247,20 @@ export function buildBlankSlidesBytes(): Uint8Array {
       3,
       'Subtitle 2',
       '<p:ph type="subTitle" idx="1"/>',
-      '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>',
+      '<a:p><a:endParaRPr lang="en-US"/></a:p>',
       `<p:spPr>${slideXfrm(1524000, 3600000, 9144000, 1200000)}</p:spPr>`,
       '<a:bodyPr/><a:lstStyle><a:lvl1pPr marL="0" indent="0" algn="ctr"><a:buNone/><a:defRPr sz="2400"/></a:lvl1pPr></a:lstStyle>',
     )
     + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
 
   const contentLayout = `${XML_DECL}<p:sldLayout ${SLIDES_NS} type="obj" preserve="1"><p:cSld name="Title and Content"><p:spTree>${SLIDE_GROUP_HEADER}`
-    + slidePlaceholder(2, 'Title 1', '<p:ph type="title"/>', '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>')
-    + slidePlaceholder(3, 'Content Placeholder 2', '<p:ph idx="1"/>', '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>')
+    + slidePlaceholder(2, 'Title 1', '<p:ph type="title"/>', '<a:p><a:endParaRPr lang="en-US"/></a:p>')
+    + slidePlaceholder(3, 'Content Placeholder 2', '<p:ph idx="1"/>', '<a:p><a:endParaRPr lang="en-US"/></a:p>')
     + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
 
   const slide1 = `${XML_DECL}<p:sld ${SLIDES_NS}><p:cSld><p:spTree>${SLIDE_GROUP_HEADER}`
-    + slidePlaceholder(2, 'Title 1', '<p:ph type="ctrTitle"/>', '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>')
-    + slidePlaceholder(3, 'Subtitle 2', '<p:ph type="subTitle" idx="1"/>', '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>')
+    + slidePlaceholder(2, 'Title 1', '<p:ph type="ctrTitle"/>', '<a:p><a:endParaRPr lang="en-US"/></a:p>')
+    + slidePlaceholder(3, 'Subtitle 2', '<p:ph type="subTitle" idx="1"/>', '<a:p><a:endParaRPr lang="en-US"/></a:p>')
     + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
 
   const presentation = `${XML_DECL}<p:presentation ${SLIDES_NS} saveSubsetFonts="1">`
@@ -268,7 +268,7 @@ export function buildBlankSlidesBytes(): Uint8Array {
     + '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>'
     + '<p:sldSz cx="12192000" cy="6858000"/>'
     + '<p:notesSz cx="6858000" cy="9144000"/>'
-    + '<p:defaultTextStyle><a:defPPr><a:defRPr lang="zh-CN"/></a:defPPr><a:lvl1pPr marL="0" algn="l" defTabSz="914400"><a:defRPr sz="1800" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>'
+    + '<p:defaultTextStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr><a:lvl1pPr marL="0" algn="l" defTabSz="914400"><a:defRPr sz="1800" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>'
     + '</p:presentation>';
 
   return zipParts({

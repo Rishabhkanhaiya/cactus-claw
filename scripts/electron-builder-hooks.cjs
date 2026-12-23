@@ -4,6 +4,7 @@ const path = require('path');
 const { existsSync, readdirSync, statSync, mkdirSync, readFileSync, rmSync, cpSync, writeFileSync } = require('fs');
 const { spawnSync } = require('child_process');
 const asar = require('@electron/asar');
+const semver = require('semver');
 const { RemoteWorkerFile } = require('../src/main/remote/remoteWorkerPath.ts');
 const { ensurePortablePythonRuntime, checkRuntimeHealth } = require('./setup-python-runtime.js');
 const { configureBetterSqlite3Payload } = require('./better-sqlite3-payload.cjs');
@@ -140,12 +141,20 @@ function ensureBundledDshRuntime(context) {
     );
   }
 
-  // Verify LobsterAI's built-in DSH bundles exist.
+  // Verify CactusClaw's built-in DSH bundles exist.
+  const includeImChannelsBundle =
+    process.env.CACTUS_RELEASE_BUILD !== '1'
+    && process.env.CACTUS_RELEASE_BUILD !== 'true'
+    && (process.env.CACTUS_ENABLE_IM_CHANNELS === '1' || process.env.CACTUS_ENABLE_IM_CHANNELS === 'true');
   const requiredBundlePaths = [
     path.join(projectRoot, 'dsh-bundles', 'lobsterai-host', 'package.json'),
     path.join(projectRoot, 'dsh-bundles', 'lobsterai-host', 'cordis.patch.yml'),
-    path.join(projectRoot, 'dsh-bundles', 'lobsterai-channels', 'package.json'),
-    path.join(projectRoot, 'dsh-bundles', 'lobsterai-channels', 'cordis.patch.yml'),
+    ...(includeImChannelsBundle
+      ? [
+          path.join(projectRoot, 'dsh-bundles', 'lobsterai-channels', 'package.json'),
+          path.join(projectRoot, 'dsh-bundles', 'lobsterai-channels', 'cordis.patch.yml'),
+        ]
+      : []),
   ];
   const missingBundles = requiredBundlePaths.filter((candidate) => !existsSync(candidate));
   if (missingBundles.length > 0) {
@@ -352,33 +361,54 @@ function verifyPackagedDshRuntimeAsar(resourcesDir, { isWindows = false } = {}) 
     throw new Error(`[electron-builder-hooks] Packed archive not found: ${asarPath}`);
   }
 
-  for (const rel of [
-    'dsh-runtime/package.json',
-    'dsh-runtime/lib/bin.js',
-    'dsh-runtime/node_modules/@deepseek-ai/dsh-app-boot/package.json',
-  ]) {
-    try {
-      const stat = asar.statFile(asarPath, rel.split('/').join(path.sep));
-      if (!stat || stat.files) {
-        throw new Error('not a file');
+  const pkg = require('../package.json');
+  const useOnDemandWinDshRuntime = isWindows
+    && Boolean((pkg.dsh?.runtimes?.['win-x64']?.url || '').trim())
+    && process.env.CACTUS_BUNDLE_DSH_RUNTIME !== '1';
+
+  if (!useOnDemandWinDshRuntime) {
+    for (const rel of [
+      'dsh-runtime/package.json',
+      'dsh-runtime/lib/bin.js',
+      'dsh-runtime/node_modules/@deepseek-ai/dsh-app-boot/package.json',
+    ]) {
+      try {
+        const stat = asar.statFile(asarPath, rel.split('/').join(path.sep));
+        if (!stat || stat.files) {
+          throw new Error('not a file');
+        }
+      } catch (error) {
+        throw new Error(
+          `[electron-builder-hooks] ${rel} is missing from ${asarPath}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
-    } catch (error) {
-      throw new Error(
-        `[electron-builder-hooks] ${rel} is missing from ${asarPath}: ${error instanceof Error ? error.message : String(error)}`,
-      );
     }
   }
 
   verifyPackagedRemoteWorkers(asarPath);
 
+  const includeImChannelsBundle =
+    process.env.CACTUS_RELEASE_BUILD !== '1'
+    && process.env.CACTUS_RELEASE_BUILD !== 'true'
+    && (process.env.CACTUS_ENABLE_IM_CHANNELS === '1' || process.env.CACTUS_ENABLE_IM_CHANNELS === 'true');
   const requiredDiskPaths = [
-    path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'package-manager', 'pnpm', 'package.json'),
+    ...(useOnDemandWinDshRuntime
+      ? []
+      : [path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'package-manager', 'pnpm', 'package.json')]),
     path.join(resourcesDir, 'dsh-bundles', 'lobsterai-host', 'package.json'),
-    path.join(resourcesDir, 'dsh-bundles', 'lobsterai-channels', 'package.json'),
+    ...(includeImChannelsBundle
+      ? [path.join(resourcesDir, 'dsh-bundles', 'lobsterai-channels', 'package.json')]
+      : []),
   ];
   if (isWindows) {
     requiredDiskPaths.push(path.join(resourcesDir, 'SKILLs'));
     requiredDiskPaths.push(path.join(resourcesDir, 'python-win'));
+    requiredDiskPaths.push(path.join(resourcesDir, 'node-runtime', 'node.exe'));
+    requiredDiskPaths.push(path.join(resourcesDir, 'node-runtime', 'LICENSE'));
+    if (!useOnDemandWinDshRuntime) {
+      requiredDiskPaths.push(path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'lib', 'bin.js'));
+      requiredDiskPaths.push(path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'node_modules', '@deepseek-ai', 'dsh-app-boot', 'package.json'));
+    }
   }
 
   const missing = requiredDiskPaths.filter((candidate) => !existsSync(candidate));
@@ -426,12 +456,17 @@ function writeWindowsPayloadSizeFragment(context) {
     );
   }
 
+  const pkg = require('../package.json');
+  const useOnDemandWinDshRuntime = Boolean((pkg.dsh?.runtimes?.['win-x64']?.url || '').trim())
+    && process.env.CACTUS_BUNDLE_DSH_RUNTIME !== '1';
+
   const fragmentPath = path.join(buildTarDir, 'win-installer-payload-size.nsh');
   const fragment = [
     '; Generated by scripts/electron-builder-hooks.cjs (afterPack). Do not edit or commit.',
     '; Consumed by scripts/nsis-installer.nsh for staging preflight and payload validation.',
     `!define LOBSTER_APP_ASAR_BYTES "${asarBytes}"`,
     `!define LOBSTER_PAYLOAD_UNPACKED_MB "${toMb(unpackedBytes)}"`,
+    ...(useOnDemandWinDshRuntime ? ['!define LOBSTER_ON_DEMAND_DSH_RUNTIME "1"'] : []),
     '',
   ].join('\r\n');
   writeFileSync(fragmentPath, fragment);
@@ -458,7 +493,18 @@ async function beforePack(context) {
     return;
   }
 
+  const isStrictRelease = process.env.CACTUS_RELEASE_BUILD === '1' || process.env.CACTUS_RELEASE_BUILD === 'true';
+  const nodeOk = isStrictRelease
+    ? semver.satisfies(process.version, require('../package.json').engines.node)
+    : semver.gte(process.version, '22.0.0');
+  if (process.platform !== 'win32' || process.arch !== resolveTargetArch(context) || !nodeOk) {
+    throw new Error('[electron-builder-hooks] Build the Windows installer with a supported Windows Node.js runtime for the target architecture.');
+  }
   const projectRoot = path.join(__dirname, '..');
+  const nodeLicense = process.env.CACTUS_WINDOWS_NODE_LICENSE || path.join(path.dirname(process.execPath), 'LICENSE');
+  if (!existsSync(nodeLicense)) {
+    throw new Error('[electron-builder-hooks] The Node.js distribution LICENSE is missing. Set CACTUS_WINDOWS_NODE_LICENSE to the matching file.');
+  }
   configureWindowsSkillsPayload(context, path.join(projectRoot, 'SKILLs'));
 
   console.log('[electron-builder-hooks] Windows target detected, ensuring portable Python runtime is prepared...');

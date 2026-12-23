@@ -3,7 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TASKS } from './tasks.mjs';
 import { HELDOUT_TASKS } from './heldoutTasks.mjs';
-import { generateEvalReport, generateReport } from './report.mjs';
+import { gradeTaskV2 } from './gradersV2.mjs';
+import { gradeTaskV2_1 } from './gradersV2_1.mjs';
+import { gradeTaskV2_2 } from './gradersV2_2.mjs';
+import { gradeTaskV2_3 } from './gradersV2_3.mjs';
+import { DEFAULT_GRADER_VERSION, generateEvalReport, generateReport } from './report.mjs';
+import {
+  DEFAULT_APP_MAX_TURNS,
+  classifyFinalStatus,
+  collectRunProvenance,
+  createTokenUsageTracker,
+  formatToolCallTelemetry,
+  persistRunTelemetry,
+} from './telemetry.mjs';
 
 function loadEnvKey(name) {
   if (process.env[name]) return process.env[name].trim();
@@ -18,9 +30,13 @@ function loadEnvKey(name) {
   return '';
 }
 
-const API_KEY = loadEnvKey('GEMINI_API_KEY');
-if (!API_KEY) throw new Error('GEMINI_API_KEY not found in env or ../server/.env');
-const TAVILY_API_KEY = loadEnvKey('TAVILY_API_KEY');
+function requireGeminiApiKey() {
+  const key = loadEnvKey('GEMINI_API_KEY');
+  if (!key) throw new Error('GEMINI_API_KEY not found in env or ../server/.env');
+  return key;
+}
+
+const HARNESS_ROOT = path.resolve('.');
 const MODEL = process.env.HARNESS_MODEL || 'gemini-2.5-flash';
 const RUNS_PER_TASK = Number(process.env.RUNS_PER_TASK || 10);
 const DEV_FIXTURES_DIR = path.resolve('fixtures');
@@ -124,7 +140,8 @@ function isInfraErrorMessage(msg) {
 }
 
 async function callGemini(body) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+  const apiKey = requireGeminiApiKey();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
   const backoffs = [5000, 15000, 30000];
   for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
@@ -197,11 +214,12 @@ async function runWebFetch(url) {
 }
 
 async function runTavilySearch(query) {
+  const tavilyKey = loadEnvKey('TAVILY_API_KEY');
   const resp = await fetch('https://api.tavily.com/search', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      api_key: TAVILY_API_KEY,
+      api_key: tavilyKey,
       query,
       search_depth: 'basic',
       max_results: 5,
@@ -223,7 +241,9 @@ async function runTavilySearch(query) {
 }
 
 async function checkQuota(tasksToRun) {
-  const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+  const apiKey = requireGeminiApiKey();
+  const tavilyKey = loadEnvKey('TAVILY_API_KEY');
+  const probeUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
   const baseResp = await fetch(probeUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -240,7 +260,7 @@ async function checkQuota(tasksToRun) {
   console.log(`[quota-check] ${MODEL} base generation: OK`);
 
   if (tasksToRun.some((t) => t.mode === 'search')) {
-    if (TAVILY_API_KEY) {
+    if (tavilyKey) {
       await runTavilySearch('Electron latest stable release');
       console.log('[quota-check] Tavily web search: OK');
     } else {
@@ -264,8 +284,22 @@ async function checkQuota(tasksToRun) {
   }
 }
 
-async function runSingleTask(task, runIndex) {
-  const runDir = path.join(RUNS_ROOT, task.id, `run-${runIndex}`);
+async function runGraderByVersion(graderVersion, taskId, runDir, v1Result) {
+  if (graderVersion === 'v1') return v1Result;
+  if (graderVersion === 'v2') return gradeTaskV2(taskId, runDir, v1Result);
+  if (graderVersion === 'v2.1') return gradeTaskV2_1(taskId, runDir, v1Result);
+  if (graderVersion === 'v2.3') return gradeTaskV2_3(taskId, runDir, v1Result);
+  return gradeTaskV2_2(taskId, runDir, v1Result);
+}
+
+async function runSingleTask(task, runIndex, opts = {}) {
+  const maxTurns = Number.isFinite(opts.maxTurns) && opts.maxTurns > 0
+    ? opts.maxTurns
+    : Number(process.env.HARNESS_MAX_TURNS || DEFAULT_APP_MAX_TURNS);
+  const graderVersion = opts.grader || process.env.HARNESS_GRADER_VERSION || DEFAULT_GRADER_VERSION;
+  const runDir = opts.runSubdir
+    ? path.join(RUNS_ROOT, task.id, opts.runSubdir, `run-${runIndex}`)
+    : path.join(RUNS_ROOT, task.id, `run-${runIndex}`);
   fs.rmSync(runDir, { recursive: true, force: true });
   fs.mkdirSync(runDir, { recursive: true });
 
@@ -279,10 +313,16 @@ async function runSingleTask(task, runIndex) {
   const start = Date.now();
   let runtimeError = 'none';
   let finalText = '';
+  let turnCount = 0;
+  let completedWithoutFinalText = false;
+  let hitTurnLimit = false;
+  const toolCalls = [];
+  const usageTracker = createTokenUsageTracker();
 
   try {
     if (task.mode === 'search') {
-      if (TAVILY_API_KEY) {
+      const tavilyKey = loadEnvKey('TAVILY_API_KEY');
+      if (tavilyKey) {
         const contents = [
           {
             role: 'user',
@@ -293,11 +333,14 @@ async function runSingleTask(task, runIndex) {
             ],
           },
         ];
-        for (let turn = 0; turn < 6; turn += 1) {
+        for (let turn = 0; turn < maxTurns; turn += 1) {
+          turnCount = turn + 1;
           const data = await callGemini({ contents, tools: RESEARCH_TOOLS });
+          usageTracker.add(data.usageMetadata);
           const cand = data.candidates?.[0];
           if (!cand?.content) {
             runtimeError = 'empty_model_response';
+            completedWithoutFinalText = true;
             break;
           }
           contents.push(cand.content);
@@ -309,25 +352,45 @@ async function runSingleTask(task, runIndex) {
           const fnResponses = [];
           for (const part of fnCalls) {
             const { name, args } = part.functionCall;
+            const tStart = Date.now();
             let result;
+            let callErr = null;
             try {
               if (name === 'tavily_search') result = await runTavilySearch(args?.query || '');
               else if (name === 'web_fetch') result = await runWebFetch(args?.url || '');
               else result = { error: `Unknown tool: ${name}` };
             } catch (err) {
-              result = { error: err instanceof Error ? err.message : String(err) };
+              callErr = err instanceof Error ? err.message : String(err);
+              result = { error: callErr };
             }
+            toolCalls.push(
+              formatToolCallTelemetry({
+                turn: turnCount,
+                name,
+                args,
+                result,
+                error: callErr || result?.error || null,
+                durationMs: Date.now() - tStart,
+              }),
+            );
             fnResponses.push({ functionResponse: { name, response: result } });
           }
           contents.push({ role: 'user', parts: fnResponses });
+          if (turn + 1 === maxTurns) {
+            hitTurnLimit = true;
+            completedWithoutFinalText = true;
+          }
         }
       } else {
+        turnCount = 1;
         const data = await callGemini({
           contents: [{ role: 'user', parts: [{ text: task.prompt }] }],
           tools: [{ googleSearch: {} }],
         });
+        usageTracker.add(data.usageMetadata);
         const parts = data.candidates?.[0]?.content?.parts || [];
         finalText = parts.map((p) => p.text || '').join('\n');
+        if (!finalText) completedWithoutFinalText = true;
       }
     } else {
       const extraHints =
@@ -347,15 +410,17 @@ async function runSingleTask(task, runIndex) {
         },
       ];
 
-      const maxTurns = Number(process.env.HARNESS_MAX_TURNS || 20);
       for (let turn = 0; turn < maxTurns; turn += 1) {
+        turnCount = turn + 1;
         const data = await callGemini({
           contents,
           tools: WORKSPACE_TOOLS,
         });
+        usageTracker.add(data.usageMetadata);
         const cand = data.candidates?.[0];
         if (!cand?.content) {
           runtimeError = 'empty_model_response';
+          completedWithoutFinalText = true;
           break;
         }
         contents.push(cand.content);
@@ -366,47 +431,100 @@ async function runSingleTask(task, runIndex) {
         }
         const fnResponses = fnCalls.map((part) => {
           const { name, args } = part.functionCall;
+          const tStart = Date.now();
           let result;
+          let callErr = null;
           try {
             result = executeTool(runDir, name, args || {});
           } catch (err) {
-            result = { error: err instanceof Error ? err.message : String(err) };
+            callErr = err instanceof Error ? err.message : String(err);
+            result = { error: callErr };
           }
+          toolCalls.push(
+            formatToolCallTelemetry({
+              turn: turnCount,
+              name,
+              args,
+              result,
+              error: callErr || result?.error || null,
+              durationMs: Date.now() - tStart,
+            }),
+          );
           return { functionResponse: { name, response: result } };
         });
         contents.push({ role: 'user', parts: fnResponses });
+        if (turn + 1 === maxTurns) {
+          hitTurnLimit = true;
+          completedWithoutFinalText = true;
+        }
       }
     }
   } catch (err) {
     runtimeError = err instanceof Error ? err.message : String(err);
+    completedWithoutFinalText = true;
   }
 
   const durationMs = Date.now() - start;
   const infraError = isInfraErrorMessage(runtimeError);
-  let validation = { ok: false, reason: runtimeError, hallucinated: false };
+  const finalStatus = classifyFinalStatus({
+    runtimeError,
+    infraError,
+    completedWithoutFinalText,
+    hitTurnLimit,
+  });
+  const tokenUsage = usageTracker.snapshot();
+  const runDate = new Date().toISOString().slice(0, 10);
+
+  let v1Validation = { ok: false, reason: runtimeError !== 'none' ? runtimeError : finalStatus, hallucinated: false };
+  let validation = { ok: false, reason: runtimeError !== 'none' ? runtimeError : finalStatus, hallucinated: false };
   if (runtimeError === 'none') {
     try {
-      validation = await task.validate(runDir, finalText);
+      v1Validation = await task.validate(runDir, finalText);
+      validation = await runGraderByVersion(graderVersion, task.id, runDir, v1Validation);
     } catch (err) {
       validation = { ok: false, reason: `validator_error: ${err.message}`, hallucinated: false };
     }
   }
 
-  return {
+  const provenance = collectRunProvenance(path.resolve(HARNESS_ROOT, '..'));
+  const fullRecord = {
     taskId: task.id,
     split: task.split || 'dev',
     category: task.category,
     run: runIndex,
+    modelId: MODEL,
+    graderVersion,
+    date: runDate,
+    gitCommitSha: provenance.gitCommitSha,
+    promptHash: provenance.promptHash,
+    skillHashes: provenance.skillHashes,
+    dshVersion: provenance.dshVersion,
+    turnCount,
+    turnLimit: maxTurns,
+    finalStatus,
+    tokenUsage,
+    toolCalls,
     unassistedSuccess: Boolean(validation.ok),
     infraError,
     correctionNeeded: validation.ok ? 'none' : validation.reason,
     durationMs,
     hallucinationDetected: Boolean(validation.hallucinated),
     runtimeError,
+    v1: {
+      unassistedSuccess: Boolean(v1Validation.ok),
+      correctionNeeded: v1Validation.ok ? 'none' : v1Validation.reason,
+      hallucinationDetected: Boolean(v1Validation.hallucinated),
+    },
+  };
+  const telemetryPath = persistRunTelemetry(runDir, HARNESS_ROOT, fullRecord);
+
+  return {
+    ...fullRecord,
+    telemetryPath,
   };
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = {
     tasks: null,
     category: null,
@@ -416,6 +534,10 @@ function parseArgs(argv) {
     append: false,
     startRun: 1,
     skipReport: false,
+    maxTurns: Number(process.env.HARNESS_MAX_TURNS || DEFAULT_APP_MAX_TURNS),
+    grader: process.env.HARNESS_GRADER_VERSION || DEFAULT_GRADER_VERSION,
+    resultsFile: null,
+    runSubdir: null,
   };
   for (const a of argv) {
     if (a.startsWith('--tasks=')) opts.tasks = a.slice(8).split(',').filter(Boolean);
@@ -426,6 +548,10 @@ function parseArgs(argv) {
     else if (a.startsWith('--start-run=')) opts.startRun = Number(a.slice(12));
     else if (a === '--append') opts.append = true;
     else if (a === '--skip-report') opts.skipReport = true;
+    else if (a.startsWith('--max-turns=')) opts.maxTurns = Number(a.slice(12));
+    else if (a.startsWith('--grader=')) opts.grader = a.slice(9);
+    else if (a.startsWith('--results-file=')) opts.resultsFile = a.slice(15);
+    else if (a.startsWith('--run-subdir=')) opts.runSubdir = a.slice(13);
   }
   return opts;
 }
@@ -461,7 +587,10 @@ async function main() {
   if (opts.tasks) tasksToRun = tasksToRun.filter((t) => opts.tasks.includes(t.id));
   if (opts.category) tasksToRun = tasksToRun.filter((t) => t.category.toLowerCase() === opts.category.toLowerCase());
 
-  const runsJsonPath = path.join(RESULTS_DIR, 'runs.json');
+  const runsJsonPath = opts.resultsFile
+    ? path.resolve(opts.resultsFile)
+    : path.join(RESULTS_DIR, 'runs.json');
+  fs.mkdirSync(path.dirname(runsJsonPath), { recursive: true });
   const priorRuns = fs.existsSync(runsJsonPath) ? JSON.parse(fs.readFileSync(runsJsonPath, 'utf8')) : [];
   if (opts.failedOnly) {
     const flakyIds = selectFailedOrFlakyTaskIds(priorRuns);
@@ -471,34 +600,31 @@ async function main() {
 
   await checkQuota(tasksToRun);
 
-  let results = [];
-  if (opts.append && priorRuns.length > 0) {
-    results = priorRuns.map((r) => ({
-      ...r,
-      split: r.split || (String(r.taskId).startsWith('heldout-') ? 'heldout' : 'dev'),
-      infraError: typeof r.infraError === 'boolean' ? r.infraError : isInfraErrorMessage(r.runtimeError),
-    }));
-  }
+  // Canonical results/runs.json is strictly append-only: never drop prior runs.
+  const isCanonicalRunsFile = !opts.resultsFile;
+  let results = (isCanonicalRunsFile || opts.append) && priorRuns.length > 0
+    ? priorRuns.map((r) => ({
+        ...r,
+        split: r.split || (String(r.taskId).startsWith('heldout-') ? 'heldout' : 'dev'),
+        infraError: typeof r.infraError === 'boolean' ? r.infraError : isInfraErrorMessage(r.runtimeError),
+      }))
+    : [];
 
   for (const task of tasksToRun) {
-    if (opts.append && opts.startRun === 1) {
-      results = results.filter((r) => r.taskId !== task.id);
-    }
     for (let i = 0; i < opts.runs; i += 1) {
       const r = opts.startRun + i;
-      const res = await runSingleTask(task, r);
-      results = results.filter((x) => !(x.taskId === task.id && x.run === r));
+      const res = await runSingleTask(task, r, opts);
       results.push(res);
       console.log(
-        `[${res.taskId}#${r}] ok=${res.unassistedSuccess} infra=${res.infraError} ${res.durationMs}ms reason=${res.correctionNeeded}`,
+        `[${res.taskId}#${r}] commit=${res.gitCommitSha} status=${res.finalStatus} turns=${res.turnCount}/${res.turnLimit} tokens=${res.tokenUsage.totalTokens} ok=${res.unassistedSuccess} infra=${res.infraError} ${res.durationMs}ms reason=${res.correctionNeeded}`,
       );
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await new Promise((resolve) => setTimeout(resolve, 4200));
     }
     fs.writeFileSync(runsJsonPath, JSON.stringify(results, null, 2));
   }
 
-  if (!opts.skipReport) {
-    const summary = generateReport(results.filter((r) => (r.split || 'dev') === 'dev'));
+  if (!opts.skipReport && !opts.resultsFile) {
+    const summary = generateReport(results);
     const evalSummary = generateEvalReport(results);
     console.log('Reports written to', summary.outPath, 'and', evalSummary.outPath);
   }

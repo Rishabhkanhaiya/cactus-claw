@@ -77,8 +77,16 @@ afterEach(() => {
 test('ships always-enabled core skills and opt-in connector skills and excludes retired skills', () => {
   const root = path.resolve(__dirname, '../../../SKILLs');
   const config = JSON.parse(fs.readFileSync(path.join(root, 'skills.config.json'), 'utf8'));
-  const expectedCoreIds = Object.values(CoreSkillId).sort();
-  const connectorIds = ['baidu-drive', 'connector-dingtalk', 'connector-feishu', 'connector-github', 'connector-wecom', 'pkulaw'];
+  const expectedCoreIds = [
+    'excel-workbook',
+    'frontend-design',
+    'imap-smtp-email',
+    'lobsterai-image-processing',
+    'pptx-deck',
+    'skill-creator',
+    'web-search',
+  ];
+  const connectorIds = ['connector-github'];
   expect(Object.keys(config.defaults).sort()).toEqual([...expectedCoreIds, ...connectorIds].sort());
 
   for (const id of expectedCoreIds) {

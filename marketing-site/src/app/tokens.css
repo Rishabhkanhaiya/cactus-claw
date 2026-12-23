@@ -1,0 +1,23 @@
+:root {
+  /* Brand Palette (extracted from showcase visuals) */
+  --color-primary: #2F6FED;
+  --color-primary-hover: #2459C7;
+  --color-primary-soft: #EAF2FF;
+  --color-teal: #2CC5B4;
+  --color-mint-soft: #E6F8F4;
+
+  /* Neutrals */
+  --color-ink: #0F1B33;
+  --color-body: #44506A;
+  --color-muted: #7A869C;
+  --color-bg: #FFFFFF;
+  --color-bg-alt: #F5F8FD;
+  --color-border: #E3E9F3;
+
+  /* Highlight */
+  --color-amber: #F2B544;
+
+  /* Elevation & Radius */
+  --shadow-carousel: 0 20px 60px rgba(15, 27, 51, 0.08);
+  --shadow-card: 0 12px 36px rgba(15, 27, 51, 0.06);
+}

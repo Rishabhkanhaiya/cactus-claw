@@ -70,7 +70,7 @@ export function resolveRendererAuthGateState(
     }
 
     // Authenticated and TemporarilyUnavailable(hasCredentials) both set authIsLoggedIn = true.
-    if (input.authIsLoggedIn) {
+    if (input.authIsLoggedIn && !input.accessState.blocked) {
       return {
         isLoginRequired: true,
         mode: RendererAuthGateMode.Open,

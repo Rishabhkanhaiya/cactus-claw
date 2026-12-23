@@ -4,6 +4,7 @@ import {
   OPENROUTER_DECISIONS_ENDPOINT_PATH,
   resolveDecisionModelDiscoveryBaseUrl,
 } from '../../shared/decisionModel/endpoint';
+import { isDecisionModelRuntimeEnabled } from '../../shared/featureFlags';
 import {
   ModelDiscoveryErrorCode,
   ProviderDiscoveryProtocol,
@@ -31,6 +32,13 @@ export async function discoverDecisionModels(
   config: DecisionModelConfig,
   options: DiscoverProviderModelsOptions,
 ): Promise<ProviderModelDiscoveryResult> {
+  if (!isDecisionModelRuntimeEnabled()) {
+    return {
+      ok: false,
+      code: ModelDiscoveryErrorCode.InvalidBaseUrl,
+      message: 'The decision model feature is disabled in this build.',
+    };
+  }
   if (config.provider === DecisionModelProvider.Compatible && !isValidDecisionEndpoint(config.endpoint)) {
     return {
       ok: false,

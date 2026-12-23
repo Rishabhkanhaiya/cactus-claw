@@ -27,7 +27,10 @@ describe('home headline serif font bundle', () => {
     expect(sources.length).toBeGreaterThanOrEqual(2);
     for (const entry of sources) {
       expect(entry.license).toBe('OFL-1.1');
-      const fileBytes = fs.readFileSync(path.join(FONTS_DIR, entry.file));
+      const rawBytes = fs.readFileSync(path.join(FONTS_DIR, entry.file));
+      const fileBytes = entry.file.endsWith('.txt')
+        ? Buffer.from(rawBytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8')
+        : rawBytes;
       expect(fileBytes.length).toBe(entry.bytes);
       expect(sha256(fileBytes)).toBe(entry.sha256);
     }

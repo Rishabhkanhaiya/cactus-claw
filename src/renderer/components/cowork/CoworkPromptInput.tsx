@@ -60,6 +60,7 @@ import { buildPptOutlineSystemPrompt, shouldUsePptOutlinePrompt } from '../../..
 import { isManualContextWindowSession } from '../../../shared/providers/modelContextWindow';
 import { SkinPackKitId } from '../../../shared/skin/kit';
 import { getImConnectorChatChip } from '../../data/mcpRegistry';
+import { selectIsEnterpriseAccount } from '../../features/enterpriseAccount/selectors';
 import {
   type AttachmentIntakeError,
   discardStagedAttachment,
@@ -156,6 +157,7 @@ import { useImageEditSubmission } from '../artifacts/imageEditor/useImageEditSub
 import Modal from '../common/Modal';
 import { PromptFoldedTool, PromptSubmenuSide, resolvePromptSubmenuSide } from '../common/promptSubmenu';
 import AgentPickerPopover, { type AgentPickerOption } from '../experts/AgentPickerPopover';
+import { isPersonalChatCreditBlocked } from '../homeCreditsBadgeState';
 import EditIcon from '../icons/EditIcon';
 import GoalIcon from '../icons/GoalIcon';
 import MagicIcon from '../icons/MagicIcon';
@@ -657,6 +659,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const currentSession = useSelector((state: RootState) => state.cowork.currentSession);
     const auth = useSelector((state: RootState) => state.auth);
     const { isLoggedIn } = auth;
+    const isEnterpriseAccount = useSelector(selectIsEnterpriseAccount);
     const authQuota = useSelector((state: RootState) => state.auth.quota);
     const authOwnerAccountKey = useSelector((state: RootState) => state.auth.ownerAccountKey);
     const authAccountGeneration = useSelector((state: RootState) => state.auth.accountGeneration);
@@ -873,6 +876,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     agentSelectedModel,
     globalSelectedModel: currentAgentSelectedModel,
   });
+  const personalCreditsBlocked = isPersonalChatCreditBlocked(auth, isEnterpriseAccount, effectiveSelectedModel);
   const effectiveModelIsAvailable = useMemo(() => (
     !!effectiveSelectedModel
     && availableModels.some(model => isSameModelIdentity(model, effectiveSelectedModel))
@@ -1589,6 +1593,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       return;
     }
     let effectiveSubmitMethod = submitMethod;
+    if (personalCreditsBlocked) {
+      showToast(i18nService.t('coworkNoCreditsToSend'));
+      return;
+    }
     if (submitDisabled) {
       reportPromptControl('submit_blocked', {
         blockedReason: 'quota_exhausted',
@@ -2148,10 +2156,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       clearSubmittedDraft();
       resetGoalInput(false);
     }
-  }, [currentDraft, clearSubmittedDraft, onFollowUpBegin, steerInputActive, steerValue, isVoiceRecording, stopVoiceRecordingAndRecognize, goalInputActive, goalInputMode, resetGoalInput, isStreaming, canSteer, remoteManaged, disabled, submitDisabled, modelChangePending, onSubmit, onGoalCommand, onBtwCommand, currentSession, agents, currentAgentId, activeSkillIds, skills, activeKitIds, marketplaceKits, installedKits, showFolderSelector, workingDirectory, dispatch, draftKey, pendingSteers.length, resolveSubmitModelAccessPrompt, isLoggedIn, hasAccessibleUserModel, narrow, isPlanMode, planConfirmation, reportPromptControl, getPromptCapabilityAnalyticsParams, getPromptContextAnalyticsParams, getPromptInputSource, goal, sessionId, preparePromptPayload, modelSupportsImage, queuedMediaSelection, authOwnerAccountKey, authAccountGeneration, effectiveModelIsAvailable, modelSelectionRefreshPending, effectiveSelectedModel?.id, effectiveSelectedModel?.providerKey]);
+  }, [currentDraft, clearSubmittedDraft, onFollowUpBegin, steerInputActive, steerValue, isVoiceRecording, stopVoiceRecordingAndRecognize, goalInputActive, goalInputMode, resetGoalInput, isStreaming, canSteer, remoteManaged, disabled, submitDisabled, personalCreditsBlocked, modelChangePending, onSubmit, onGoalCommand, onBtwCommand, currentSession, agents, currentAgentId, activeSkillIds, skills, activeKitIds, marketplaceKits, installedKits, showFolderSelector, workingDirectory, dispatch, draftKey, pendingSteers.length, resolveSubmitModelAccessPrompt, isLoggedIn, hasAccessibleUserModel, narrow, isPlanMode, planConfirmation, reportPromptControl, getPromptCapabilityAnalyticsParams, getPromptContextAnalyticsParams, getPromptInputSource, goal, sessionId, preparePromptPayload, modelSupportsImage, queuedMediaSelection, authOwnerAccountKey, authAccountGeneration, effectiveModelIsAvailable, modelSelectionRefreshPending, effectiveSelectedModel?.id, effectiveSelectedModel?.providerKey]);
   handleSubmitRef.current = handleSubmit;
   useImageEditSubmission({ sessionId, onSubmit, isStreaming, modelSupportsImage,
-    blocked: disabled || submitDisabled || modelChangePending || remoteManaged || isVoiceRecording
+    blocked: disabled || submitDisabled || personalCreditsBlocked || modelChangePending || remoteManaged || isVoiceRecording
       || modelSelectionRefreshPending || !effectiveModelIsAvailable || !isLoggedIn,
     ownerAccountKey: authOwnerAccountKey, accountGeneration: authAccountGeneration,
     mediaSelection: queuedMediaSelection, queueLimit: COWORK_STEER_QUEUE_LIMIT });
@@ -2995,6 +3003,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
   }, [attachments, dispatch, draftKey, reportPromptControl, value]);
 
   const canSubmit = !disabled
+    && !personalCreditsBlocked
     && !submitDisabled
     && !isVoiceRecognizing
     && !modelChangePending
@@ -4136,6 +4145,11 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       {!isLarge && selectedTextSnippetPreview}
       {!isLarge && browserAnnotationPreview}
       {!isLarge && steerPreview}
+      {personalCreditsBlocked && (
+        <p role="status" className="px-4 pt-2 text-xs text-warning">
+          {i18nService.t('coworkNoCreditsToSend')}
+        </p>
+      )}
       {attachmentPermissionError && (
         <AttachmentPermissionBanner
           error={attachmentPermissionError}

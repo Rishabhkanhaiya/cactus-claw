@@ -196,10 +196,10 @@ describe('dshRuntimeAdapter helpers', () => {
       ],
     );
     expect(prefix).toContain('<previous_conversation_context>');
-    expect(prefix).toContain('[历史会话近期对话]');
+    expect(prefix).toContain('[Recent Conversation History]');
     expect(prefix).toContain('Ship v2 engine');
-    expect(prefix).toContain('用户: Hello OpenClaw');
-    expect(prefix).toContain('助手: Hi from legacy engine');
+    expect(prefix).toContain('User: Hello OpenClaw');
+    expect(prefix).toContain('Assistant: Hi from legacy engine');
   });
 
   test('preserves both capsule summary and newest turns when Lazy Context Bridge exceeds max chars', () => {
@@ -237,7 +237,7 @@ describe('dshRuntimeAdapter helpers', () => {
     // Capsule objective MUST survive.
     expect(prefix).toContain('CORE-OBJECTIVE-MARKER: Ship reliable context compaction');
     // Newest user/assistant turns MUST survive instead of being sliced off the end.
-    expect(prefix).toContain('[历史会话近期对话]');
+    expect(prefix).toContain('[Recent Conversation History]');
     expect(prefix).toContain('TURN-MARKER-8');
     expect(prefix).toContain('TURN-MARKER-7');
     // Oldest turns are dropped first to stay within budget.
@@ -1852,10 +1852,10 @@ describe('DshRuntimeAdapter', () => {
       ],
       legacyGoal,
     );
-    expect(prefix).toContain('[历史会话目标]');
+    expect(prefix).toContain('[Previous Session Goal]');
     expect(prefix).toContain('Complete release migration');
     expect(prefix).toContain('Waiting for QA sign-off');
-    expect(prefix).toContain('[历史任务清单/计划]');
+    expect(prefix).toContain('[Previous Task List / Plan]');
     expect(prefix).toContain('[completed] Fix /goal routing');
     expect(prefix).toContain('[in_progress] Verify E2E with real DSH');
   });
@@ -2114,6 +2114,18 @@ describe('DshRuntimeAdapter', () => {
     });
     expect(bindSessionContext).toHaveBeenNthCalledWith(2, expect.objectContaining({
       customSystemPrompt: '',
+    }));
+
+    await adapter.continueSession('cw-plan-sticky', 'hi', { systemPrompt: '' });
+    expect(bindSessionContext).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      customSystemPrompt: expect.stringContaining('Reply to this greeting briefly'),
+      skipTodoUpdates: true,
+    }));
+
+    await adapter.continueSession('cw-plan-sticky', 'List the steps for the next phase.', { systemPrompt: '' });
+    expect(bindSessionContext).toHaveBeenNthCalledWith(4, expect.objectContaining({
+      customSystemPrompt: '',
+      skipTodoUpdates: false,
     }));
   });
 

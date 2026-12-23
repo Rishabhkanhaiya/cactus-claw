@@ -77,6 +77,7 @@ export function buildIsolatedDshBaseEnv(params: {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(params.baseEnv ?? process.env)) {
     if (shouldStripDshInheritedEnvKey(key)) continue;
+    if (params.skipElectronRunAsNode && /^(?:ELECTRON_RUN_AS_NODE|NODE_OPTIONS|NODE_PATH)$/i.test(key)) continue;
     env[key] = value;
   }
 
@@ -189,7 +190,11 @@ export function prepareDshLaunchEntry(options: PrepareDshLaunchEntryOptions): Pr
     fs.mkdirSync(launcherDir, { recursive: true, mode: 0o700 });
     writeIfChanged(
       launcherPath,
-      buildDshLauncherSource(pathToFileURL(canonicalEntryPath).href, packageManager),
+      buildDshLauncherSource(
+        pathToFileURL(canonicalEntryPath).href,
+        packageManager,
+        resolveDshEgressPreloadFileUrl(),
+      ),
     );
     return {
       entryPath: launcherPath,
@@ -204,6 +209,22 @@ export function prepareDshLaunchEntry(options: PrepareDshLaunchEntryOptions): Pr
       pnpmEntry: null,
     };
   }
+}
+
+function resolveDshEgressPreloadFileUrl(): string | null {
+  const candidates = [
+    typeof process.resourcesPath === 'string'
+      ? path.join(process.resourcesPath, 'dsh-egress-preload.mjs')
+      : '',
+    path.resolve(__dirname, '../../../../resources/dsh-egress-preload.mjs'),
+    path.resolve(process.cwd(), 'resources/dsh-egress-preload.mjs'),
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return pathToFileURL(candidate).href;
+    }
+  }
+  return null;
 }
 
 export function resolveLobsterDshProfileDir(dshHomeDir: string): string {
@@ -325,7 +346,11 @@ export function ensureDshLauncher(options: EnsureDshLauncherOptions): string {
   fs.mkdirSync(path.dirname(launcherPath), { recursive: true });
   writeIfChanged(
     launcherPath,
-    buildDshLauncherSource(pathToFileURL(runtimeEntryPath).href, packageManager),
+    buildDshLauncherSource(
+      pathToFileURL(runtimeEntryPath).href,
+      packageManager,
+      resolveDshEgressPreloadFileUrl(),
+    ),
   );
   return launcherPath;
 }

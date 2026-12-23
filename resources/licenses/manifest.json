@@ -1,0 +1,70 @@
+{
+  "draftNotice": "DRAFT — FOR LEGAL REVIEW",
+  "generatedAt": "2026-12-23T17:00:23.264Z",
+  "appVersion": "2026.12.27",
+  "dshVersion": "0.2.2-rc.5",
+  "counts": {
+    "shipped": 969,
+    "total": 2833,
+    "desktopAppProd": 328,
+    "dshRuntime": 596,
+    "bundledSkills": 45,
+    "server": 193,
+    "web": 121
+  },
+  "licenseSummaryShipped": {
+    "MIT": 730,
+    "ISC": 94,
+    "Apache-2.0": 63,
+    "BSD-3-Clause": 29,
+    "BSD-2-Clause": 22,
+    "BlueOak-1.0.0": 12,
+    "0BSD": 4,
+    "UNKNOWN": 2,
+    "(BSD-2-Clause AND MIT)": 1,
+    "(MIT AND Zlib)": 1,
+    "(MIT OR CC0-1.0)": 1,
+    "(MIT OR EUPL-1.1+)": 1,
+    "(MIT OR GPL-3.0-or-later)": 1,
+    "Apache-2.0 AND LGPL-3.0-or-later": 1,
+    "Artistic-2.0": 1,
+    "BSD": 1,
+    "CC-BY-3.0": 1,
+    "CC0-1.0": 1,
+    "MIT-0": 1,
+    "MPL-2.0": 1,
+    "Python-2.0": 1
+  },
+  "replaceability": {
+    "lgplSharpLibvips": {
+      "license": "LGPL-3.0-or-later",
+      "unpackedSeparateFiles": true,
+      "unpackedLocation": "resources/app.asar.unpacked/dsh-runtime/node_modules/@img/",
+      "observedFiles": [
+        {
+          "path": "vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/libvips-42.dll",
+          "bytes": 19018240
+        },
+        {
+          "path": "vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/libvips-cpp-8.18.7.dll",
+          "bytes": 333312
+        },
+        {
+          "path": "vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64-0.35.5.node",
+          "bytes": 443904
+        },
+        {
+          "path": "vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/LICENSE",
+          "bytes": 10464
+        }
+      ]
+    },
+    "mplLibreOfficeKitWrapper": {
+      "license": "MPL-2.0 (wrapper) + MIT (frame-forwarding)",
+      "nativeLibreOfficeBundled": false,
+      "separateFiles": true,
+      "location": "dsh-runtime/node_modules/@deepseek-ai/libreoffice-kit/",
+      "observedFileCount": 54
+    }
+  }
+}

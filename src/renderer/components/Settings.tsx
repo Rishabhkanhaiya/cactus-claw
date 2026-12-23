@@ -15,7 +15,12 @@ import {
 } from '../../shared/browserWebAccess/constants';
 import { CoworkTempDirKind } from '../../shared/cowork/constants';
 import { DEFAULT_DESKTOP_COMPANION_PREFERENCES } from '../../shared/desktopCompanion/constants';
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../../shared/featureFlags';
+import {
+  ENABLE_DECISION_MODEL,
+  ENABLE_IM_CHANNELS,
+  ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC,
+  ENABLE_PLUGIN_MARKET,
+} from '../../shared/featureFlags';
 import {
   normalizeNotificationSettings,
   TaskCompletionNotificationMode,
@@ -34,7 +39,6 @@ import {
   resolveCodingPlanBaseUrl,
   resolveModelRuntimeProfile,
 } from '../../shared/providers';
-import { isUrlOnDomain } from '../../shared/url/hostname';
 import { defaultConfig, FontPreferences, getVisibleProviders, isCustomProvider, normalizeFontPreference, resolveArtifactAutoPreviewEnabled, ShortcutAction, type ShortcutConfig } from '../config';
 import { OPEN_SOURCE_ENTERPRISE_UI_KEY } from '../constants/openSource';
 import { useSkin } from '../providers/SkinProvider';
@@ -1825,9 +1829,7 @@ const Settings: React.FC<SettingsProps> = ({
                 ? 'zhipu'
                 : normalizedApiBaseUrl.includes('minimax')
                   ? 'minimax'
-                  : isUrlOnDomain(normalizedApiBaseUrl, 'openapi.youdao.com')
-                    ? 'youdaozhiyun'
-                    : normalizedApiBaseUrl.includes('dashscope')
+                  : normalizedApiBaseUrl.includes('dashscope')
                       ? 'qwen'
                       : normalizedApiBaseUrl.includes('stepfun')
                         ? 'stepfun'
@@ -4533,11 +4535,11 @@ const Settings: React.FC<SettingsProps> = ({
       case SettingsTabId.RemoteDevices:
         return <RemoteDeviceSettings onLogin={onShowLogin} loginAllowed={enterpriseConfig?.ui?.login !== 'hide'} />;
       case SettingsTabId.Experimental:
-        return (
+        return ENABLE_DECISION_MODEL ? (
           <div className="space-y-8">
             <DecisionModelExperimentalSettings onRegisterDirtyGuard={registerDirtyGuard} />
           </div>
-        );
+        ) : null;
       case SettingsTabId.General:
         return (
           <GeneralSettingsSection
@@ -5164,15 +5166,15 @@ const Settings: React.FC<SettingsProps> = ({
         );
 
       case 'im':
-        return (
+        return ENABLE_IM_CHANNELS ? (
           <IMSettings
             onRegisterDirtyGuard={registerDirtyGuard}
             requestNavigation={requestGuardedAction}
           />
-        );
+        ) : null;
 
       case 'plugins':
-        return <DshPluginEcosystemView />;
+        return ENABLE_PLUGIN_MARKET ? <DshPluginEcosystemView /> : null;
 
       case 'help':
         return (

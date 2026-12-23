@@ -1,162 +1,190 @@
-'use client';
+import Link from 'next/link';
+import { Check, Clock } from 'lucide-react';
+import { FaqAccordion, type FaqItem } from '@/components/FaqAccordion';
+import { PLANS_CONFIG } from '@/lib/plans';
 
-import { useState } from 'react';
-import { Minus } from 'lucide-react';
-import { CheckBadge } from '@/components/CheckBadge';
-import { SITE_CONFIG } from '@/lib/siteConfig';
-
-const TIERS = [
+const PRICING_FAQS: FaqItem[] = [
   {
-    name: 'Free / Trial',
-    monthly: 0,
-    annual: 0,
-    desc: 'Try the workspace and local skills.',
-    cta: 'Start Free',
-    highlight: false,
+    q: 'Is billing live yet?',
+    a: 'Self-serve checkout is unavailable. Contact us for current pricing or to discuss an upgrade.',
   },
   {
-    name: 'Pro',
-    monthly: 20,
-    annual: 16,
-    desc: 'For builders shipping daily with frontier models.',
-    cta: 'Sign Up for Pro',
-    highlight: true,
+    q: 'How do credits work?',
+    a: 'Every task uses credits based on the AI model and workload size. Your account enforces a monthly credit cap so requests stop cleanly at your limit with no surprise overages.',
   },
   {
-    name: 'Team',
-    monthly: 49,
-    annual: 39,
-    desc: 'Per-seat governance, higher quotas, and audit logs.',
-    cta: 'Sign Up for Team',
-    highlight: false,
+    q: 'When will top-up packs and Team seat management launch?',
+    a: 'Top-up credit packs, shared Team credit pools, seat management, and organization audit logs are coming soon and are not active yet.',
+  },
+  {
+    q: 'How do I start with an invite code?',
+    a: 'If you already have an invite code, visit the sign-up page to create your account and verify your email.',
   },
 ];
 
 const MATRIX = [
-  { label: 'Local workspace & skills', free: 'Included', pro: 'Included', team: 'Included' },
-  { label: 'Server-side AI proxy', free: 'Starter quota', pro: 'Full access', team: 'Priority + higher RPM' },
-  { label: 'Model allow-list', free: 'Standard models', pro: 'Frontier models', team: 'All approved models' },
-  { label: 'Hard monthly spend cap', free: 'Fixed trial cap', pro: 'Configurable', team: 'Per-seat + org cap' },
-  { label: 'Prompt content logging', free: 'Zero logging', pro: 'Zero logging', team: 'Zero logging' },
-  { label: 'Admin console & audit logs', free: false, pro: false, team: true },
+  { label: 'Windows desktop app', free: 'Included', pro: 'Included', team: 'Included', custom: 'Included' },
+  { label: 'Usage unit', free: 'Starter credits', pro: 'Monthly credits', team: 'Credits (contact us)', custom: 'Custom' },
+  { label: 'Hard monthly usage cap', free: 'Fixed starter cap', pro: 'Enforced', team: 'Enforced', custom: 'Custom' },
+  { label: 'Top-up credit packs', free: '—', pro: 'Coming soon', team: 'Coming soon', custom: 'Custom' },
+  { label: 'Seat management & shared pool', free: '—', pro: '—', team: 'Coming soon', custom: 'On request' },
+  { label: 'Organization audit logs', free: '—', pro: '—', team: 'Coming soon', custom: 'On request' },
 ];
 
 export function PricingClient() {
-  const [annual, setAnnual] = useState(false);
-
   return (
     <>
-      <section className="bg-[#FAFAF8] py-16">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#1E8E4F]">
-                Pricing
-              </p>
-              <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-[#14171A] sm:text-5xl">
-                Predictable plans with hard spend caps.
-              </h1>
-              <p className="mt-4 text-base text-[#5B6168]">
-                Self-serve checkout is{' '}
-                <span className="font-semibold text-[#C2592B]">Coming soon</span> — sign up to reserve your account.
-              </p>
-            </div>
-
-            <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-[#E7E9E4] bg-white p-1.5 shadow-xs">
-              <button
-                type="button"
-                onClick={() => setAnnual(false)}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  !annual ? 'bg-[#1E8E4F] text-white' : 'text-[#5B6168] hover:text-[#14171A]'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnnual(true)}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  annual ? 'bg-[#1E8E4F] text-white' : 'text-[#5B6168] hover:text-[#14171A]'
-                }`}
-              >
-                Annual
-                <span className="rounded-full bg-[#C2592B] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                  SAVE 20%
-                </span>
-              </button>
-            </div>
+      <section className="bg-gradient-to-b from-[#FFFFFF] to-[#F5F8FD] py-[56px] md:py-[96px]">
+        <div className="mx-auto max-w-[1320px] px-5 md:px-8">
+          <div className="mx-auto max-w-[60ch] text-center">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#2F6FED]">
+              Pricing
+            </p>
+            <h1 className="mt-3 text-[34px] font-bold leading-[1.12] tracking-[-0.02em] text-[#0F1B33] md:text-[48px]">
+              Plans for individuals and organizations
+            </h1>
+            <p className="mt-4 text-[18px] leading-[1.65] text-[#44506A]">
+              Compare the Windows app plans and usage limits. Contact us for pricing and upgrades while self-serve checkout is unavailable.
+            </p>
           </div>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {TIERS.map((tier) => {
-              const price = annual ? tier.annual : tier.monthly;
-              return (
-                <div
-                  key={tier.name}
-                  className={`flex flex-col rounded-2xl border bg-white p-8 shadow-[0_1px_3px_rgba(20,23,26,0.06)] transition-transform duration-150 hover:-translate-y-0.5 ${
-                    tier.highlight ? 'border-[#1E8E4F] ring-1 ring-[#1E8E4F]/20' : 'border-[#E7E9E4]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-xl font-bold text-[#14171A]">{tier.name}</h2>
-                    {tier.highlight && (
-                      <span className="rounded-full bg-[#1E8E4F]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1E8E4F]">
-                        Most Popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-sm text-[#5B6168]">{tier.desc}</p>
-                  <div className="mt-6 flex items-baseline gap-1">
-                    <span className="font-display text-4xl font-bold text-[#14171A]">${price}</span>
-                    <span className="text-sm text-[#5B6168]">
-                      {tier.name === 'Team' ? '/seat/mo' : '/mo'}
-                      {annual && price > 0 ? ' (billed annually — Coming soon)' : ''}
+          <div className="mt-12 grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {PLANS_CONFIG.plans.map((plan) => (
+              <article
+                key={plan.id}
+                className={`flex flex-col rounded-[24px] bg-white p-6 ${
+                  plan.highlight
+                    ? 'border-2 border-[#2F6FED] shadow-[0_8px_24px_rgba(47,111,237,0.12)]'
+                    : 'border border-[#E3E9F3] shadow-[0_8px_24px_rgba(15,27,51,0.05)]'
+                }`}
+              >
+                <div className="flex min-h-[30px] items-center justify-between gap-2">
+                  <h2 className="text-[20px] font-bold text-[#0F1B33]">{plan.name}</h2>
+                  {plan.highlight && (
+                    <span className="rounded-full bg-[#EAF2FF] px-2.5 py-0.5 text-[12px] font-semibold text-[#2F6FED]">
+                      Popular
                     </span>
-                  </div>
+                  )}
+                </div>
 
+                <p className="mt-3 min-h-[4.8em] text-[15px] leading-[1.6] text-[#44506A]">
+                  {plan.tagline}
+                </p>
+
+                <div className="mt-2 min-h-[82px]">
+                  <p className="text-[18px] font-bold leading-[1.3] text-[#0F1B33]">
+                    {plan.pricingDisplay}
+                  </p>
+                  <p className="mt-1 text-[13px] text-[#64748B]">{plan.billingCycleLabel}</p>
+                </div>
+
+                {plan.ctaHref.startsWith('/portal') ? (
                   <a
-                    href={SITE_CONFIG.portalUrl}
-                    className={`mt-8 flex h-11 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
-                      tier.highlight
-                        ? 'bg-[#1E8E4F] text-white hover:bg-[#17723F]'
-                        : 'border border-[#E7E9E4] bg-[#FAFAF8] text-[#14171A] hover:bg-[#F2F3EF]'
+                    href={plan.ctaHref}
+                    className={`mt-5 flex h-[48px] w-full items-center justify-center whitespace-nowrap rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6FED] focus-visible:ring-offset-2 ${
+                      plan.highlight
+                        ? 'bg-[#101419] text-white hover:bg-[#2b3540]'
+                        : 'border border-[#344353]/45 bg-white text-[#101419] hover:bg-[#f4f8ff]'
                     }`}
                   >
-                    {tier.cta}
+                    {plan.id === 'free' ? 'Get started' : plan.ctaLabel}
                   </a>
-                </div>
-              );
-            })}
+                ) : (
+                  <Link
+                    href={plan.ctaHref}
+                    className={`mt-5 flex h-[48px] w-full items-center justify-center whitespace-nowrap rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6FED] focus-visible:ring-offset-2 ${
+                      plan.highlight
+                        ? 'bg-[#101419] text-white hover:bg-[#2b3540]'
+                        : 'border border-[#344353]/45 bg-white text-[#101419] hover:bg-[#f4f8ff]'
+                    }`}
+                  >
+                    {plan.id === 'custom' ? 'Contact sales' : plan.ctaLabel}
+                  </Link>
+                )}
+
+                <hr className="my-6 border-t border-[#E3E9F3]" />
+
+                <ul className="space-y-3 text-[14px] text-[#44506A]">
+                  {plan.features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2CC5B4]" strokeWidth={2} aria-hidden="true" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                  {plan.comingSoonFeatures.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2.5 text-[#64748B]">
+                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#64748B]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{feat} (coming soon)</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="border-t border-[#E7E9E4] bg-white py-16">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6">
-          <h2 className="font-display text-2xl font-bold text-[#14171A]">Feature comparison</h2>
-          <div className="mt-6 overflow-x-auto rounded-xl border border-[#E7E9E4] bg-white shadow-[0_1px_3px_rgba(20,23,26,0.05)]">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+      {/* How Credits Work */}
+      <section className="border-t border-[#E3E9F3] bg-[#FFFFFF] py-[56px] md:py-[96px]">
+        <div className="mx-auto max-w-[1320px] px-5 md:px-8">
+          <div className="max-w-[60ch]">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#2F6FED]">
+              Usage &amp; Limits
+            </p>
+            <h2 className="mt-3 text-[26px] font-bold leading-[1.2] text-[#0F1B33] md:text-[36px]">
+              How credits work
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-4">
+            <div className="rounded-[12px] border border-[#E3E9F3] bg-[#F5F8FD] p-6">
+              <h3 className="text-[18px] font-semibold text-[#0F1B33]">What a credit is</h3>
+              <p className="mt-2 text-[15px] leading-[1.6] text-[#44506A]">
+                Credits measure the AI work used to complete your spreadsheets, decks, and research tasks.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[#E3E9F3] bg-[#F5F8FD] p-6">
+              <h3 className="text-[18px] font-semibold text-[#0F1B33]">When you hit the limit</h3>
+              <p className="mt-2 text-[15px] leading-[1.6] text-[#44506A]">
+                New AI tasks pause cleanly at your plan cap so you never run up unexpected charges.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[#E3E9F3] bg-[#F5F8FD] p-6">
+              <h3 className="text-[18px] font-semibold text-[#0F1B33]">Top-ups (coming soon)</h3>
+              <p className="mt-2 text-[15px] leading-[1.6] text-[#44506A]">
+                Optional credit top-up packs will be available once self-serve billing opens.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-[#E3E9F3] bg-[#F5F8FD] p-6">
+              <h3 className="text-[18px] font-semibold text-[#0F1B33]">Reset &amp; expiry</h3>
+              <p className="mt-2 text-[15px] leading-[1.6] text-[#44506A]">
+                Monthly plan allowances reset each billing cycle. Final credit amounts will be confirmed before billing opens.
+              </p>
+            </div>
+          </div>
+
+          <h2 className="mt-16 text-[26px] font-bold leading-[1.2] text-[#0F1B33] md:text-[36px]">
+            Plan comparison
+          </h2>
+          <div className="mt-8 overflow-x-auto rounded-[12px] border border-[#E3E9F3] bg-[#FFFFFF] shadow-[0_8px_24px_rgba(15,27,51,0.05)]">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[15px]">
               <thead>
-                <tr className="border-b border-[#E7E9E4] bg-[#F2F3EF] text-xs uppercase tracking-wider text-[#5B6168]">
-                  <th className="px-5 py-4">Feature</th>
-                  <th className="px-5 py-4">Free / Trial</th>
-                  <th className="px-5 py-4 text-[#1E8E4F]">Pro</th>
-                  <th className="px-5 py-4 text-[#C2592B]">Team</th>
+                <tr className="border-b border-[#E3E9F3] bg-[#F5F8FD] text-[13px] font-semibold uppercase tracking-[0.06em] text-[#44506A]">
+                  <th className="px-6 py-4">Feature</th>
+                  <th className="px-6 py-4">Free Trial</th>
+                  <th className="px-6 py-4 text-[#2F6FED]">Pro</th>
+                  <th className="px-6 py-4">Team</th>
+                  <th className="px-6 py-4">Custom</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E9E4]">
+              <tbody className="divide-y divide-[#E3E9F3]">
                 {MATRIX.map((row) => (
-                  <tr key={row.label} className="hover:bg-[#FAFAF8]">
-                    <td className="px-5 py-4 font-medium text-[#14171A]">{row.label}</td>
-                    {[row.free, row.pro, row.team].map((val, idx) => (
-                      <td key={idx} className="px-5 py-4 text-[#5B6168]">
-                        {typeof val === 'boolean' ? (
-                          val ? <CheckBadge /> : <Minus className="h-4 w-4 text-[#5B6168]" />
-                        ) : (
-                          val
-                        )}
-                      </td>
-                    ))}
+                  <tr key={row.label} className="hover:bg-[#F5F8FD]/60">
+                    <td className="px-6 py-4 font-semibold text-[#0F1B33]">{row.label}</td>
+                    <td className="px-6 py-4 text-[#44506A]">{row.free}</td>
+                    <td className="px-6 py-4 text-[#44506A]">{row.pro}</td>
+                    <td className="px-6 py-4 text-[#44506A]">{row.team}</td>
+                    <td className="px-6 py-4 text-[#44506A]">{row.custom}</td>
                   </tr>
                 ))}
               </tbody>
@@ -164,6 +192,8 @@ export function PricingClient() {
           </div>
         </div>
       </section>
+
+      <FaqAccordion items={PRICING_FAQS} heading="Pricing and billing questions" />
     </>
   );
 }

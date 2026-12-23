@@ -135,7 +135,7 @@ describe('pluginViewModel', () => {
       'https://reg.internal/',
     );
 
-    expect(formatRegistryDisplayName(NPMMIRROR_REGISTRY, identityT)).toBe('dshPluginsRegistryNpmMirror');
+    expect(formatRegistryDisplayName(NPMMIRROR_REGISTRY, identityT)).toBe('dshPluginsRegistryDefault');
     expect(formatRegistryDisplayName(OFFICIAL_NPM_REGISTRY, identityT)).toBe('dshPluginsRegistryOfficial');
     expect(formatRegistryDisplayName('https://npm.corp.example/repo', identityT)).toBe('npm.corp.example');
     expect(formatRegistryDisplayName(null, identityT)).toBe('dshPluginsRegistryDefault');

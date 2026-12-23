@@ -99,7 +99,7 @@ function materialize(work: ProjectionWork): { revision: number; sourceSeq: numbe
     })();
     source.close(); budget();
     target.exec('CREATE TABLE projection_original_state AS SELECT * FROM remote_state');
-    setLanguage(work.annotationLanguage || 'zh');
+    setLanguage(work.annotationLanguage || 'en');
     const store = new RemoteStore(target, { deferredProjection: true, restoreRuns: false });
     store.configureDetachedProjection({ ...work, taskCreditsSourceVersion: String(Math.max(1, revision)) });
     for (const row of target.prepare("SELECT object_key,revision,record_json FROM remote_object_state WHERE session_id=? AND object_key NOT LIKE 'question:%'").all(work.sessionId) as Iterable<{ object_key: string; revision: number; record_json: string }>) {

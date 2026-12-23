@@ -187,7 +187,7 @@ interface ClientEstimateUsagePart {
 
 interface ClientEstimateConfig {
   credits: number;
-  discountLabel?: string;
+  discountLabel?: { zh: string; en: string };
   inputImageCount: number;
   outputImageCount: number;
   usageParts: ClientEstimateUsagePart[];
@@ -196,7 +196,7 @@ interface ClientEstimateConfig {
 const CLIENT_ESTIMATE_CONFIGS: Record<string, ClientEstimateConfig> = {
   [GPT_IMAGE_2_MODEL_ID]: {
     credits: 30,
-    discountLabel: '6折',
+    discountLabel: { zh: '6折', en: '40% off' },
     inputImageCount: 1,
     outputImageCount: 1,
     usageParts: [
@@ -442,11 +442,14 @@ const getModelPriceLabel = (model: MediaModel): string | null => {
   }
   const unitCredits = toFiniteNumber(model.unitCredits);
   if (!unitCredits || unitCredits <= 0) return null;
-  return `x${formatCreditAmount(unitCredits)} ${i18nService.t('authCreditsUnit')}/${model.unitLabel || '张'}`;
+  const defaultUnit = i18nService.getLanguage() === 'zh' ? '张' : 'image';
+  return `x${formatCreditAmount(unitCredits)} ${i18nService.t('authCreditsUnit')}/${model.unitLabel || defaultUnit}`;
 };
 
 const getModelDiscountLabel = (model: MediaModel): string | null => {
-  return getClientEstimateConfig(model)?.discountLabel ?? null;
+  const label = getClientEstimateConfig(model)?.discountLabel;
+  if (!label) return null;
+  return i18nService.getLanguage() === 'zh' ? label.zh : label.en;
 };
 
 const normalizeModelDescription = (description?: string): string | undefined => {

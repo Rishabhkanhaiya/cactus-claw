@@ -7,7 +7,10 @@ node_modules
 dist
 dist-electron
 .DS_Store
-.env 
+.env
+server/.env
+harness/.env
+infra/.env
 .claude/
 __pycache__/
 .codebuddy/
@@ -74,3 +77,13 @@ logs/
 harness/runs/
 harness/runs_ablation/
 harness/runs_eval_v2/
+
+# Next.js and Vercel build outputs
+**/.next/
+marketing-site/.next/
+marketing-site/out/
+vercel-public/
+vercel-admin-public/
+.vercel/
+.vercel
+.env*

@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-cactus}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password_change_me}
       POSTGRES_DB: ${POSTGRES_DB:-cactus_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,6 +22,8 @@ services:
     restart: unless-stopped
     user: redis
     command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_dev_data:/data
     healthcheck:

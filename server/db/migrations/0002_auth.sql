@@ -1,6 +1,6 @@
 -- Step C: Multi-tenant authentication, sessions, OAuth, verification, and PKCE codes
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE cactusclaw.users (
   id UUID PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT,
@@ -10,18 +10,18 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS oauth_accounts (
+CREATE TABLE cactusclaw.oauth_accounts (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   provider TEXT NOT NULL,
   provider_user_id TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (provider, provider_user_id)
 );
 
-CREATE TABLE IF NOT EXISTS sessions (
+CREATE TABLE cactusclaw.sessions (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   refresh_token_hash TEXT NOT NULL UNIQUE,
   device_name TEXT NOT NULL DEFAULT 'Desktop',
   user_agent TEXT NOT NULL DEFAULT '',
@@ -32,11 +32,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+CREATE INDEX idx_sessions_user_id ON cactusclaw.sessions(user_id);
 
-CREATE TABLE IF NOT EXISTS verification_tokens (
+CREATE TABLE cactusclaw.verification_tokens (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   purpose TEXT NOT NULL,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TIMESTAMPTZ NOT NULL,
@@ -44,9 +44,9 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS pkce_codes (
+CREATE TABLE cactusclaw.pkce_codes (
   code_hash TEXT PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   code_challenge TEXT NOT NULL,
   redirect_uri TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,

@@ -268,6 +268,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     usesServerQuota: homeModelUsesServerQuota,
     quotaReason: homeQuotaReason,
     blockingQuotaReason: blockingHomeQuotaReason,
+    personalCreditsBlocked,
     thinkingLevel: currentAgentThinkingLevel,
   } = useHomeStartContext();
 
@@ -451,6 +452,10 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     titleInput: string = buildSessionTitleInput(prompt),
     stagedAttachments?: CoworkStagedAttachmentInput[],
   ): Promise<boolean | void> => {
+    if (personalCreditsBlocked) {
+      window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('coworkNoCreditsToSend') }));
+      return false;
+    }
     console.log('[CoworkView] handleStartSession: imageAttachments diagnosis', {
       hasImageAttachments: !!imageAttachments,
       count: imageAttachments?.length ?? 0,

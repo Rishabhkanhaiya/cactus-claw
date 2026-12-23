@@ -1,13 +1,13 @@
-const rawDomain = (process.env.NEXT_PUBLIC_BRAND_DOMAIN || 'vibeguard.treliotech.com').trim();
+const rawDomain = (process.env.NEXT_PUBLIC_BRAND_DOMAIN || 'cactusclaw.example').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || `https://${rawDomain}`).trim().replace(/\/+$/, '');
 
 export const SITE_CONFIG = {
   brandName: 'CactusClaw',
   domain: rawDomain,
-  portalUrl: (process.env.NEXT_PUBLIC_PORTAL_URL || `https://app.${rawDomain}/portal`).trim(),
+  siteUrl: rawSiteUrl,
   apiBaseUrl: (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/\/+$/, ''),
-  docsUrl: (process.env.NEXT_PUBLIC_DOCS_URL || `https://docs.${rawDomain}`).trim(),
-  statusUrl: (process.env.NEXT_PUBLIC_STATUS_URL || `https://status.${rawDomain}`).trim(),
-  supportEmail: `support@${rawDomain}`,
+  docsUrl: '/docs',
+  contactUrl: '/contact',
   social: {
     github: 'https://github.com/Rishabhkanhaiya/cactus-claw',
   },

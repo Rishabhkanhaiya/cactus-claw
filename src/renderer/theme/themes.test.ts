@@ -36,8 +36,8 @@ describe('theme tokens and generated CSS', () => {
 
   test('generated themes.css matches generateAllThemesCSS(allThemes)', () => {
     const cssPath = resolve(__dirname, 'css', 'themes.css');
-    const diskCSS = readFileSync(cssPath, 'utf-8');
-    expect(diskCSS).toBe(generateAllThemesCSS(allThemes));
+    const diskCSS = readFileSync(cssPath, 'utf-8').replace(/\r\n/g, '\n');
+    expect(diskCSS).toBe(generateAllThemesCSS(allThemes).replace(/\r\n/g, '\n'));
   });
 
   test('tailwind plugin emits bare var() for opaque theme colors and color-mix() only for fractional opacity modifiers', async () => {

@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../../../shared/featureFlags';
+import {
+  ENABLE_DECISION_MODEL,
+  ENABLE_IM_CHANNELS,
+  ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC,
+  ENABLE_PLUGIN_MARKET,
+} from '../../../shared/featureFlags';
 import {
   filterVisibleSettingsTabs,
   normalizeSettingsTab,
@@ -27,11 +32,11 @@ describe('settings tab normalization', () => {
       SettingsTabId.CoworkMemory,
       ...(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC ? [SettingsTabId.RemoteDevices] : []),
       SettingsTabId.BrowserWebAccess,
-      SettingsTabId.Im,
+      ...(ENABLE_IM_CHANNELS ? [SettingsTabId.Im] : []),
       SettingsTabId.Email,
-      SettingsTabId.Plugins,
+      ...(ENABLE_PLUGIN_MARKET ? [SettingsTabId.Plugins] : []),
       SettingsTabId.DataPrivacy,
-      SettingsTabId.Experimental,
+      ...(ENABLE_DECISION_MODEL ? [SettingsTabId.Experimental] : []),
       SettingsTabId.Help,
       SettingsTabId.About,
     ];
@@ -75,8 +80,8 @@ describe('settings sidebar tab order', () => {
       SettingsTabId.BrowserWebAccess,
       SettingsTabId.CoworkMemory,
       SettingsTabId.Email,
-      SettingsTabId.Plugins,
-      SettingsTabId.Experimental,
+      ...(ENABLE_PLUGIN_MARKET ? [SettingsTabId.Plugins] : []),
+      ...(ENABLE_DECISION_MODEL ? [SettingsTabId.Experimental] : []),
       SettingsTabId.Shortcuts,
       SettingsTabId.Help,
       SettingsTabId.About,
@@ -86,8 +91,10 @@ describe('settings sidebar tab order', () => {
   test('shows remote devices tab unless hidden by enterprise ui', () => {
     const enabledTabs = filterVisibleSettingsTabs(tabsByKey);
     expect(enabledTabs.map((tab) => tab.key)).toContain(SettingsTabId.RemoteDevices);
-    expect(enabledTabs.findIndex((tab) => tab.key === SettingsTabId.RemoteDevices))
-      .toBe(enabledTabs.findIndex((tab) => tab.key === SettingsTabId.Im) + 1);
+    if (ENABLE_IM_CHANNELS) {
+      expect(enabledTabs.findIndex((tab) => tab.key === SettingsTabId.RemoteDevices))
+        .toBe(enabledTabs.findIndex((tab) => tab.key === SettingsTabId.Im) + 1);
+    }
 
     const hiddenByEnterprise = filterVisibleSettingsTabs(
       tabsByKey,

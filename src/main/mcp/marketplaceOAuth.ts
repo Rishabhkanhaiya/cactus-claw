@@ -91,7 +91,7 @@ export async function runMarketplaceLogin(options: LoginOptions): Promise<void> 
         signal.throwIfAborted();
         if (!getAccessToken()) throw new Error('CANCELLED');
         if (githubFlow) {
-          if (!result.accessToken) throw new Error('GitHub 授权未完成，请重新连接');
+          if (!result.accessToken) throw new Error('GitHub authorization was not completed. Please reconnect.');
           const now = Date.now();
           oauthManager.saveToken({
             serverId,

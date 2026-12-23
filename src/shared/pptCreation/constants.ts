@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand';
 import { ModelPresetId, parseModelPresetId } from '../modelPresets/constants';
 import { defaultCoverStyle, PptCover, type PptCoverRecipe } from './cover';
 
@@ -41,11 +42,12 @@ export const emptyPptCatalog = (): PptCatalog => ({
   schemaVersion: 1, version: 'unconfigured', enabled: false, expertPresetId: 'powerpoint-deck-builder',
   recommendedModelPreset: ModelPresetId.Balanced, examples: [], templates: [],
 });
-const CDN_HOSTS = new Set<string>(
-  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+const CDN_HOSTS = new Set<string>([
+  BRAND.domain,
+  ...(typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
     ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
-    : [],
-);
+    : []),
+]);
 export function isPptAssetUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {

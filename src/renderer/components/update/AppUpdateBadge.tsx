@@ -28,11 +28,13 @@ const AppUpdateBadge: React.FC<AppUpdateBadgeProps> = ({ updateState, onClick })
       ? i18nService.t('updateErrorPill')
       : i18nService.t('updateAvailablePill');
 
-  const tone = isError
-    ? 'border-destructive/30 hover:border-destructive/45'
-    : 'border-border hover:border-border-input';
+  const tone = isReady
+    ? 'border-amber-500/70 bg-amber-400 text-slate-950 font-semibold shadow-sm hover:bg-amber-300'
+    : isError
+      ? 'border-destructive/30 bg-surface/90 text-foreground hover:border-destructive/45'
+      : 'border-border bg-surface/90 text-foreground hover:border-border-input hover:bg-surface-raised';
   const dotTone = isReady
-    ? 'bg-emerald-500 ring-emerald-500/15'
+    ? 'bg-slate-950 ring-slate-950/15'
     : isError
       ? 'bg-destructive ring-destructive/15'
       : 'bg-primary ring-primary/15';
@@ -41,7 +43,7 @@ const AppUpdateBadge: React.FC<AppUpdateBadgeProps> = ({ updateState, onClick })
     <button
       type="button"
       onClick={onClick}
-      className={`non-draggable inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface/90 pl-2 pr-2.5 text-[length:var(--lobster-text-sidebarMeta)] font-medium text-foreground shadow-subtle transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${tone}`}
+      className={`non-draggable inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border pl-2 pr-2.5 text-[length:var(--lobster-text-sidebarMeta)] font-medium shadow-subtle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${tone}`}
       title={`${label} v${latestVersion}`}
       aria-label={`${label} v${latestVersion}`}
     >
@@ -50,7 +52,11 @@ const AppUpdateBadge: React.FC<AppUpdateBadgeProps> = ({ updateState, onClick })
         aria-hidden="true"
       />
       <span>{label}</span>
-      {!isError && <span className="font-normal tabular-nums text-muted">v{latestVersion}</span>}
+      {isReady ? (
+        <span aria-hidden="true" className="font-semibold">→</span>
+      ) : (
+        !isError && <span className="font-normal tabular-nums text-muted">v{latestVersion}</span>
+      )}
     </button>
   );
 };

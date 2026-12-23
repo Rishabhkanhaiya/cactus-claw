@@ -70,7 +70,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: osaMatch[1],
-      reason: `禁止通过 AppleScript 启动桌面办公软件「${osaMatch[1]}」预览或转换文档。请使用无头脚本（如 PPT 使用 preview_html.js，Word/Excel 使用代码重开校验或可用的 soffice --headless），若无无头渲染工具则跳过视觉转图并直接交付文件链接。`,
+      reason: `Do not launch desktop Office app "${osaMatch[1]}" via AppleScript to preview or convert documents. Use headless scripts (e.g. preview_html.js for PPT, code reopen checks or soffice --headless for Word/Excel), or deliver the file link directly if no headless renderer is available.`,
     };
   }
 
@@ -79,7 +79,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: openMatch[1],
-      reason: `禁止使用 open -a 启动桌面办公软件「${openMatch[1]}」。请勿通过桌面 GUI 预览或检查文档；向用户交付文件时直接提供 Markdown 链接 [文件名](file:///绝对路径) 即可。`,
+      reason: `Do not use open -a to launch desktop Office app "${openMatch[1]}". Do not preview or inspect documents via desktop GUI; provide a Markdown link [filename](file:///absolute/path) directly when delivering files.`,
     };
   }
 
@@ -88,7 +88,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: 'open',
-      reason: `禁止使用 open 直接打开办公文档（.${openFileMatch[1]}），会弹出桌面办公软件窗口。请勿通过桌面 GUI 预览或检查文档；向用户交付文件时直接提供 Markdown 链接 [文件名](file:///绝对路径) 即可。`,
+      reason: `Do not use open directly on Office document (.${openFileMatch[1]}), which pops up a desktop Office window. Do not preview or inspect documents via desktop GUI; provide a Markdown link [filename](file:///absolute/path) directly.`,
     };
   }
 
@@ -97,7 +97,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: directBinMatch[1],
-      reason: `禁止直接执行桌面办公软件「${directBinMatch[1]}」的可执行文件（会弹出桌面窗口）。请改用无头命令行校验或直接交付。`,
+      reason: `Do not execute desktop Office binary "${directBinMatch[1]}" directly (pops up a desktop window). Use headless CLI verification or deliver the file link directly.`,
     };
   }
 
@@ -106,7 +106,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: winStartMatch[1],
-      reason: `禁止启动桌面办公软件「${winStartMatch[1]}」预览或校验文档，请使用无头校验或直接提供文件链接。`,
+      reason: `Do not launch desktop Office app "${winStartMatch[1]}" to preview or verify documents. Use headless verification or provide the file link directly.`,
     };
   }
 
@@ -115,7 +115,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: invokeItemMatch[1],
-      reason: `禁止使用 ${invokeItemMatch[1]} 直接打开办公文档（.${invokeItemMatch[2]}），会弹出桌面办公软件窗口。请勿通过桌面 GUI 预览或检查文档；向用户交付文件时直接提供 Markdown 链接 [文件名](file:///绝对路径) 即可。`,
+      reason: `Do not use ${invokeItemMatch[1]} to open Office document (.${invokeItemMatch[2]}), which pops up a desktop Office window. Do not preview or inspect documents via desktop GUI; provide a Markdown link [filename](file:///absolute/path) directly.`,
     };
   }
 
@@ -124,7 +124,7 @@ export function detectDisallowedOfficeGuiLaunch(command: string): DisallowedOffi
     return {
       matched: true,
       app: sofficeMatch[1],
-      reason: '调用 soffice / libreoffice 时必须携带 --headless 参数，禁止以桌面 GUI 模式启动。',
+      reason: 'When invoking soffice / libreoffice, --headless is required; desktop GUI mode is not allowed.',
     };
   }
 

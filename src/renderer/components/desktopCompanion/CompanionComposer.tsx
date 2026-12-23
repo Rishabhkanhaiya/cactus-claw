@@ -214,6 +214,10 @@ export default function CompanionComposer() {
     _titleInput?: string,
     stagedAttachments?: import('../../../shared/attachments/types').CoworkStagedAttachmentInput[],
   ): Promise<boolean> => {
+    if (start.personalCreditsBlocked) {
+      showToast(t('coworkNoCreditsToSend'));
+      return false;
+    }
     if (submittingRef.current) return false;
     submittingRef.current = true;
     const finish = beginCompanionTask(CompanionAnalyticsSource.Panel);

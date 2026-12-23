@@ -7,7 +7,9 @@ const asar = require('@electron/asar');
 const { FuseState, FuseV1Options, FuseVersion, flipFuses, getCurrentFuseWire } = require('@electron/fuses');
 
 const EXPECTED_FUSES = {
-  [FuseV1Options.RunAsNode]: FuseState.DISABLE,
+  // CactusClaw spawns DSH, Office/Browser/ComputerUse MCP servers, and skills
+  // via process.execPath with ELECTRON_RUN_AS_NODE=1.
+  [FuseV1Options.RunAsNode]: FuseState.ENABLE,
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: FuseState.DISABLE,
   [FuseV1Options.EnableNodeCliInspectArguments]: FuseState.DISABLE,
   [FuseV1Options.OnlyLoadAppFromAsar]: FuseState.ENABLE,
@@ -95,7 +97,7 @@ async function applyCactusFuses(context) {
 
   await flipFuses(binaryPath, {
     version: FuseVersion.V1,
-    [FuseV1Options.RunAsNode]: false,
+    [FuseV1Options.RunAsNode]: true,
     [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
     [FuseV1Options.EnableNodeCliInspectArguments]: false,
     [FuseV1Options.OnlyLoadAppFromAsar]: true,

@@ -99,17 +99,17 @@ function makeTestPptx(filePath: string, slides: string[]): void {
 
 describe('officeArtifactVerifier', () => {
   it('matches normalized numeric tokens without substring false positives', () => {
-    expect(textContainsRequiredValue('Month-1 MRR was $53,520.00.', 53520)).toBe(true);
-    expect(textContainsRequiredValue('Total revenue: 153520 USD', 53520)).toBe(false);
-    expect(textContainsRequiredValue('Count: 148 items', 48)).toBe(false);
-    expect(textContainsRequiredValue('Count: 48 items', 48)).toBe(true);
+    expect(textContainsRequiredValue('Quarter-1 ARR was $84,190.00.', 84190)).toBe(true);
+    expect(textContainsRequiredValue('Total revenue: 184190 USD', 84190)).toBe(false);
+    expect(textContainsRequiredValue('Count: 173 items', 73)).toBe(false);
+    expect(textContainsRequiredValue('Count: 73 items', 73)).toBe(true);
   });
 
   it('verifies a valid pptx deck with exact slide count, sections, and source values', () => {
-    const deckPath = path.join(tmpRoot, 'qbr.pptx');
+    const deckPath = path.join(tmpRoot, 'summary.pptx');
     makeTestPptx(deckPath, [
-      'Quarterly Business Review Executive Summary',
-      'Revenue Breakdown: Month-1 MRR $53,520 and Retention 94.5%',
+      'Quarterly Review Executive Summary',
+      'Revenue Breakdown: Quarter-1 ARR $84,190 and Retention 94.5%',
       'Next Steps and Action Plan',
     ]);
 
@@ -118,7 +118,7 @@ describe('officeArtifactVerifier', () => {
       expectedSlideCount: 3,
       requiredSections: ['Executive Summary', 'Next Steps'],
       requiredValues: [
-        { label: 'Month-1 MRR', value: 53520, location: 2, source: 'metrics.csv' },
+        { label: 'Quarter-1 ARR', value: 84190, location: 2, source: 'metrics.csv' },
         { label: 'Retention', value: '94.5%', location: 2 },
       ],
     });
@@ -129,25 +129,25 @@ describe('officeArtifactVerifier', () => {
   });
 
   it('fails when slide count or required source figure is wrong', () => {
-    const deckPath = path.join(tmpRoot, 'sop.pptx');
+    const deckPath = path.join(tmpRoot, 'briefing.pptx');
     makeTestPptx(deckPath, [
       'Cover Slide',
       'Step 1',
       'Step 2',
       'Step 3',
       'Step 4',
-      'Summary: $53.5K',
+      'Summary: $84.2K',
     ]);
 
     const report = verifyArtifactFromDisk({
       expectedPath: deckPath,
       expectedSlideCount: 5,
-      requiredValues: [{ label: 'Exact MRR', value: 53520 }],
+      requiredValues: [{ label: 'Exact ARR', value: 84190 }],
     });
 
     expect(report.ok).toBe(false);
     expect(report.failures.some((f) => f.includes('slide_count'))).toBe(true);
-    expect(report.failures.some((f) => f.includes('value:Exact MRR'))).toBe(true);
+    expect(report.failures.some((f) => f.includes('value:Exact ARR'))).toBe(true);
   });
 
   it('reports missing and corrupted files cleanly', () => {

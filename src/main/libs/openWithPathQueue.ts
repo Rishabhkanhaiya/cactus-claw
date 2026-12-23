@@ -24,6 +24,7 @@ interface OpenWithArgvOptions {
    */
   appPath?: string;
   isExistingPath: (filePath: string) => boolean;
+  internalRoots?: readonly string[];
 }
 
 export interface OpenWithArgvEntry {
@@ -57,17 +58,18 @@ function positionalArgs(argv: string[]): string[] {
  */
 export function findBundledPathArg(argv: string[], options: BundledPathArgOptions): string | null {
   const pathApi = options.pathApi ?? path;
-  const isInside = (root: string, target: string): boolean => {
-    const relative = pathApi.relative(root, target);
-    return relative !== ''
-      && relative !== '..'
-      && !relative.startsWith(`..${pathApi.sep}`)
-      && !pathApi.isAbsolute(relative);
-  };
   return positionalArgs(argv).find((arg) => {
     const target = pathApi.resolve(options.cwd, arg);
-    return options.bundledRoots.some(root => isInside(root, target));
+    return options.bundledRoots.some(root => isInside(root, target, pathApi));
   }) ?? null;
+}
+
+function isInside(root: string, target: string, pathApi: path.PlatformPath): boolean {
+  const relative = pathApi.relative(root, target);
+  return relative !== ''
+    && relative !== '..'
+    && !relative.startsWith(`..${pathApi.sep}`)
+    && !pathApi.isAbsolute(relative);
 }
 
 /**
@@ -81,6 +83,7 @@ export function collectOpenWithArgv(argv: string[], options: OpenWithArgvOptions
     .map(arg => ({ arg, path: path.win32.resolve(options.cwd, arg) }))
     // path.win32.relative compares case-insensitively, as Windows paths are.
     .filter(entry => !appPath || path.win32.relative(appPath, entry.path) !== '')
+    .filter(entry => !options.internalRoots?.some(root => isInside(root, entry.path, path.win32)))
     .filter(entry => options.isExistingPath(entry.path));
 }
 

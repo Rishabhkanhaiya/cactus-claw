@@ -10,6 +10,7 @@
 
 import { createHash, randomBytes } from 'crypto';
 
+import { BRAND } from '../../brand';
 import { NeteaseMailAuth } from '../../shared/neteaseMail/constants';
 import { MailRefreshError, refreshMailCredential } from './neteaseMail/refresh';
 
@@ -338,7 +339,7 @@ export class McpOAuthManager {
           params: {
             protocolVersion: '2025-03-26',
             capabilities: {},
-            clientInfo: { name: 'LobsterAI', version: '1.0.0' },
+            clientInfo: { name: BRAND.name, version: '1.0.0' },
           },
         }),
       });
@@ -481,7 +482,7 @@ export class McpOAuthManager {
     signal?: AbortSignal;
   }): Promise<McpOAuthClientCredentials> {
     const payload: Record<string, unknown> = {
-      client_name: options.clientName ?? 'LobsterAI',
+      client_name: options.clientName ?? BRAND.name,
       redirect_uris: [options.redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],

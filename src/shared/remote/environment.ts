@@ -5,12 +5,8 @@ export const RemoteEnvironment = {
 export type RemoteEnvironment = typeof RemoteEnvironment[keyof typeof RemoteEnvironment];
 
 const legacyEnvironments: Record<RemoteEnvironment, readonly string[]> = {
-  [RemoteEnvironment.Production]: ['https://lobsterai-server.youdao.com'],
-  [RemoteEnvironment.Test]: [
-    'https://lobsterai-server.inner.youdao.com',
-    'https://lobsterai-server-dev.inner.youdao.com',
-    'https://lobsterai-server-test.youdao.com',
-  ],
+  [RemoteEnvironment.Production]: [],
+  [RemoteEnvironment.Test]: [],
 };
 
 function normalizeLegacyUrl(value: string): string {

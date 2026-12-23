@@ -235,15 +235,76 @@ describe('STEP G commercial readiness routes', () => {
         appVersion: '1.0.0',
         platform: 'win32',
         errorName: 'NetworkError',
-        errorMessage: 'Auth failed with Bearer abc.def.ghi and key sk-ant-secretkey123456',
+        errorMessage: 'Auth failed with Bearer abc.def.ghi and key sk-ant-secretkey123456 for alice@secret.test at C:\\Users\\Alice\\app.log and /Users/bob/app.log and /home/carol/app.log',
       },
     });
     assert.equal(validRes.statusCode, 201);
     assert.equal(store.errorReports.length, 1);
     assert.ok(!store.errorReports[0].errorMessage.includes('abc.def.ghi'));
     assert.ok(!store.errorReports[0].errorMessage.includes('sk-ant-secretkey123456'));
+    assert.ok(!store.errorReports[0].errorMessage.includes('alice@secret.test'));
+    assert.ok(!store.errorReports[0].errorMessage.includes('Alice'));
+    assert.ok(!store.errorReports[0].errorMessage.includes('bob'));
+    assert.ok(!store.errorReports[0].errorMessage.includes('carol'));
     assert.ok(store.errorReports[0].errorMessage.includes('Bearer [REDACTED]'));
     assert.ok(store.errorReports[0].errorMessage.includes('[REDACTED_KEY]'));
+    assert.ok(store.errorReports[0].errorMessage.includes('[REDACTED_EMAIL]'));
+    assert.ok(store.errorReports[0].errorMessage.includes('[USER_HOME]'));
+
+    await app.close();
+  });
+
+  it('serves /api/user/profile, /api/user/quota, /api/user/profile-summary, /api/models/available, and /api/models/pricing-catalog', async () => {
+    const app = Fastify();
+    const store = new MemoryAccountStore();
+    await registerAccountRoutes(app, {
+      store,
+      sessionSecret: SESSION_SECRET,
+      checkRedis: async () => undefined,
+      modelCatalog: [
+        { id: 'test-free-model', provider: 'openai', displayName: 'Test Free', inputMicrosPer1M: 100_000, outputMicrosPer1M: 200_000, plans: ['free', 'pro'] },
+        { id: 'test-pro-model', provider: 'anthropic', displayName: 'Test Pro', inputMicrosPer1M: 3_000_000, outputMicrosPer1M: 15_000_000, plans: ['pro'] },
+      ],
+    });
+
+    const token = await signAccessToken(
+      { sub: '33333333-3333-4333-8333-333333333333', sid: 'sess-2', email: 'user@cactusclaw.test', role: 'member' },
+      SESSION_SECRET,
+    );
+    const unauth = await app.inject({ method: 'GET', url: '/api/user/quota' });
+    assert.equal(unauth.statusCode, 401);
+
+    const quotaRes = await app.inject({
+      method: 'GET',
+      url: '/api/user/quota',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(quotaRes.statusCode, 200);
+    assert.equal(quotaRes.json().code, 0);
+    assert.equal(quotaRes.json().data.plan, 'pro');
+
+    const summaryRes = await app.inject({
+      method: 'GET',
+      url: '/api/user/profile-summary',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(summaryRes.statusCode, 200);
+    assert.equal(summaryRes.json().data.user.email, 'user@cactusclaw.test');
+    assert.equal(summaryRes.json().data.quota.planId, 'pro');
+
+    const availRes = await app.inject({
+      method: 'GET',
+      url: '/api/models/available',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(availRes.statusCode, 200);
+    assert.equal(availRes.json().data.length, 2);
+    assert.equal(availRes.json().data[1].apiFormat, 'anthropic');
+    assert.equal(availRes.json().data[1].accessible, true);
+
+    const pricingRes = await app.inject({ method: 'GET', url: '/api/models/pricing-catalog' });
+    assert.equal(pricingRes.statusCode, 200);
+    assert.equal(pricingRes.json().data.textModels.length, 2);
 
     await app.close();
   });

@@ -1906,4 +1906,65 @@ describe('registerDshHostHandlers live HMR Typert RPC path', () => {
       skills: [],
     });
   });
+
+  test('blocks plugin market, inspect, install, version check, and update in release builds', async () => {
+    const prevFlag = (globalThis as { __CACTUS_ENABLE_PLUGIN_MARKET__?: boolean }).__CACTUS_ENABLE_PLUGIN_MARKET__;
+    const prevRelease = (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+    (globalThis as { __CACTUS_ENABLE_PLUGIN_MARKET__?: boolean }).__CACTUS_ENABLE_PLUGIN_MARKET__ = false;
+    (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = true;
+    try {
+      const inspectPluginSpec = vi.fn();
+      const installPluginBundle = vi.fn();
+      const getPluginRegistries = vi.fn();
+      const listPluginVersions = vi.fn();
+      const updatePluginBundle = vi.fn();
+      const manager = {
+        isReady: () => true,
+        getStatus: () => ({ profileDir: '/tmp/profile', dshHomeDir: '/tmp/dsh', phase: 'ready' }),
+        getAuthenticatedWebUrl: () => 'http://127.0.0.1:43210/?token=test',
+        getClient: () => ({
+          inspectPluginSpec,
+          installPluginBundle,
+          getPluginRegistries,
+          listPluginVersions,
+          updatePluginBundle,
+        }),
+      };
+      registerDshHostHandlers({
+        getHostManager: () => manager as never,
+        getRuntimeDir: () => '/runtime',
+        getExecutablePath: () => process.execPath,
+      });
+
+      expect(await registeredHandlers.get(DshHostIpc.OpenEcosystemView)!({})).toMatchObject({ ok: false });
+      expect(await registeredHandlers.get(DshHostIpc.GetPluginRegistries)!({})).toEqual({
+        ok: true,
+        registry: null,
+        fallbackRegistries: [],
+        resolved: null,
+        fastest: null,
+      });
+      expect(await registeredHandlers.get(DshHostIpc.InspectPlugin)!({}, { spec: '@acme/demo' })).toMatchObject({ ok: false });
+      expect(await registeredHandlers.get(DshHostIpc.InstallPlugin)!({}, { spec: '@acme/demo' })).toMatchObject({ ok: false });
+      expect(await registeredHandlers.get(DshHostIpc.CheckPluginVersions)!({}, '@acme/demo')).toMatchObject({ ok: false });
+      expect(await registeredHandlers.get(DshHostIpc.UpdatePlugin)!({}, { name: '@acme/demo', version: '1.0.0' })).toMatchObject({ ok: false });
+
+      expect(inspectPluginSpec).not.toHaveBeenCalled();
+      expect(installPluginBundle).not.toHaveBeenCalled();
+      expect(getPluginRegistries).not.toHaveBeenCalled();
+      expect(listPluginVersions).not.toHaveBeenCalled();
+      expect(updatePluginBundle).not.toHaveBeenCalled();
+    } finally {
+      if (prevFlag === undefined) {
+        delete (globalThis as { __CACTUS_ENABLE_PLUGIN_MARKET__?: boolean }).__CACTUS_ENABLE_PLUGIN_MARKET__;
+      } else {
+        (globalThis as { __CACTUS_ENABLE_PLUGIN_MARKET__?: boolean }).__CACTUS_ENABLE_PLUGIN_MARKET__ = prevFlag;
+      }
+      if (prevRelease === undefined) {
+        delete (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+      } else {
+        (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = prevRelease;
+      }
+    }
+  });
 });

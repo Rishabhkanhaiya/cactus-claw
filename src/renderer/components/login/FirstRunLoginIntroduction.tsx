@@ -80,7 +80,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
   };
 
   const continueAsGuest = async () => {
-    if (!onContinueAsGuest || continuing) return;
+    if (forced || !onContinueAsGuest || continuing) return;
     setContinuing(true);
     setContinueFailed(false);
     try {
@@ -125,14 +125,14 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
       {session ? (
         <div className="login-first-run-panel">
           <BrowserLoginWaitPanel session={session} onRetry={start} onCancel={cancel} />
-          {onContinueAsGuest && (
+          {!forced && onContinueAsGuest && (
             <button
               type="button"
               className="login-first-run-text mt-2"
               disabled={continuing}
               onClick={() => { void continueAsGuest(); }}
             >
-              {continuing ? t('loading') : 'Enter as Admin (Local Mode)'}
+              {t(continuing ? 'loading' : 'firstRunGuestContinue')}
             </button>
           )}
         </div>
@@ -178,14 +178,14 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
           </div>
           <div className="login-first-run-actions">
             <button type="button" className="login-first-run-primary" onClick={start}>{t('firstRunLoginStart')}</button>
-            {onContinueAsGuest && (
+            {!forced && onContinueAsGuest && (
               <button
                 type="button"
                 className="login-first-run-secondary"
                 disabled={continuing}
                 onClick={() => { void continueAsGuest(); }}
               >
-                {continuing ? t('loading') : 'Enter as Admin (Local Mode)'}
+                {t(continuing ? 'loading' : 'firstRunGuestContinue')}
               </button>
             )}
             <p className="login-first-run-note text-center">{t('firstRunBrowserHandoffHint')}</p>

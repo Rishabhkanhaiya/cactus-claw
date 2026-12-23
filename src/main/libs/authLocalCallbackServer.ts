@@ -2,6 +2,9 @@ import crypto from 'crypto';
 import http from 'http';
 import type { AddressInfo } from 'net';
 
+import { BRAND } from '../../brand';
+import { getServerApiBaseUrl } from './endpoints';
+
 const AUTH_CALLBACK_PATH = '/auth/callback';
 const AUTH_LOCAL_CALLBACK_HOST = '127.0.0.1';
 const AUTH_LOCAL_CALLBACK_TIMEOUT_MS = 5 * 60 * 1000;
@@ -46,13 +49,13 @@ const renderCallbackHtmlWithRedirect = (
     ? `<script>setTimeout(function(){ window.location.replace(${JSON.stringify(redirectUrl)}); }, 900);</script>`
     : '';
   const redirectHint = redirectUrl
-    ? '<p class="hint">页面将自动返回 LobsterAI 登录页。</p>'
+    ? '<p class="hint">You will be redirected to the CactusClaw sign-in page automatically.</p>'
     : '';
   const redirectAction = redirectUrl
-    ? `<a class="action" href="${escapeHtml(redirectUrl)}">立即返回</a>`
+    ? `<a class="action" href="${escapeHtml(redirectUrl)}">Return now</a>`
     : '';
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>LobsterAI 登录</title>
+<html lang="en-US"><head><meta charset="utf-8"><title>CactusClaw Sign In</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f7f7f4; color: #14120b; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
   .card { background: #fff; border: 1px solid rgba(20,18,11,.08); border-radius: 10px; padding: 30px 34px; max-width: 420px; box-shadow: 0 18px 50px rgba(20,18,11,.08); }
@@ -61,7 +64,7 @@ const renderCallbackHtmlWithRedirect = (
   .hint { margin-top: 8px; color: #999; }
   .action { display: inline-flex; margin-top: 18px; color: #f26522; font-size: 14px; text-decoration: none; }
 </style></head>
-<body><div class="card"><h1>${success ? '登录成功' : '登录失败'}</h1><p>${escapeHtml(message)}</p>${redirectHint}${redirectAction}</div>${safeRedirectScript}</body></html>`;
+<body><div class="card"><h1>${success ? 'Sign-in successful' : 'Sign-in failed'}</h1><p>${escapeHtml(message)}</p>${redirectHint}${redirectAction}</div>${safeRedirectScript}</body></html>`;
 };
 
 const sendHtml = (
@@ -132,9 +135,18 @@ function resolveSafeReturnTo(value: string | null): string | null {
   try {
     const url = new URL(value);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    const isYoudaoHost = url.hostname.endsWith('.youdao.com') || url.hostname === 'youdao.com';
-    const isLoopbackHost = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
-    if (!isYoudaoHost && !isLoopbackHost) return null;
+    const host = url.hostname.toLowerCase();
+    const isLoopbackHost = host === '127.0.0.1' || host === 'localhost';
+    const brandDomain = BRAND.domain.trim().toLowerCase();
+    const isBrandHost = Boolean(brandDomain) && (host === brandDomain || host.endsWith(`.${brandDomain}`));
+    let isServerHost = false;
+    try {
+      const serverHost = new URL(getServerApiBaseUrl()).hostname.toLowerCase();
+      isServerHost = host === serverHost;
+    } catch {
+      isServerHost = false;
+    }
+    if (!isBrandHost && !isServerHost && !isLoopbackHost) return null;
     return url.toString();
   } catch {
     return null;
@@ -179,7 +191,7 @@ async function createAuthLocalCallback(
 
   server.on('request', (req, res) => {
     if (req.method !== 'GET') {
-      sendHtml(res, 405, false, '登录回调请求方法不支持，请返回 LobsterAI 后重试。');
+      sendHtml(res, 405, false, 'Unsupported sign-in callback request method. Please return to CactusClaw and try again.');
       return;
     }
 
@@ -196,14 +208,14 @@ async function createAuthLocalCallback(
 
     if (!code) {
       console.warn('[AuthLocalCallback] callback was rejected because the auth code was missing');
-      sendHtml(res, 400, false, '登录回调缺少授权码，请返回 LobsterAI 后重试。');
+      sendHtml(res, 400, false, 'Missing authorization code in sign-in callback. Please return to CactusClaw and try again.');
       void callback.close();
       return;
     }
 
     if (returnedState !== state) {
       console.warn('[AuthLocalCallback] callback was rejected because the state did not match');
-      sendHtml(res, 400, false, '登录状态校验失败，请返回 LobsterAI 后重试。');
+      sendHtml(res, 400, false, 'Sign-in state verification failed. Please return to CactusClaw and try again.');
       void callback.close();
       return;
     }
@@ -215,12 +227,12 @@ async function createAuthLocalCallback(
         res,
         200,
         true,
-        '登录已完成，正在返回 LobsterAI 登录页。',
+        'Sign-in complete. Returning to CactusClaw.',
         returnTo,
       );
     } catch (error) {
       console.error('[AuthLocalCallback] failed to deliver auth code:', error);
-      sendHtml(res, 500, false, '登录回调处理失败，请返回 LobsterAI 后重试。');
+      sendHtml(res, 500, false, 'Failed to process sign-in callback. Please return to CactusClaw and try again.');
     } finally {
       void callback.close();
     }

@@ -7,6 +7,7 @@ import {
   JEV_LATEST_MODEL,
 } from '../../shared/decisionModel/constants';
 import { isValidDecisionEndpoint } from '../../shared/decisionModel/endpoint';
+import { isDecisionModelRuntimeEnabled } from '../../shared/featureFlags';
 
 export { isValidDecisionEndpoint };
 
@@ -140,7 +141,7 @@ export function isDecisionModelConfigured(config: DecisionModelConfig): boolean 
 }
 
 export function isDecisionModelActive(config: DecisionModelConfig): boolean {
-  return config.enabled && isDecisionModelConfigured(config);
+  return isDecisionModelRuntimeEnabled() && config.enabled && isDecisionModelConfigured(config);
 }
 
 export function toDecisionModelConfigView(config: DecisionModelConfig): DecisionModelConfigView {

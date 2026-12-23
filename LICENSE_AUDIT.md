@@ -1,219 +1,70 @@
-# License Audit
+# Whole-App Open-Source License Inventory & Audit (`LICENSE_AUDIT.md`)
 
-Baseline commit: `129c2f0e83e9bdc46fb06c1f61e492a113a9c9d8` (`baseline-upstream`)
+> **STATUS: DRAFT — FOR LEGAL REVIEW ONLY.** Generated directly from `resources/licenses/manifest.json` and `resources/licenses/sbom.json` (`scripts/generate-license-bundle.cjs`). Have legal counsel review before commercial release.
 
-## 1. Pinned Agent Runtimes
+## 1. Scope & Totals
+- **App Version**: `2026.12.11`
+- **Embedded DSH Runtime**: `@deepseek-ai/dsh@0.2.2-rc.5` (pinned, MIT)
+- **Bundled Package Manager**: `pnpm@11.28.5` (pinned, MIT)
+- **Machine-Readable SBOM**: [`resources/licenses/sbom.json`](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/resources/licenses/sbom.json) (CycloneDX 1.5, shipped in installer)
+- **Packaged Notices**: [`resources/licenses/THIRD_PARTY_LICENSES.txt`](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/resources/licenses/THIRD_PARTY_LICENSES.txt), [`THIRD_PARTY_LICENSES.md`](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/THIRD_PARTY_LICENSES.md), and [`NOTICE.md`](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/NOTICE.md) (displayed in **Settings -> About -> Open Source Licenses**)
+- **License Preservation**: `electron-builder.json` no longer strips `LICENSE`, `LICENSE.md`, `LICENSE.txt`, or `NOTICE` files from the app, DSH runtime, or bundled skills.
 
-| Component | Package / Source | Pinned Version | License | Decision |
-|---|---|---|---|---|
-| OpenClaw | `openclaw` (`resources/openclaw-bootstrap/manifest.json`) | `2026.2.23` | `MIT` | Keep |
-| DeepSeek Harness (DSH) | `@deepseek-ai/dsh` (`package.json` -> `dsh`) | `0.2.2-rc.5` | `MIT` | Keep |
-| Host & Channel Bundles | `dsh-bundles/lobsterai-host`, `dsh-bundles/lobsterai-channels` | `1.0.0` | MIT (repo root) | Keep (channels trimmed in Phase 4) |
+| Surface | Resolved Components | Shipped in Desktop Installer? |
+|---|---:|---|
+| Desktop App (`package-lock.json`, prod) | 328 | Yes (`app.asar`) |
+| Embedded DSH Runtime (`vendor/dsh-runtime/current/node_modules`) | 596 | Yes (`app.asar` + `app.asar.unpacked`) |
+| Bundled Skills (`SKILLs/imap-smtp-email`) | 0 (installed at `npm run build:skills`) | Yes (`resources/SKILLs`) |
+| **Total Shipped Desktop + Runtime** | **924** | **Yes** |
+| Backend Server (`server/package-lock.json`) | 193 | Server-side only (not distributed to end users) |
+| Customer Web Portal (`web/package-lock.json`) | 121 | Server/web hosted |
+| Desktop Dev Dependencies (`package-lock.json`, dev) | 1,550 | No (build/test only) |
+| **Total Repository Components in SBOM** | **2,788** | — |
 
----
+## 2. Shipped Desktop + DSH Runtime License Breakdown (924 Components)
 
-## 2. Flagged Non-Permissive / Dual / Unknown Dependencies
+| SPDX License Expression | Count | Commercial Risk / Action |
+|---|---:|---|
+| `MIT` | 696 | Permissive — preserve copyright & license notices (preserved in build + `THIRD_PARTY_LICENSES.txt`). |
+| `ISC` | 92 | Permissive — preserve notices. |
+| `Apache-2.0` | 63 | Permissive — preserve notices & `NOTICE` files. |
+| `BSD-3-Clause` | 29 | Permissive — preserve notices. |
+| `BSD-2-Clause` | 17 | Permissive — preserve notices. |
+| `BlueOak-1.0.0` | 12 | Permissive — preserve notices. |
+| `0BSD` | 4 | Permissive. |
+| `(BSD-2-Clause AND MIT)` | 1 | Permissive. |
+| `(MIT AND Zlib)` | 1 | Permissive. |
+| `(MIT OR CC0-1.0)` | 1 | Permissive (select MIT or CC0). |
+| `Artistic-2.0` | 1 | Permissive / weak reciprocal; preserve notice. |
+| `CC-BY-3.0` | 1 | Attribution required — preserved in notices. |
+| `CC0-1.0` | 1 | Public domain dedication. |
+| `Python-2.0` | 1 | Permissive — preserve notice. |
+| `(MIT OR GPL-3.0-or-later)` (`jszip@3.10.2`) | 1 | Dual-licensed — CactusClaw elects **MIT**. |
+| `Apache-2.0 AND LGPL-3.0-or-later` (`@img/sharp-win32-x64@0.35.5`) | 1 | **Weak copyleft (LGPLv3)** — see Section 3 below. |
+| `MPL-2.0` (`@deepseek-ai/libreoffice-kit@0.2.3`) | 1 | **File-level copyleft (MPL-2.0)** — see Section 4 below. |
+| `UNKNOWN` (`qrcode-terminal@0.12.0`) | 1 | Upstream package is Apache-2.0 (missing SPDX field in `package.json`); confirm removal or verify notice with counsel (IM channels using QR terminals are stripped from release builds). |
 
-### Direct Dependencies Flagged
-| Package | Scope | Version | License | Risk & Decision |
-|---|---|---|---|---|
-| `dompurify` | `devDependencies` | `3.4.17` | `(MPL-2.0 OR Apache-2.0)` | **Keep (Elect Apache-2.0)**: Permissive under Apache-2.0 option. |
-| `jszip` | `devDependencies` | `3.10.2` | `(MIT OR GPL-3.0-or-later)` | **Keep (Elect MIT)**: Permissive under MIT option. |
+**Pure GPL / AGPL / SSPL shipped components**: **0**.
 
-### Transitive Dependencies Flagged (from `package-lock.json`, 1,798 total packages)
-| Package | Version | License | Risk & Decision |
-|---|---|---|---|
-| `khroma` | `2.1.0` | `UNKNOWN` | **Review / Verify**: Check upstream repo license before commercial release (likely MIT). |
-| `qrcode-terminal` (nested under `npm`) | `0.12.0` | `UNKNOWN` | **Keep / Dev-only**: Nested inside `npm`; verify if bundled in production `app.asar`. |
-| `spawn-command` | `0.0.2` | `UNKNOWN` | **Review / Verify**: Check upstream repo license (typically MIT). |
-| 12 transitive packages | various | `MPL-2.0` | **Keep**: Weak file-level copyleft; compliant if unmodified. |
-| 1 transitive package | various | `EPL-2.0` | **Keep**: Weak copyleft; compliant if unmodified. |
+## 3. LGPL-3.0-or-later Compliance Report: `@img/sharp` / `libvips` (Draft)
+- **Package**: `@img/sharp-win32-x64@0.35.5` (and target equivalent on macOS), inside `vendor/dsh-runtime/current/node_modules/@img/`.
+- **Are binaries separate, replaceable files?** **Yes.** `electron-builder.json` explicitly unpacks `dsh-runtime/node_modules/@img/**` into `resources/app.asar.unpacked/dsh-runtime/node_modules/@img/` rather than statically linking libvips into the Electron executable.
+- **Verified files on disk (`win-x64`)**:
+  - `vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/libvips-42.dll` (19,018,240 bytes)
+  - `vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/libvips-cpp-8.18.7.dll` (333,312 bytes)
+  - `vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/lib/sharp-win32-x64-0.35.5.node` (443,904 bytes)
+  - `vendor/dsh-runtime/current/node_modules/@img/sharp-win32-x64/LICENSE` (10,464 bytes — preserved)
+- **Draft obligations & counsel review items**:
+  1. Ship LGPLv3 notice + upstream source URLs (`libvips` and `sharp`) in `THIRD_PARTY_LICENSES.txt`, `NOTICE.md`, and the About screen (done in draft).
+  2. Keep `@img/**` unpacked in `app.asar.unpacked` so the shared libraries remain replaceable on disk (verified).
+  3. **Counsel check**: Review interaction between LGPLv3 Section 4(d) library replaceability and OS-level code signing (macOS Hardened Runtime / library validation & Windows Authenticode) before commercial release.
 
----
+## 4. MPL-2.0 Compliance Report: `@deepseek-ai/libreoffice-kit` Wrapper (Draft)
+- **Package**: `@deepseek-ai/libreoffice-kit@0.2.3` inside `vendor/dsh-runtime/current/node_modules/@deepseek-ai/libreoffice-kit/`.
+- **Native LibreOffice binaries bundled?** **No.** `scripts/build-dsh-runtime.cjs` prunes `@deepseek-ai/libreoffice-kit-win32-x64`, `@deepseek-ai/libreoffice-kit-wasm`, and macOS native variants (verified in `runtime-build-info.json` and `dsh:upgrade-check`).
+- **Are files separate, replaceable files?** **Yes** — 54 separate JS/notice files remain under `dsh-runtime/node_modules/@deepseek-ai/libreoffice-kit/` (including original `NOTICE` and MIT `frame-forwarding/LICENSE`), with **zero CactusClaw modifications** to MPL-2.0 files.
+- **Draft obligations**: Preserve original `NOTICE` / `LICENSE` files (done), state MPL-2.0 coverage and upstream source URL in `THIRD_PARTY_LICENSES.txt` / `NOTICE.md` / About screen (done in draft). If CactusClaw ever modifies an MPL-2.0 file in this wrapper, publish the modified file under MPL-2.0.
 
-## 3. All Direct Dependencies (152 total)
-
-| Package | Scope | Requested | Resolved | License | Status |
-|---|---|---|---|---|---|
-| `@modelcontextprotocol/sdk` | dependencies | `^1.27.1` | `1.32.2` | `MIT` | OK |
-| `better-sqlite3` | dependencies | `^13.0.3` | `13.1.1` | `MIT` | OK |
-| `bufferutil` | dependencies | `^4.1.0` | `4.2.0` | `MIT` | OK |
-| `cheerio` | dependencies | `^1.2.0` | `1.2.0` | `MIT` | OK |
-| `koffi` | dependencies | `^3.3.2` | `3.3.7` | `MIT` | OK |
-| `npm` | dependencies | `^11.11.0` | `11.21.2` | `Artistic-2.0` | OK |
-| `playwright-core` | dependencies | `1.65.1` | `1.65.1` | `Apache-2.0` | OK |
-| `pptx-preview` | dependencies | `^1.0.7` | `1.0.7` | `ISC` | OK |
-| `protobufjs` | dependencies | `^7.2.6` | `7.6.6` | `BSD-3-Clause` | OK |
-| `react` | dependencies | `^18.2.0` | `18.3.1` | `MIT` | OK |
-| `react-dom` | dependencies | `^18.2.0` | `18.3.1` | `MIT` | OK |
-| `selection-hook` | dependencies | `2.1.2` | `2.1.2` | `MIT` | OK |
-| `utf-8-validate` | dependencies | `^6.0.6` | `6.0.6` | `MIT` | OK |
-| `zod` | dependencies | `^4.3.6` | `4.6.7` | `MIT` | OK |
-| `@codemirror/commands` | devDependencies | `^6.10.3` | `6.11.1` | `MIT` | OK |
-| `@codemirror/lang-css` | devDependencies | `^6.3.1` | `6.3.1` | `MIT` | OK |
-| `@codemirror/lang-html` | devDependencies | `^6.4.11` | `6.4.12` | `MIT` | OK |
-| `@codemirror/lang-javascript` | devDependencies | `^6.2.5` | `6.2.5` | `MIT` | OK |
-| `@codemirror/lang-json` | devDependencies | `^6.0.2` | `6.0.2` | `MIT` | OK |
-| `@codemirror/lang-markdown` | devDependencies | `^6.5.0` | `6.5.2` | `MIT` | OK |
-| `@codemirror/lang-xml` | devDependencies | `^6.1.0` | `6.1.0` | `MIT` | OK |
-| `@codemirror/language` | devDependencies | `^6.12.3` | `6.13.1` | `MIT` | OK |
-| `@codemirror/language-data` | devDependencies | `^6.5.2` | `6.5.2` | `MIT` | OK |
-| `@codemirror/merge` | devDependencies | `^6.12.1` | `6.12.3` | `MIT` | OK |
-| `@codemirror/search` | devDependencies | `^6.7.0` | `6.7.2` | `MIT` | OK |
-| `@codemirror/state` | devDependencies | `^6.6.0` | `6.7.6` | `MIT` | OK |
-| `@codemirror/theme-one-dark` | devDependencies | `^6.1.3` | `6.1.3` | `MIT` | OK |
-| `@codemirror/view` | devDependencies | `^6.42.1` | `6.43.15` | `MIT` | OK |
-| `@commitlint/cli` | devDependencies | `^20.5.0` | `20.5.3` | `MIT` | OK |
-| `@commitlint/config-conventional` | devDependencies | `^20.5.0` | `20.5.3` | `MIT` | OK |
-| `@dnd-kit/core` | devDependencies | `^6.3.1` | `6.3.1` | `MIT` | OK |
-| `@dnd-kit/sortable` | devDependencies | `^10.0.0` | `10.0.0` | `MIT` | OK |
-| `@docx-editor.dev/core` | devDependencies | `2.22.0` | `2.22.0` | `Apache-2.0` | OK |
-| `@docx-editor.dev/i18n` | devDependencies | `2.22.0` | `2.22.0` | `Apache-2.0` | OK |
-| `@heroicons/react` | devDependencies | `^2.1.1` | `2.2.0` | `MIT` | OK |
-| `@larksuiteoapi/node-sdk` | devDependencies | `^1.58.0` | `1.76.0` | `MIT` | OK |
-| `@lezer/common` | devDependencies | `^1.5.2` | `1.5.5` | `MIT` | OK |
-| `@lezer/highlight` | devDependencies | `^1.2.3` | `1.2.5` | `MIT` | OK |
-| `@lezer/markdown` | devDependencies | `^1.6.3` | `1.8.1` | `MIT` | OK |
-| `@nodesecure/js-x-ray` | devDependencies | `^14.2.0` | `14.3.0` | `MIT` | OK |
-| `@reduxjs/toolkit` | devDependencies | `^2.2.1` | `2.14.0` | `MIT` | OK |
-| `@replit/codemirror-indentation-markers` | devDependencies | `^6.5.3` | `6.5.3` | `MIT` | OK |
-| `@sinclair/typebox` | devDependencies | `0.34.49` | `0.34.49` | `MIT` | OK |
-| `@tailwindcss/typography` | devDependencies | `^0.5.16` | `0.5.20` | `MIT` | OK |
-| `@tanstack/react-virtual` | devDependencies | `^3.13.24` | `3.14.26` | `MIT` | OK |
-| `@types/better-sqlite3` | devDependencies | `^9.6.0` | `9.6.0` | `MIT` | OK |
-| `@types/js-yaml` | devDependencies | `^4.0.9` | `4.0.9` | `MIT` | OK |
-| `@types/node` | devDependencies | `^24.0.0` | `24.19.2` | `MIT` | OK |
-| `@types/react` | devDependencies | `^18.2.0` | `18.3.31` | `MIT` | OK |
-| `@types/react-dom` | devDependencies | `^18.2.0` | `18.3.7` | `MIT` | OK |
-| `@types/sql.js` | devDependencies | `^1.4.9` | `1.4.11` | `MIT` | OK |
-| `@types/yazl` | devDependencies | `^3.3.0` | `3.3.1` | `MIT` | OK |
-| `@typescript-eslint/eslint-plugin` | devDependencies | `^8.57.1` | `8.72.2` | `MIT` | OK |
-| `@typescript-eslint/parser` | devDependencies | `^8.57.1` | `8.72.2` | `MIT` | OK |
-| `@uiw/react-codemirror` | devDependencies | `^4.25.9` | `4.25.12` | `MIT` | OK |
-| `@univerjs/core` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/data-validation` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/design` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/docs` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/docs-drawing` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/docs-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/drawing` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/drawing-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/engine-formula` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/engine-render` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/find-replace` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/rpc` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-conditional-formatting` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-conditional-formatting-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-data-validation` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-data-validation-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-drawing` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-drawing-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-filter` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-filter-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-find-replace` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-formula` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-formula-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-hyper-link` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-hyper-link-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-note` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-note-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-numfmt` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-numfmt-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-sort` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-sort-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/sheets-ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@univerjs/ui` | devDependencies | `1.0.2` | `1.0.2` | `Apache-2.0` | OK |
-| `@vitejs/plugin-react` | devDependencies | `^4.2.1` | `4.7.0` | `MIT` | OK |
-| `@wecom/wecom-aibot-sdk` | devDependencies | `^0.1.0` | `0.1.0` | `MIT` | OK |
-| `@xmldom/xmldom` | devDependencies | `^0.9.10` | `0.9.12` | `MIT` | OK |
-| `7zip-bin` | devDependencies | `^5.2.0` | `5.2.0` | `MIT` | OK |
-| `autoprefixer` | devDependencies | `^10.4.17` | `10.6.2` | `MIT` | OK |
-| `concurrently` | devDependencies | `^8.2.2` | `8.2.2` | `MIT` | OK |
-| `cronstrue` | devDependencies | `^3.14.0` | `3.39.0` | `MIT` | OK |
-| `cross-env` | devDependencies | `^7.0.3` | `7.0.3` | `MIT` | OK |
-| `docx-preview` | devDependencies | `^0.3.7` | `0.3.7` | `Apache-2.0` | OK |
-| `dompurify` | devDependencies | `^3.3.1` | `3.4.17` | `(MPL-2.0 OR Apache-2.0)` | FLAG |
-| `echarts` | devDependencies | `5.6.0` | `5.6.0` | `Apache-2.0` | OK |
-| `electron` | devDependencies | `43.5.0` | `43.5.0` | `MIT` | OK |
-| `electron-builder` | devDependencies | `^24.12.0` | `24.13.3` | `MIT` | OK |
-| `electron-log` | devDependencies | `^5.4.3` | `5.4.4` | `MIT` | OK |
-| `esbuild` | devDependencies | `^0.21.5` | `0.21.5` | `MIT` | OK |
-| `eslint` | devDependencies | `^9.39.4` | `9.39.5` | `MIT` | OK |
-| `eslint-config-prettier` | devDependencies | `^10.1.8` | `10.1.8` | `MIT` | OK |
-| `eslint-plugin-react-hooks` | devDependencies | `^5.2.0` | `5.2.0` | `MIT` | OK |
-| `eslint-plugin-react-refresh` | devDependencies | `^0.4.26` | `0.4.26` | `MIT` | OK |
-| `eslint-plugin-simple-import-sort` | devDependencies | `^12.1.1` | `12.1.1` | `MIT` | OK |
-| `extract-zip` | devDependencies | `^2.0.1` | `2.0.1` | `BSD-2-Clause` | OK |
-| `fast-xml-parser` | devDependencies | `5.11.1` | `5.11.1` | `MIT` | OK |
-| `fflate` | devDependencies | `0.8.3` | `0.8.3` | `MIT` | OK |
-| `globals` | devDependencies | `^17.4.0` | `17.14.0` | `MIT` | OK |
-| `happy-dom` | devDependencies | `21.0.4` | `21.0.4` | `MIT` | OK |
-| `husky` | devDependencies | `^9.1.7` | `9.1.7` | `MIT` | OK |
-| `js-yaml` | devDependencies | `^4.1.1` | `4.3.2` | `MIT` | OK |
-| `json5` | devDependencies | `^2.2.3` | `2.2.3` | `MIT` | OK |
-| `jszip` | devDependencies | `^3.10.1` | `3.10.2` | `(MIT OR GPL-3.0-or-later)` | FLAG |
-| `katex` | devDependencies | `^0.16.21` | `0.16.47` | `MIT` | OK |
-| `lottie-react` | devDependencies | `^2.4.1` | `2.4.2` | `MIT` | OK |
-| `mermaid` | devDependencies | `^10.9.5` | `10.9.8` | `MIT` | OK |
-| `micromark-util-normalize-identifier` | devDependencies | `^1.1.0` | `1.1.0` | `MIT` | OK |
-| `mpg123-decoder` | devDependencies | `^1.0.3` | `1.0.3` | `MIT` | OK |
-| `opus-decoder` | devDependencies | `^0.7.12` | `0.7.12` | `MIT` | OK |
-| `patch-package` | devDependencies | `^8.0.1` | `8.0.1` | `MIT` | OK |
-| `pdfjs-dist` | devDependencies | `^4.10.38` | `4.10.38` | `Apache-2.0` | OK |
-| `plist` | devDependencies | `^3.1.0` | `3.1.1` | `MIT` | OK |
-| `postcss` | devDependencies | `^8.4.35` | `8.5.32` | `MIT` | OK |
-| `prettier` | devDependencies | `^3.8.1` | `3.10.1` | `MIT` | OK |
-| `qrcode.react` | devDependencies | `^4.2.0` | `4.2.0` | `ISC` | OK |
-| `react-markdown` | devDependencies | `^10.0.0` | `10.1.0` | `MIT` | OK |
-| `react-redux` | devDependencies | `^9.1.0` | `9.3.1` | `MIT` | OK |
-| `rehype-katex` | devDependencies | `^7.0.1` | `7.0.1` | `MIT` | OK |
-| `remark-gfm` | devDependencies | `^4.0.1` | `4.0.1` | `MIT` | OK |
-| `remark-math` | devDependencies | `^6.0.0` | `6.0.0` | `MIT` | OK |
-| `remark-parse` | devDependencies | `^11.0.0` | `11.0.0` | `MIT` | OK |
-| `rimraf` | devDependencies | `^5.0.5` | `5.0.10` | `ISC` | OK |
-| `rxjs` | devDependencies | `7.8.2` | `7.8.2` | `Apache-2.0` | OK |
-| `silk-wasm` | devDependencies | `^3.7.1` | `3.7.1` | `MIT` | OK |
-| `sql.js` | devDependencies | `^1.14.1` | `1.16.0` | `MIT` | OK |
-| `tailwindcss` | devDependencies | `^3.4.1` | `3.4.19` | `MIT` | OK |
-| `tar` | devDependencies | `^7.5.11` | `7.5.23` | `BlueOak-1.0.0` | OK |
-| `typescript` | devDependencies | `^5.7.3` | `5.9.3` | `Apache-2.0` | OK |
-| `unified` | devDependencies | `^11.0.0` | `11.0.5` | `MIT` | OK |
-| `uuid` | devDependencies | `^11.1.0` | `11.1.1` | `MIT` | OK |
-| `vite` | devDependencies | `^5.1.4` | `5.4.21` | `MIT` | OK |
-| `vite-plugin-electron` | devDependencies | `^0.28.0` | `0.28.8` | `MIT` | OK |
-| `vite-plugin-electron-renderer` | devDependencies | `^0.14.5` | `0.14.7` | `MIT` | OK |
-| `vitest` | devDependencies | `^4.1.0` | `4.1.12` | `MIT` | OK |
-| `wait-on` | devDependencies | `^7.2.0` | `7.2.0` | `MIT` | OK |
-| `xlsx` | devDependencies | `^0.18.5` | `0.18.5` | `Apache-2.0` | OK |
-| `yazl` | devDependencies | `^3.3.1` | `3.3.1` | `MIT` | OK |
-
----
-
-## 4. Bundled Skills (`SKILLs/`)
-
-*Removed in Step A*: `docx`, `pdf`, `pptx`, `xlsx` (Anthropic All-Rights-Reserved) and China-only skills (`baidu-drive`, `pkulaw`, `connector-feishu`, `connector-dingtalk`, `connector-wecom`) have been deleted from `SKILLs/` and `SKILLs/skills.config.json`.
-
-| Skill | License File / Source | License | Flag / Decision |
-|---|---|---|---|
-| `frontend-design` | `SKILLs/frontend-design/LICENSE.txt` | `Apache-2.0` | **OK — Keep** |
-| `skill-creator` | `SKILLs/skill-creator/LICENSE.txt` | `Apache-2.0` | **OK — Keep** |
-| `imap-smtp-email` | `SKILLs/imap-smtp-email/package.json` | `MIT` | **OK — Keep** |
-| `connector-github` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
-| `lobsterai-image-processing` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
-| `web-search` | No skill-level LICENSE | Repo `MIT` | **OK — Keep** |
-
----
-
-## 5. Remaining Assets NOT Clearly MIT / Apache / BSD (For Decision)
-
-| Asset Category | Location | Apparent License | Decision Needed |
-|---|---|---|---|
-| **Dual-licensed devDeps** | `dompurify@3.4.17` (`MPL-2.0 OR Apache-2.0`), `jszip@3.10.2` (`MIT OR GPL-3.0-or-later`) | Dual | **Keep** (elect `Apache-2.0` and `MIT`). |
-| **Weak-copyleft transitive deps** | 12 `MPL-2.0` + 1 `EPL-2.0` packages in `package-lock.json` | `MPL-2.0` / `EPL-2.0` | **Keep** (unmodified transitive deps). |
-| **Unknown transitive deps** | `khroma@2.1.0`, `qrcode-terminal@0.12.0` (under `npm`), `spawn-command@0.0.2` | `UNKNOWN` | **Verify** upstream license or prune `npm` from `asar`. |
-| **Office Fonts** | `src/renderer/assets/office-fonts/` (Caladea, Carlito, Liberation, NotoSansSC) | `SIL OFL 1.1` / `Apache-2.0` | **Keep** (not MIT/Apache/BSD for OFL, but commercially redistributable with attribution in `resources/word-licenses/NOTICE.txt`). |
-| **Custom / Android Serif Fonts** | `src/renderer/assets/fonts/LobsterHomeSerif-Medium.woff2`, `apps/android/.../home_heading_sc_bold.otf` | Unclear / Noto Serif SC subset | **Decide**: Verify OFL provenance (`src/renderer/assets/fonts/sources.json`) or replace with standard system/OFL font. |
-| **Sample Videos** | `apps/android/app/src/androidTest/assets/portrait-preview.mp4`, `specs/features/artifacts/generated-video-share-web-demo/demo-video.mp4` | Internal upstream demo media | **Remove** before shipping mobile/demo bundles. |
-| **Bundled MinGit** | `scripts/setup-mingit.js` (PortableGit `2.47.1`) | `GPL-2.0` | **Decide**: Separate executable in `resources/mingit`; include GPL-2.0 notice + source offer in Windows installer if bundled. |
-| **Bundled Python** | `scripts/setup-python-runtime.js` (`3.11.9` embeddable) | `PSF-2.0` | **Keep** (permissive). |
+## 5. Upstream Attribution & Removed Restricted Skills
+- **LobsterAI (MIT, NetEase Youdao)** and **DeepSeek Harness (`@deepseek-ai/dsh`, MIT, DeepSeek AI)** attributions are preserved in `NOTICE.md`, `THIRD_PARTY_LICENSES.md`, `resources/licenses/THIRD_PARTY_LICENSES.txt`, and `AboutOpenSource.tsx`.
+- **Anthropic source-available skills** (removed in earlier clean-room cleanup) remain excluded from CactusClaw; all retained skills (`docx`, `xlsx`, `pptx-deck`, `imap-smtp-email`, etc.) are clean-room or MIT.

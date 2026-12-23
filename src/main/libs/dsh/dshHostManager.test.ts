@@ -57,7 +57,7 @@ describe('resolveBundledDshPaths', () => {
     });
     expect(res.runtimeDir).toBe(path.join(resources, 'app.asar', 'dsh-runtime'));
     expect(res.hostBundleDir).toBe(path.join(resources, 'dsh-bundles', 'lobsterai-host'));
-    expect(res.channelsBundleDir).toBe(channelsDir);
+    expect(res.channelsBundleDir).toBeNull();
   });
 
   test('falls back to unpacked resources/dsh-runtime when app.asar/dsh-runtime is absent', () => {
@@ -72,6 +72,22 @@ describe('resolveBundledDshPaths', () => {
       resourcesDir: resources,
     });
     expect(res.runtimeDir).toBe(path.join(resources, 'dsh-runtime'));
+  });
+
+  test('uses a physical runtime directory when the Windows package uses standalone Node', () => {
+    const resources = createTempDir();
+    const asarEntry = path.join(resources, 'app.asar', 'dsh-runtime', 'lib', 'bin.js');
+    fs.mkdirSync(path.dirname(asarEntry), { recursive: true });
+    fs.writeFileSync(asarEntry, '');
+
+    const res = resolveBundledDshPaths({
+      isPackaged: true,
+      appRootDir: '/ignored',
+      resourcesDir: resources,
+      useStandaloneNode: true,
+    });
+
+    expect(res.runtimeDir).toBe(path.join(resources, 'app.asar.unpacked', 'dsh-runtime'));
   });
 });
 
@@ -394,7 +410,7 @@ describe('DshHostManager', () => {
       expect(probe.execArgv).toContain('--expose-internals');
       expect(fs.realpathSync(probe.argv[1])).toBe(fs.realpathSync(launcherPath));
       expect(probe.packageManager?.command).toBe(process.execPath);
-      expect(probe.packageManager?.args.map((p) => fs.realpathSync(p))).toEqual([fs.realpathSync(pnpmEntry)]);
+      expect(probe.packageManager?.args.map((p) => fs.realpathSync.native(p))).toEqual([fs.realpathSync.native(pnpmEntry)]);
       expect(probe.packageManager?.env.ELECTRON_RUN_AS_NODE).toBe('1');
       expect(probe.env).toEqual({
         DSH_HOME: status.dshHomeDir,
@@ -885,7 +901,7 @@ describe('DshHostManager', () => {
   });
 
   test('resolveDefaultDshBootTimeoutMs allows longer cold boot on Windows and injects NODE_COMPILE_CACHE', () => {
-    expect(resolveDefaultDshBootTimeoutMs('win32')).toBe(90_000);
+    expect(resolveDefaultDshBootTimeoutMs('win32')).toBe(180_000);
     expect(resolveDefaultDshBootTimeoutMs('darwin')).toBe(45_000);
     expect(resolveDefaultDshBootTimeoutMs('linux')).toBe(45_000);
 

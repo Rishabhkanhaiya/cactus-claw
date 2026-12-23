@@ -47,6 +47,7 @@ import {
   stripDataUrlPrefix,
 } from '../../../shared/cowork/imageAttachments';
 import type { CoworkMessageEditRequest, CoworkMessageVersionSwitchRequest } from '../../../shared/cowork/messageEdit';
+import { containsPlanModePrompt } from '../../../shared/cowork/planMode';
 import {
   buildSelectedTextPromptSection,
   CoworkSelectedTextSource,
@@ -108,7 +109,7 @@ import { analyzeCommandDanger } from '../commandSafety';
 import { retiredDesktopSessionKey } from '../cowork/legacySessionContinuation';
 import type { CoworkMessageEditStore } from '../coworkMessageEditStore';
 import type { CoworkMessageVersionStore } from '../coworkMessageVersionStore';
-import { requestsNoTodoUpdates } from '../coworkSystemPrompt';
+import { isStandaloneGreeting, requestsNoTodoUpdates } from '../coworkSystemPrompt';
 import { resolveSelectedSkillIdsForTurn } from '../dsh/dshAgentSync';
 import { DshDesktopStop } from '../dsh/dshDesktopStop';
 import { isGoalCommandPrompt, withLocalGoalCommand } from '../dsh/dshGoalPrompt';
@@ -811,7 +812,7 @@ function extractLatestLegacyPlanSummary(messages: CoworkMessage[] | undefined): 
     );
     if (lines.length === 0 && !note) return '';
     return [
-      '[历史任务清单/计划]',
+      '[Previous Task List / Plan]',
       ...(note ? [note.slice(0, 800)] : []),
       ...lines.slice(0, 20),
     ].join('\n');
@@ -822,7 +823,7 @@ function extractLatestLegacyPlanSummary(messages: CoworkMessage[] | undefined): 
     const match = /<proposed_plan>([\s\S]*?)<\/proposed_plan>/i.exec(msg.content);
     const planText = match?.[1]?.trim();
     if (planText) {
-      return `[历史拟定方案]\n${planText.slice(0, 1_200)}`;
+      return `[Previous Proposed Plan]\n${planText.slice(0, 1_200)}`;
     }
   }
   return '';
@@ -830,8 +831,8 @@ function extractLatestLegacyPlanSummary(messages: CoworkMessage[] | undefined): 
 
 const LEGACY_BRIDGE_OPEN_TAG = '<previous_conversation_context>\n';
 const LEGACY_BRIDGE_CLOSE_TAG = '\n</previous_conversation_context>';
-const LEGACY_BRIDGE_IMAGES_HEADER = '[历史消息中的图片] 用户询问图片内容时，请使用 read_image 读取对应文件。\n';
-const LEGACY_BRIDGE_TURNS_HEADER = '[历史会话近期对话]\n';
+const LEGACY_BRIDGE_IMAGES_HEADER = '[Images from Previous Messages] When the user asks about image contents, use read_image on the corresponding file.\n';
+const LEGACY_BRIDGE_TURNS_HEADER = '[Recent Conversation History]\n';
 const LEGACY_BRIDGE_MAX_GOAL_CHARS_SHARED = 600;
 const LEGACY_BRIDGE_MAX_PLAN_CHARS_SHARED = 1_000;
 const LEGACY_BRIDGE_MAX_IMAGES_CHARS_SHARED = 1_200;
@@ -906,10 +907,10 @@ export function buildLazyContextBridgePrefix(
 
   const goalSection = goal && typeof goal.objective === 'string' && goal.objective.trim().length > 0
     ? [
-        '[历史会话目标]',
-        `状态: ${goal.status}`,
-        `目标: ${goal.objective.trim()}`,
-        ...(goal.lastStatusNote?.trim() ? [`备注: ${goal.lastStatusNote.trim()}`] : []),
+        '[Previous Session Goal]',
+        `Status: ${goal.status}`,
+        `Objective: ${goal.objective.trim()}`,
+        ...(goal.lastStatusNote?.trim() ? [`Note: ${goal.lastStatusNote.trim()}`] : []),
       ].join('\n')
     : '';
 
@@ -930,7 +931,7 @@ export function buildLazyContextBridgePrefix(
       && m.content.trim().length > 0
     ))
     .slice(-LEGACY_BRIDGE_MAX_MESSAGES)
-    .map((m) => `${m.type === 'user' ? '用户' : '助手'}: ${m.content.trim().slice(0, 800)}`);
+    .map((m) => `${m.type === 'user' ? 'User' : 'Assistant'}: ${m.content.trim().slice(0, 800)}`);
 
   const fullImagesSection = imageLines.length > 0
     ? `${LEGACY_BRIDGE_IMAGES_HEADER}${imageLines.join('\n')}`
@@ -4094,7 +4095,12 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
 
       const goalPrompt = isGoalCommandPrompt(prompt);
       const baseSystemPrompt = params.systemPrompt ?? session.systemPrompt ?? '';
-      const boundCustomSystemPrompt = goalPrompt && lazyBridgePrefix
+      const casualGreeting = isStandaloneGreeting(prompt)
+        && !session.goal && !containsPlanModePrompt(baseSystemPrompt)
+        && !localMediaAttachments && !selectedTextSnippets && !browserAnnotations;
+      const boundCustomSystemPrompt = casualGreeting
+        ? [baseSystemPrompt, 'Reply to this greeting briefly in the user’s language. Do not create a plan, list steps, or use tools.'].filter(Boolean).join('\n\n')
+        : goalPrompt && lazyBridgePrefix
         ? [baseSystemPrompt, lazyBridgePrefix].filter((part) => part.trim().length > 0).join('\n\n')
         : baseSystemPrompt;
 
@@ -4206,7 +4212,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
         allowedSkillIds,
         selectedSkillIds: resolveSelectedSkillIdsForTurn(persistedContent, params.messageSkillIds),
         customSystemPrompt: boundCustomSystemPrompt,
-        skipTodoUpdates: params.skipTodoUpdates === true || requestsNoTodoUpdates(prompt),
+        skipTodoUpdates: casualGreeting || params.skipTodoUpdates === true || requestsNoTodoUpdates(prompt),
         ...(officeAgentPrompt ? { officeAgentPrompt } : {}),
         mediaTurnInstruction: params.mediaInstruction ?? '',
         imDeliveryInstruction: params.imDeliveryInstruction ?? '',

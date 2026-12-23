@@ -24,7 +24,7 @@ export interface MainOfficeFormat<TInfo extends OfficePackageInfo = OfficePackag
   /** Registers the format's own channels next to the shared file channels. */
   registerExtraHandlers?: (context: { allowed: OfficeCallerCheck; userDataPath: string }) => void;
   /** Inspect or recalculate an isolated candidate before it can replace the document. */
-  validateCandidate?: (filePath: string) => Promise<void>;
+  validateCandidate?: (filePath: string) => Promise<{ warnings?: string[] } | void>;
 }
 
 export interface OfficeMcpServerOptions {

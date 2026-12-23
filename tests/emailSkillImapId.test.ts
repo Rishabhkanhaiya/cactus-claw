@@ -259,7 +259,7 @@ module.exports = StubImap;
     );
     expect(withIdRun.status, withIdRun.stderr).toBe(0);
     expect(JSON.parse(withIdRun.stdout)).toMatchObject({ success: true, count: 0 });
-    expect(withIdRun.stderr).toContain('ID_CALLED="moltbot"');
+    expect(withIdRun.stderr).toContain('ID_CALLED="cactusclaw"');
   });
 
   test.skipIf(!HAS_REAL_IMAP_DEPS)(

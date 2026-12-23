@@ -1,9 +1,6 @@
 import type { EmailSkillAccountConfig, EmailSkillAccountsConfig } from '../../services/skill';
 
 export const EmailProviderId = {
-  Netease163: '163',
-  Netease126: '126',
-  QQ: 'qq',
   Gmail: 'gmail',
   Outlook: 'outlook',
   Custom: 'custom',
@@ -25,58 +22,13 @@ export interface EmailProviderPreset {
   helpLinkKey?: string;
 }
 
-const NETEASE_HELP_URL =
-  'https://help.mail.163.com/faqDetail.do?code=d7a5dc8471cd0c0e8b4b8f4f8e49998b374173cfe9171305fa1ce630d7f67ac286624f309a1a7089';
-
 export const EMAIL_PROVIDER_ORDER: readonly EmailProviderId[] = [
-  EmailProviderId.Netease163,
-  EmailProviderId.Netease126,
-  EmailProviderId.QQ,
   EmailProviderId.Gmail,
   EmailProviderId.Outlook,
   EmailProviderId.Custom,
 ];
 
 export const EMAIL_PROVIDER_PRESETS: Record<EmailProviderId, EmailProviderPreset> = {
-  [EmailProviderId.Netease163]: {
-    id: EmailProviderId.Netease163,
-    labelKey: 'emailProviderLabel163',
-    imapHost: 'imap.163.com',
-    imapPort: 993,
-    imapTls: true,
-    smtpHost: 'smtp.163.com',
-    smtpPort: 465,
-    smtpSecure: true,
-    hintKey: 'emailHint163',
-    helpUrl: NETEASE_HELP_URL,
-    helpLinkKey: 'emailGetAuthCodeLink',
-  },
-  [EmailProviderId.Netease126]: {
-    id: EmailProviderId.Netease126,
-    labelKey: 'emailProviderLabel126',
-    imapHost: 'imap.126.com',
-    imapPort: 993,
-    imapTls: true,
-    smtpHost: 'smtp.126.com',
-    smtpPort: 465,
-    smtpSecure: true,
-    hintKey: 'emailHint163',
-    helpUrl: NETEASE_HELP_URL,
-    helpLinkKey: 'emailGetAuthCodeLink',
-  },
-  [EmailProviderId.QQ]: {
-    id: EmailProviderId.QQ,
-    labelKey: 'emailProviderLabelQQ',
-    imapHost: 'imap.qq.com',
-    imapPort: 993,
-    imapTls: true,
-    smtpHost: 'smtp.qq.com',
-    smtpPort: 587,
-    smtpSecure: false,
-    hintKey: 'emailHintQQ',
-    helpUrl: 'https://help.mail.qq.com/detail/106/985',
-    helpLinkKey: 'emailGetAuthCodeLink',
-  },
   [EmailProviderId.Gmail]: {
     id: EmailProviderId.Gmail,
     labelKey: 'emailProviderLabelGmail',
@@ -130,10 +82,6 @@ export interface DomainServerPreset {
 }
 
 const KNOWN_DOMAIN_TO_PROVIDER: Record<string, EmailProviderId> = {
-  '163.com': EmailProviderId.Netease163,
-  '126.com': EmailProviderId.Netease126,
-  'qq.com': EmailProviderId.QQ,
-  'foxmail.com': EmailProviderId.QQ,
   'gmail.com': EmailProviderId.Gmail,
   'googlemail.com': EmailProviderId.Gmail,
   'outlook.com': EmailProviderId.Outlook,
@@ -142,13 +90,7 @@ const KNOWN_DOMAIN_TO_PROVIDER: Record<string, EmailProviderId> = {
   'msn.com': EmailProviderId.Outlook,
 };
 
-const NETEASE_VARIANT_DOMAINS = new Set<string>([
-  'vip.163.com',
-  'vip.126.com',
-  '188.com',
-  'vip.188.com',
-  'yeah.net',
-]);
+const NETEASE_VARIANT_DOMAINS = new Set<string>([]);
 
 export function isEmailProviderId(value?: string): value is EmailProviderId {
   return Boolean(value && value in EMAIL_PROVIDER_PRESETS);

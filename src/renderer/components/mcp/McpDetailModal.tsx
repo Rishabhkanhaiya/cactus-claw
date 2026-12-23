@@ -32,6 +32,7 @@ interface McpDetailModalProps {
   examples?: string[];
   /** Primary action pill in the header (install / connect). */
   action?: React.ReactNode;
+  error?: string;
   /** Management strip along the bottom (enable, edit, delete). */
   footer?: React.ReactNode;
   onClose: () => void;
@@ -51,6 +52,7 @@ const McpDetailModal: React.FC<McpDetailModalProps> = ({
   info,
   examples,
   action,
+  error,
   footer,
   onClose,
 }) => createPortal(
@@ -102,6 +104,7 @@ const McpDetailModal: React.FC<McpDetailModalProps> = ({
     )}
 
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      {error && <p role="alert" className="mb-3 text-sm text-red-500">{error}</p>}
       {description && (
         <>
           <h3 className={`mb-2 ${MANAGEMENT_BODY_TEXT} font-semibold text-foreground`}>

@@ -1,6 +1,6 @@
 -- Step G: Admin audit logs and opt-in sanitized error telemetry
 
-CREATE TABLE IF NOT EXISTS admin_audit_logs (
+CREATE TABLE cactusclaw.admin_audit_logs (
   id UUID PRIMARY KEY,
   admin_email TEXT NOT NULL,
   action TEXT NOT NULL,
@@ -10,11 +10,11 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created_at ON admin_audit_logs(created_at DESC);
+CREATE INDEX idx_admin_audit_logs_created_at ON cactusclaw.admin_audit_logs(created_at DESC);
 
-CREATE TABLE IF NOT EXISTS error_reports (
+CREATE TABLE cactusclaw.error_reports (
   id UUID PRIMARY KEY,
-  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  user_id UUID REFERENCES cactusclaw.users(id) ON DELETE SET NULL,
   app_version TEXT NOT NULL,
   platform TEXT NOT NULL,
   error_name TEXT NOT NULL,

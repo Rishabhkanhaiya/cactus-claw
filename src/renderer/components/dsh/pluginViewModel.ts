@@ -20,7 +20,7 @@ import {
 } from '../../services/dshHost';
 
 export const OFFICIAL_NPM_REGISTRY = 'https://registry.npmjs.org/';
-export const NPMMIRROR_REGISTRY = 'https://registry.npmmirror.com/';
+export const NPMMIRROR_REGISTRY = '';
 
 export const RegistryPreset = {
   Auto: 'auto',
@@ -369,7 +369,6 @@ export function formatRegistryDisplayName(
 ): string {
   const host = normalizeRegistryHost(url);
   if (!host) return t('dshPluginsRegistryDefault');
-  if (host === 'registry.npmmirror.com') return t('dshPluginsRegistryNpmMirror');
   if (host === 'registry.npmjs.org') return t('dshPluginsRegistryOfficial');
   return host;
 }

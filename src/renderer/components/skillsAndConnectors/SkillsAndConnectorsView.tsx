@@ -31,6 +31,7 @@ interface SkillsAndConnectorsViewProps {
   onUseSkill?: (skillId: string) => void;
   onTryAsking?: (text: string, kitId: string) => void;
   onUseKit?: (kitId: string) => void;
+  onUseStarterKit?: (skillId: string, prompt: string) => void;
   updateBadge?: React.ReactNode;
   skillsReadOnly?: boolean;
 }
@@ -52,6 +53,7 @@ const SkillsAndConnectorsView: React.FC<SkillsAndConnectorsViewProps> = ({
   onUseSkill,
   onTryAsking,
   onUseKit,
+  onUseStarterKit,
   updateBadge,
   skillsReadOnly,
 }) => {
@@ -138,7 +140,7 @@ const SkillsAndConnectorsView: React.FC<SkillsAndConnectorsViewProps> = ({
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0 [scrollbar-gutter:stable]">
         <div className="mx-auto w-full max-w-[1120px] px-8 py-6">
           {activeSection === SkillsConnectorsSection.Kits ? (
-            <KitsManager onTryAsking={onTryAsking} onUseKit={onUseKit} />
+            <KitsManager onTryAsking={onTryAsking} onUseKit={onUseKit} onUseStarterKit={onUseStarterKit} />
           ) : activeSection === SkillsConnectorsSection.Connectors ? (
             <McpManager onReturnToTask={onReturnToTask} />
           ) : (

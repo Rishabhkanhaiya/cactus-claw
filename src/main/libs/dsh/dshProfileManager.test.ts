@@ -211,6 +211,17 @@ function createMockRuntime(root: string, options: { withBundledPnpm?: boolean } 
 }
 
 describe('buildIsolatedDshBaseEnv', () => {
+  test('does not carry inherited Node loader settings into the standalone runtime', () => {
+    const env = buildIsolatedDshBaseEnv({
+      baseEnv: { Node_Options: '--require custom.cjs', NODE_PATH: 'custom', ELECTRON_RUN_AS_NODE: '1' },
+      dshHomeDir: 'isolated',
+      skipElectronRunAsNode: true,
+    });
+    expect(env).not.toHaveProperty('Node_Options');
+    expect(env).not.toHaveProperty('NODE_PATH');
+    expect(env).not.toHaveProperty('ELECTRON_RUN_AS_NODE');
+  });
+
   test('strips official dsh, DeepSeek credential/endpoint, and global pnpm/npm config env vars', () => {
     const root = createTempDir();
     const dshHomeDir = path.join(root, 'dsh-home');
@@ -305,7 +316,7 @@ describe('prepareDshLaunchEntry', () => {
     };
     expect(output.args).toEqual(['--profile', DSH_PROFILE_NAME, '--dump-config']);
     expect(output.packageManager.command).toBe(process.execPath);
-    expect(output.packageManager.args.map((p) => fs.realpathSync(p))).toEqual([fs.realpathSync(pnpmEntry)]);
+    expect(output.packageManager.args.map((p) => fs.realpathSync.native(p))).toEqual([fs.realpathSync.native(pnpmEntry)]);
     expect(output.packageManager.env.ELECTRON_RUN_AS_NODE).toBe('1');
     expect(output.packageManager.env.LOBSTERAI_NPM_BIN_DIR).toBe('/fake/npm/bin');
     expect(output.packageManager.env.PATH).toBe('/fake/shims');

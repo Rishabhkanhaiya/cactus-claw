@@ -5,6 +5,7 @@ import {
   type McpConnectorCredentialsResult,
   parseMcpMarketplaceConnector,
 } from '../../shared/mcp/marketplace';
+import type { McpDiscoveredTool } from '../../shared/mcp/toolDiscovery';
 import type {
   McpCategory,
   McpMarketplaceServer,
@@ -113,8 +114,8 @@ export function buildRegistryRemoteServerData(
   };
 }
 
-/** Full create payload for a one-click OAuth install (no form). */
-export function buildOAuthRegistryInstallData(
+/** Full create payload for a one-click remote install (no credential form). */
+export function buildOneClickRegistryInstallData(
   entry: McpRegistryEntry,
   identity: { name: string; description: string },
 ): { ok: true; data: McpServerFormData } | CredentialsFailure {
@@ -131,4 +132,8 @@ export function buildOAuthRegistryInstallData(
       registryId: entry.id,
     },
   };
+}
+
+export function hasMarketplaceTools(entry: McpRegistryEntry, tools: readonly McpDiscoveredTool[]): boolean {
+  return tools.some(tool => entry.connector?.allowedTools?.includes(tool.name));
 }

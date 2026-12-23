@@ -1,13 +1,19 @@
 import { describe, expect, test } from 'vitest';
 
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../../shared/featureFlags';
+import {
+  ENABLE_IM_CHANNELS,
+  ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC,
+} from '../../shared/featureFlags';
 import { SettingsTabId } from '../components/settings/settingsTabs';
 import { MainView } from '../types/navigation';
 import { describeAppDeepLinkTarget, isAppDeepLink, parseAppDeepLink, RemoteControlDeepLink } from './appDeepLink';
 
 describe('app deep links', () => {
   test('parses settings tabs and main views', () => {
-    expect(parseAppDeepLink('lobsterai://settings/im')).toEqual({ kind: 'settings', tab: SettingsTabId.Im });
+    expect(parseAppDeepLink('lobsterai://settings/im')).toEqual({
+      kind: 'settings',
+      tab: ENABLE_IM_CHANNELS ? SettingsTabId.Im : SettingsTabId.General,
+    });
     expect(parseAppDeepLink('lobsterai://settings/email')).toEqual({ kind: 'settings', tab: SettingsTabId.Email });
     expect(parseAppDeepLink('lobsterai://settings/dataPrivacy')).toEqual({
       kind: 'settings',

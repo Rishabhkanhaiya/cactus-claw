@@ -9,6 +9,7 @@ import {
   formatExactCredits,
   HomeCreditsDisplayStatus,
   HomeCreditsMode,
+  isPersonalChatCreditBlocked,
   resolveHomeCreditsViewModel,
 } from './homeCreditsBadgeState';
 
@@ -84,7 +85,7 @@ describe('resolveHomeCreditsViewModel', () => {
     })).toBeNull();
   });
 
-  test('resolves personal account from profileSummary with breakdown items', () => {
+  test('resolves personal account from profileSummary and auth.quota usage meter', () => {
     const vm = resolveHomeCreditsViewModel({
       isLoggedIn: true,
       isAuthLoading: false,
@@ -111,6 +112,13 @@ describe('resolveHomeCreditsViewModel', () => {
           },
         ],
       },
+      quota: {
+        planName: 'Pro',
+        subscriptionStatus: 'active',
+        creditsLimit: 20_000,
+        creditsUsed: 7_520,
+        creditsRemaining: 12_480,
+      },
       creditQuotaSnapshot: null,
       enterpriseContext: null,
       isRefreshing: false,
@@ -120,14 +128,57 @@ describe('resolveHomeCreditsViewModel', () => {
       mode: HomeCreditsMode.Personal,
       status: HomeCreditsDisplayStatus.Ready,
       remaining: 12_480,
+      limit: 20_000,
+      used: 7_520,
+      usageRatio: 0.376,
       compactText: '12.4K',
       exactText: '12,480',
+      usedText: '7,520',
+      limitText: '20,000',
+      planLabel: 'Pro',
+      limitReached: false,
       creditItems: expect.arrayContaining([
         expect.objectContaining({ type: 'subscription', creditsRemaining: 10_000 }),
         expect.objectContaining({ type: 'boost', creditsRemaining: 2_480 }),
       ]),
       hasProfileSummary: true,
       needsInitialLoad: false,
+    });
+  });
+
+  test('falls back to auth.quota when profileSummary is unavailable and flags limitReached at zero', () => {
+    const vm = resolveHomeCreditsViewModel({
+      isLoggedIn: true,
+      isAuthLoading: false,
+      connectionState: null,
+      profileSummary: null,
+      quota: {
+        planName: 'Free',
+        subscriptionStatus: 'free',
+        creditsLimit: 500,
+        creditsUsed: 500,
+        creditsRemaining: 0,
+      },
+      creditQuotaSnapshot: null,
+      enterpriseContext: null,
+      isRefreshing: false,
+    });
+
+    expect(vm).toMatchObject({
+      mode: HomeCreditsMode.Personal,
+      status: HomeCreditsDisplayStatus.Ready,
+      remaining: 0,
+      limit: 500,
+      used: 500,
+      usageRatio: 1,
+      compactText: '0',
+      exactText: '0',
+      usedText: '500',
+      limitText: '500',
+      planLabel: 'Free',
+      limitReached: true,
+      hasProfileSummary: false,
+      needsInitialLoad: true,
     });
   });
 
@@ -150,6 +201,7 @@ describe('resolveHomeCreditsViewModel', () => {
       status: HomeCreditsDisplayStatus.Ready,
       remaining: 880,
       compactText: '880',
+      limitReached: false,
       hasProfileSummary: false,
       needsInitialLoad: true,
     });
@@ -200,9 +252,25 @@ describe('resolveHomeCreditsViewModel', () => {
       usageRatio: 0.25,
       compactText: '3,750',
       exactText: '3,750',
+      usedText: '1,250',
       limitText: '5,000',
+      limitReached: false,
       periodEndDate: '2026.12.01',
       needsInitialLoad: false,
     });
   });
+});
+
+test('only a known empty personal balance blocks a credit-consuming hosted model', () => {
+  const model = { id: 'chat', name: 'Chat', isServerModel: true };
+  const auth = { isLoggedIn: true, profileSummary: null, creditQuotaSnapshot: { creditsRemaining: 0, purchaseOffer: null } };
+  expect(isPersonalChatCreditBlocked(auth, false, model)).toBe(true);
+  expect(isPersonalChatCreditBlocked(auth, true, model)).toBe(false);
+  expect(isPersonalChatCreditBlocked(auth, false, { ...model, isServerModel: false })).toBe(false);
+  expect(isPersonalChatCreditBlocked(auth, false, { ...model, limitedFreeActive: true })).toBe(false);
+  expect(isPersonalChatCreditBlocked({ ...auth, creditQuotaSnapshot: null }, false, model)).toBe(false);
+  expect(isPersonalChatCreditBlocked({
+    ...auth,
+    creditQuotaSnapshot: { ...auth.creditQuotaSnapshot, creditsRemaining: 1 },
+  }, false, model)).toBe(false);
 });

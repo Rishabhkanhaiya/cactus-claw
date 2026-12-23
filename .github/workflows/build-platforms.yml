@@ -41,20 +41,23 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
           restore-keys: npm-${{ runner.os }}-
       
-      - run: npm install
-      
-      # 设置 OpenClaw runtime (如果需要)
-      - name: Setup OpenClaw Runtime
+      - run: npm ci --ignore-scripts && npx patch-package --error-on-fail
+
+      - name: Build & verify macOS DSH runtime
         run: |
-          if [ -d "vendor/openclaw-runtime/current" ]; then
-            echo "✓ OpenClaw runtime found"
-          else
-            echo "⚠ OpenClaw runtime not found, build may fail"
-          fi
+          npm run verify:dsh-consistency
+          npm run dsh:runtime:mac-arm64
+          npm run dsh:runtime:verify
+          npm run dsh:upgrade-check
+          npm run generate:licenses
       
       - name: Build macOS
-        run: npm run dist:mac
+        run: npm run dist:mac:arm64
         env:
+          CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
+          CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
+          LOBSTERAI_KEYFROM: official
+          LOBSTERAI_CHANNEL_BUILD: '1'
           # 签名环境变量 (如果有证书)
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -83,7 +86,15 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
           restore-keys: npm-${{ runner.os }}-
       
-      - run: npm install
+      - run: npm ci --ignore-scripts && npx patch-package --error-on-fail
+
+      - name: Build & verify Windows DSH runtime
+        run: |
+          npm run verify:dsh-consistency
+          npm run dsh:runtime:win-x64
+          npm run dsh:runtime:verify
+          npm run dsh:upgrade-check
+          npm run generate:licenses
       
       # Windows 需要 Python 运行时
       - name: Setup Python Runtime
@@ -123,10 +134,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libuuid1 libsecret-1-0
       
-      - run: npm install
+      - run: npm ci --ignore-scripts && npx patch-package --error-on-fail
+
+      - name: Build & verify Linux DSH runtime
+        run: |
+          npm run verify:dsh-consistency
+          npm run dsh:runtime:linux-x64
+          npm run dsh:runtime:verify
+          npm run dsh:upgrade-check
+          npm run generate:licenses
       
       - name: Build Linux
         run: npm run dist:linux
+        env:
+          CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
+          CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
+          LOBSTERAI_KEYFROM: official
+          LOBSTERAI_CHANNEL_BUILD: '1'
       
       - uses: actions/upload-artifact@v4
         with:

@@ -30,13 +30,14 @@ RESTORE_URL="$(node -e "const u = new URL(process.env.DATABASE_URL); u.pathname 
 echo "[3/4] Restoring backup into $TEST_DB"
 pg_restore --no-owner --no-privileges --dbname="$RESTORE_URL" "$BACKUP_FILE"
 
-echo "[4/4] Verifying core tables in restored database"
-psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -c "
+echo "[4/4] Verifying core tables in restored database (cactusclaw schema)"
+PGOPTIONS="-c search_path=cactusclaw" psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -c "
   SELECT
-    (SELECT COUNT(*) FROM users) AS users_count,
-    (SELECT COUNT(*) FROM credit_ledger) AS ledger_count,
-    (SELECT COUNT(*) FROM usage_events) AS usage_count,
-    (SELECT COUNT(*) FROM admin_audit_logs) AS audit_count;
+    (SELECT COUNT(*) FROM cactusclaw.users) AS users_count,
+    (SELECT COUNT(*) FROM cactusclaw.credit_ledger) AS ledger_count,
+    (SELECT COUNT(*) FROM cactusclaw.usage_events) AS usage_count,
+    (SELECT COUNT(*) FROM cactusclaw.admin_audit_logs) AS audit_count,
+    (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public') AS public_tables_count;
 "
 
 echo "SUCCESS: Backup and restore verification passed."

@@ -1,4 +1,5 @@
 import { DecisionModelErrorCode } from '../../shared/decisionModel/constants';
+import { isDecisionModelRuntimeEnabled } from '../../shared/featureFlags';
 import {
   type DecisionAnswer,
   type DecisionFetch,
@@ -16,7 +17,7 @@ export interface DecisionToolDeps {
 }
 
 // Both UI languages, so the agent can quote whichever the user sees.
-const SETTINGS_PATH = 'Settings → Experimental → Decision model (设置 → 实验功能 → 决策模型)';
+const SETTINGS_PATH = 'Settings → Experimental → Decision model';
 
 // Written for the agent: what to do next after each failure.
 const FAILURE_GUIDANCE: Record<DecisionModelErrorCode, string> = {
@@ -56,12 +57,22 @@ export async function handleDecisionToolRequest(
   deps: DecisionToolDeps,
   signal?: AbortSignal,
 ): Promise<DecisionToolResponse> {
+  if (!isDecisionModelRuntimeEnabled()) {
+    return {
+      content: toolText({
+        status: 'unavailable',
+        reason: 'The decision model feature is disabled in this build.',
+        guidance: 'Judge the items directly without calling a decision model.',
+      }),
+      isError: true,
+    };
+  }
   const config = deps.getConfig();
   if (!isDecisionModelActive(config)) {
     return {
       content: toolText({
         status: 'unavailable',
-        reason: 'The decision model is turned off or not configured in LobsterAI.',
+        reason: 'The decision model is turned off or not configured in CactusClaw.',
         guidance: DISABLED_GUIDANCE,
       }),
       isError: true,

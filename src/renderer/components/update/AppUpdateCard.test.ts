@@ -1,13 +1,17 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import {
   APP_UPDATE_ELEVATION_DECLINED_ERROR,
   type AppUpdateRuntimeState,
   AppUpdateStatus,
 } from '../../../shared/appUpdate/constants';
+import { i18nService } from '../../services/i18n';
 import AppUpdateCard from './AppUpdateCard';
+
+beforeAll(() => void i18nService.setLanguage('zh', { persist: false }));
+afterAll(() => void i18nService.setLanguage('en', { persist: false }));
 
 const createState = (
   status: AppUpdateRuntimeState['status'],

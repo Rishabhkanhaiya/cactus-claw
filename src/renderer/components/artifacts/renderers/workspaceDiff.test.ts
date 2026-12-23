@@ -117,19 +117,22 @@ test('real Git environment snapshots preserve renamed, untracked, binary and mod
   git('init', '-b', 'main'); git('config', 'user.name', 'Test'); git('config', 'user.email', 'test@example.invalid'); git('config', 'core.quotepath', 'true');
   write('old name.txt', 'unchanged rename\n'); write('changed.txt', 'old\n'); write('deleted.txt', 'delete\n'); write('mode.sh', 'echo hi\n'); write('binary.bin', Buffer.from([0, 1]));
   git('add', '.'); git('-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture');
-  mkdirSync(path.join(cwd, '目录')); const renamed = '目录/新 "name"\t.txt';
+  mkdirSync(path.join(cwd, '目录')); const renamed = process.platform === 'win32' ? '目录/新 name.txt' : '目录/新 "name"\t.txt';
   renameSync(path.join(cwd, 'old name.txt'), path.join(cwd, renamed)); git('add', '--', 'old name.txt', renamed);
   write('changed.txt', 'new\nextra\n'); unlinkSync(path.join(cwd, 'deleted.txt')); chmodSync(path.join(cwd, 'mode.sh'), 0o755); write('binary.bin', Buffer.from([0, 2]));
-  write('草稿 a b\t.md', 'first\nsecond'); write('empty.txt', '');
+  const draftName = process.platform === 'win32' ? '草稿 a b.md' : '草稿 a b\t.md';
+  write(draftName, 'first\nsecond'); write('empty.txt', '');
   const indexBefore = git('ls-files', '--stage');
   const snapshot = await readEnvironmentSnapshot(cwd);
   const parsed = parseWorkspaceDiff(snapshot.diff);
-  expect(parsed.files).toHaveLength(7);
+  expect(parsed.files).toHaveLength(process.platform === 'win32' ? 6 : 7);
   expect(parsed.added).toBe(snapshot.added); expect(parsed.removed).toBe(snapshot.removed);
   expect(parsed.files.find(file => file.path === renamed)).toMatchObject({ status: 'renamed', oldPath: 'old name.txt', hunks: [] });
-  expect(parsed.files.find(file => file.path === 'mode.sh')).toMatchObject({ status: 'mode', oldMode: '100644', newMode: '100755' });
+  if (process.platform !== 'win32') {
+    expect(parsed.files.find(file => file.path === 'mode.sh')).toMatchObject({ status: 'mode', oldMode: '100644', newMode: '100755' });
+  }
   expect(parsed.files.find(file => file.path === 'binary.bin')).toMatchObject({ binary: true, added: 0, removed: 0 });
-  const draft = parsed.files.find(file => file.path === '草稿 a b\t.md')!;
+  const draft = parsed.files.find(file => file.path === draftName)!;
   expect(draft).toMatchObject({ status: 'added', added: 2 });
   expect(draft.hunks[0].lines[1]).toMatchObject({ content: 'second', noNewline: true, newNumber: 2 });
   expect(parsed.files.find(file => file.path === 'empty.txt')).toMatchObject({ status: 'added', hunks: [], added: 0 });

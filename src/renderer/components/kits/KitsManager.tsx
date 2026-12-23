@@ -6,10 +6,9 @@ import {
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
+import { ENABLE_ONLINE_MARKETPLACE } from '@shared/featureFlags';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-
-import { ENABLE_ONLINE_MARKETPLACE } from '@shared/featureFlags';
 
 import { i18nService } from '../../services/i18n';
 import { kitService } from '../../services/kit';
@@ -23,6 +22,7 @@ import ErrorMessage from '../ErrorMessage';
 import SearchIcon from '../icons/SearchIcon';
 import { getKitAnalyticsParams, reportKitAction } from './analytics';
 import KitIcon from './KitIcon';
+import { STARTER_KITS } from './starterKits';
 
 const KitOperationType = {
   Install: 'install',
@@ -32,6 +32,7 @@ const KitOperationType = {
 type KitOperationType = typeof KitOperationType[keyof typeof KitOperationType];
 
 const KitTab = {
+  CactusClaw: 'cactusClaw',
   Marketplace: 'marketplace',
   Installed: 'installed',
 } as const;
@@ -39,6 +40,7 @@ const KitTab = {
 type KitTab = typeof KitTab[keyof typeof KitTab];
 
 interface KitsManagerProps {
+  onUseStarterKit?: (skillId: string, prompt: string) => void;
   onTryAsking?: (text: string, kitId: string) => void;
   onUseKit?: (kitId: string) => void;
 }
@@ -167,7 +169,7 @@ const KitSkillPill: React.FC<{ skill: KitSkillRef }> = ({ skill }) => {
   );
 };
 
-const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
+const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit, onUseStarterKit }) => {
   const dispatch = useDispatch();
   const [kits, setKits] = useState<MarketplaceKit[]>([]);
   const [installedKits, setInstalledKits] = useState<Record<string, InstalledKit>>({});
@@ -176,7 +178,7 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
   const loadRequestId = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<KitTab>(
-    ENABLE_ONLINE_MARKETPLACE ? KitTab.Marketplace : KitTab.Installed,
+    onUseStarterKit ? KitTab.CactusClaw : ENABLE_ONLINE_MARKETPLACE ? KitTab.Marketplace : KitTab.Installed,
   );
   const [selectedKit, setSelectedKit] = useState<MarketplaceKit | null>(null);
   const [operatingKitId, setOperatingKitId] = useState<string | null>(null);
@@ -196,10 +198,27 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
         kitService.getInstalledKits(),
       ]);
       if (requestId !== loadRequestId.current) return;
-      setKits(catalog.kits);
+      const catalogIds = new Set(catalog.kits.map(kit => kit.id));
+      const localKits = Object.values(installed).filter(kit => !catalogIds.has(kit.id)).map((kit): MarketplaceKit => ({
+        id: kit.id,
+        name: kit.id,
+        description: i18nService.t('kitInstalledLocally'),
+        version: kit.version,
+        workflowKind: kit.workflowKind,
+        skills: kit.skills ? {
+          bundle: '',
+          list: kit.skills.skillIds.map(id => ({
+            id,
+            name: kit.skills?.metadata?.[id]?.name ?? id,
+            description: kit.skills?.metadata?.[id]?.description,
+          })),
+        } : undefined,
+      }));
+      const availableKits = [...catalog.kits, ...localKits];
+      setKits(availableKits);
       setHasCatalogError(Boolean(catalog.error));
       setInstalledKits(installed);
-      dispatch(setMarketplaceKits(catalog.kits));
+      dispatch(setMarketplaceKits(availableKits));
       dispatch(setInstalledKitsAction(installed));
     } catch (error) {
       console.error('[KitsManager] Failed to load kit data:', error);
@@ -241,6 +260,10 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
     }
     return results;
   }, [kits, installedKits, activeTab, searchQuery]);
+  const kitQuery = searchQuery.trim().toLowerCase();
+  const filteredStarterKits = STARTER_KITS.filter(kit =>
+    [i18nService.t(kit.nameKey), i18nService.t(kit.descriptionKey)].some(text => text.toLowerCase().includes(kitQuery)),
+  );
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -739,7 +762,7 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
         )}
 
         {/* Search */}
-        <ManagementSearchHeader description={i18nService.t('kitDescription')}>
+        <ManagementSearchHeader description={i18nService.t(onUseStarterKit ? 'kitCactusDescription' : 'kitDescription')}>
           <div className="management-search-header__search relative min-w-0">
             <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
             <input
@@ -772,6 +795,17 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
 
         {/* Marketplace / Installed tabs */}
         <div className="flex items-center border-b border-border">
+          {onUseStarterKit && (
+            <button
+              type="button"
+              aria-pressed={activeTab === KitTab.CactusClaw}
+              onClick={() => handleTabChange(KitTab.CactusClaw)}
+              className={`relative px-2.5 pb-2.5 pt-0.5 ${MANAGEMENT_TITLE_TEXT} font-semibold ${activeTab === KitTab.CactusClaw ? 'text-foreground' : 'text-secondary hover:text-foreground'}`}
+            >
+              {i18nService.t('kitCactusTab')}
+              {activeTab === KitTab.CactusClaw && <span aria-hidden="true" className="absolute -bottom-px inset-x-0 h-0.5 bg-primary" />}
+            </button>
+          )}
           {ENABLE_ONLINE_MARKETPLACE && (
             <button
               type="button"
@@ -807,7 +841,26 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
       </div>
 
       {/* Kit grid */}
-      {isLoading && kits.length === 0 ? (
+      {activeTab === KitTab.CactusClaw ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {filteredStarterKits.map(({ id, skillId, nameKey, descriptionKey, promptKey, icon: Icon }) => (
+            <article key={id} className="flex items-start gap-3.5 rounded-xl border border-border bg-surface p-4">
+              <div className="rounded-lg bg-primary-muted p-2.5 text-primary">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold text-foreground">{i18nService.t(nameKey)}</h2>
+                <p className="mt-1 text-sm text-secondary">{i18nService.t(descriptionKey)}</p>
+                <button type="button" className={`${KIT_CARD_ACTION_CLASS} mt-3`}
+                  onClick={() => onUseStarterKit?.(skillId, i18nService.t(promptKey))}>
+                  {i18nService.t('kitStartDraft')}
+                </button>
+              </div>
+            </article>
+          ))}
+          {filteredStarterKits.length === 0 && <p className="col-span-full py-10 text-center text-sm text-secondary">{i18nService.t('kitSearchNoResults')}</p>}
+        </div>
+      ) : isLoading && kits.length === 0 ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-hidden="true">
           {Array.from({ length: 4 }).map((_, idx) => (
             <div key={idx} className="min-h-[116px] animate-pulse rounded-xl border border-border bg-surface p-4">
@@ -846,13 +899,13 @@ const KitsManager: React.FC<KitsManagerProps> = ({ onTryAsking, onUseKit }) => {
             >
               {i18nService.t('kitClearSearch')}
             </button>
-          ) : activeTab === KitTab.Installed ? (
+          ) : activeTab === KitTab.Installed && (onUseStarterKit || ENABLE_ONLINE_MARKETPLACE) ? (
             <button
               type="button"
-              onClick={() => handleTabChange(KitTab.Marketplace)}
+              onClick={() => handleTabChange(onUseStarterKit ? KitTab.CactusClaw : KitTab.Marketplace)}
               className="mt-3 text-sm font-medium text-primary hover:underline"
             >
-              {i18nService.t('kitGoInstall')}
+              {i18nService.t(onUseStarterKit ? 'kitCactusTab' : 'kitGoInstall')}
             </button>
           ) : null}
         </div>

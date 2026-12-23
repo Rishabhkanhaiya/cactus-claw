@@ -1,4 +1,9 @@
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../../../shared/featureFlags';
+import {
+  ENABLE_DECISION_MODEL,
+  ENABLE_IM_CHANNELS,
+  ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC,
+  ENABLE_PLUGIN_MARKET,
+} from '../../../shared/featureFlags';
 export const SettingsTabId = {
   General: 'general',
   Appearance: 'appearance',
@@ -27,13 +32,13 @@ export const SETTINGS_TAB_ORDER: readonly SettingsTab[] = [
   SettingsTabId.Appearance,
   SettingsTabId.DesktopCompanion,
   SettingsTabId.Model,
-  SettingsTabId.Im,
+  ...(ENABLE_IM_CHANNELS ? [SettingsTabId.Im] : []),
   ...(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC ? [SettingsTabId.RemoteDevices] : []),
   SettingsTabId.BrowserWebAccess,
   SettingsTabId.CoworkMemory,
   SettingsTabId.Email,
-  SettingsTabId.Plugins,
-  SettingsTabId.Experimental,
+  ...(ENABLE_PLUGIN_MARKET ? [SettingsTabId.Plugins] : []),
+  ...(ENABLE_DECISION_MODEL ? [SettingsTabId.Experimental] : []),
   SettingsTabId.Shortcuts,
   SettingsTabId.DataPrivacy,
   SettingsTabId.Help,
@@ -49,7 +54,14 @@ export const RETIRED_SETTINGS_TABS: ReadonlySet<SettingsTab> = new Set<SettingsT
 ]);
 
 export const normalizeSettingsTab = (tab?: SettingsTab): SettingsTab => (
-  !tab || RETIRED_SETTINGS_TABS.has(tab) || (!ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC && tab === SettingsTabId.RemoteDevices) ? SettingsTabId.General : tab
+  !tab
+  || RETIRED_SETTINGS_TABS.has(tab)
+  || (!ENABLE_IM_CHANNELS && tab === SettingsTabId.Im)
+  || (!ENABLE_PLUGIN_MARKET && tab === SettingsTabId.Plugins)
+  || (!ENABLE_DECISION_MODEL && tab === SettingsTabId.Experimental)
+  || (!ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC && tab === SettingsTabId.RemoteDevices)
+    ? SettingsTabId.General
+    : tab
 );
 
 export const filterVisibleSettingsTabs = <T extends { key: SettingsTab }>(

@@ -18,43 +18,33 @@ import {
 const makeAccount = (overrides: Partial<EmailSkillAccountConfig> = {}): EmailSkillAccountConfig => ({
   ...createDraftEmailAccount('account-1'),
   name: 'Work Mail',
-  email: 'alice@163.com',
-  password: 'auth-code',
-  provider: EmailProviderId.Netease163,
-  imapHost: 'imap.163.com',
+  email: 'alice@gmail.com',
+  password: 'app-password',
+  provider: EmailProviderId.Gmail,
+  imapHost: 'imap.gmail.com',
   imapPort: 993,
   imapTls: true,
-  smtpHost: 'smtp.163.com',
-  smtpPort: 465,
-  smtpSecure: true,
-  smtpFrom: 'alice@163.com',
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 587,
+  smtpSecure: false,
+  smtpFrom: 'alice@gmail.com',
   enabled: true,
   ...overrides,
 });
 
 describe('emailSkillConfigHelpers', () => {
-  test('detectKnownEmailDomainPreset matches standard and variant providers', () => {
-    const netease = detectKnownEmailDomainPreset('Alice@163.com');
-    expect(netease?.provider).toBe(EmailProviderId.Netease163);
-    expect(netease?.imapHost).toBe('imap.163.com');
-    expect(netease?.smtpPort).toBe(465);
-    expect(netease?.smtpSecure).toBe(true);
-
-    const foxmail = detectKnownEmailDomainPreset('bob@foxmail.com');
-    expect(foxmail?.provider).toBe(EmailProviderId.QQ);
-    expect(foxmail?.imapHost).toBe('imap.qq.com');
+  test('detectKnownEmailDomainPreset matches Gmail and Outlook without hardcoded third-party Chinese mail presets', () => {
+    const gmail = detectKnownEmailDomainPreset('Alice@gmail.com');
+    expect(gmail?.provider).toBe(EmailProviderId.Gmail);
+    expect(gmail?.imapHost).toBe('imap.gmail.com');
+    expect(gmail?.smtpPort).toBe(587);
+    expect(gmail?.smtpSecure).toBe(false);
 
     const hotmail = detectKnownEmailDomainPreset('carol@hotmail.com');
     expect(hotmail?.provider).toBe(EmailProviderId.Outlook);
     expect(hotmail?.imapHost).toBe('outlook.office365.com');
 
-    const vip163 = detectKnownEmailDomainPreset('dave@vip.163.com');
-    expect(vip163?.provider).toBe(EmailProviderId.Custom);
-    expect(vip163?.imapHost).toBe('imap.vip.163.com');
-    expect(vip163?.smtpHost).toBe('smtp.vip.163.com');
-    expect(vip163?.smtpPort).toBe(465);
-
-    expect(detectKnownEmailDomainPreset('typing@163.co')).toBeNull();
+    expect(detectKnownEmailDomainPreset('typing@gmail.co')).toBeNull();
     expect(detectKnownEmailDomainPreset('corp@acme-inc.com')).toBeNull();
   });
 

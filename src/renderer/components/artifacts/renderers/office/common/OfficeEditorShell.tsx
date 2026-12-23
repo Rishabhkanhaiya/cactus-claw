@@ -232,6 +232,13 @@ export function OfficeEditorShell<TInfo extends OfficePackageInfo>({
           <button type="button" className="mt-2" onClick={() => { void openLocalPathWithToast(document.file.filePath); }}>{t('officeOpenExternal')}</button>
         </div>
       )}
+      {state.warnings && state.warnings.length > 0 && (
+        <div className="lobster-office-notice" role="status" data-testid="office-save-warnings">
+          {state.warnings.map((warning, idx) => (
+            <p key={idx}>{warning}</p>
+          ))}
+        </div>
+      )}
       {notices}
       {(keepToolbarWhenReadOnly || !readOnly) && toolbar}
       {children}

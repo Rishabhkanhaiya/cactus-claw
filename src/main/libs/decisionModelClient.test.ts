@@ -166,13 +166,13 @@ describe('parseDecisionEvaluateInput', () => {
 });
 
 describe('buildDecisionRequest', () => {
-  test('targets OpenRouter decisions with its pinned Jev model and app attribution', () => {
+  test('targets OpenRouter decisions with its pinned Jev model and no upstream app attribution', () => {
     const request = buildDecisionRequest(openRouterConfig, ticketInput);
 
     expect(request.url).toBe(OPENROUTER_DECISIONS_URL);
     expect(request.headers.Authorization).toBe(`Bearer ${API_KEY}`);
-    expect(request.headers['HTTP-Referer']).toBe('https://lobsterai.youdao.com');
-    expect(request.headers['X-Title']).toBe('LobsterAI');
+    expect(request.headers['HTTP-Referer']).toBeUndefined();
+    expect(request.headers['X-Title']).toBeUndefined();
     expect(JSON.parse(request.body)).toEqual({
       model: OPENROUTER_JEV_MODEL,
       state: ticketInput.state,
@@ -475,5 +475,31 @@ describe('testDecisionModelConnection', () => {
 
     expect(result.ok).toBe(false);
     expect(result.errorCode).toBe(DecisionModelErrorCode.Unauthorized);
+  });
+
+  test('blocks every outbound decision-model request in release builds', async () => {
+    const prevFlag = (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__;
+    const prevRelease = (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+    (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__ = false;
+    (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = true;
+    try {
+      const { fetch, calls } = recordingFetch(jsonResponse(200, typeSafeAnswers));
+      await expect(errorCodeOf(evaluateDecision(openRouterConfig, ticketInput, { fetch })))
+        .resolves.toBe(DecisionModelErrorCode.InvalidEndpoint);
+      const testRes = await testDecisionModelConnection(openRouterConfig, { fetch });
+      expect(testRes.ok).toBe(false);
+      expect(calls).toHaveLength(0);
+    } finally {
+      if (prevFlag === undefined) {
+        delete (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__;
+      } else {
+        (globalThis as { __CACTUS_ENABLE_DECISION_MODEL__?: boolean }).__CACTUS_ENABLE_DECISION_MODEL__ = prevFlag;
+      }
+      if (prevRelease === undefined) {
+        delete (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__;
+      } else {
+        (globalThis as { __CACTUS_RELEASE_BUILD__?: boolean }).__CACTUS_RELEASE_BUILD__ = prevRelease;
+      }
+    }
   });
 });

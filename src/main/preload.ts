@@ -622,6 +622,9 @@ contextBridge.exposeInMainWorld('electron', {
   generateSessionTitle: (request: GenerateSessionTitleRequest) =>
     ipcRenderer.invoke(CoworkIpcChannel.GenerateSessionTitle, request),
   getRecentCwds: (limit?: number) => ipcRenderer.invoke('get-recent-cwds', limit),
+  licenses: {
+    getBundle: () => ipcRenderer.invoke('licenses:getBundle'),
+  },
   decisionModel: {
     getConfig: () => ipcRenderer.invoke(DecisionModelIpcChannel.GetConfig),
     saveConfig: (update: DecisionModelConfigUpdate) => ipcRenderer.invoke(DecisionModelIpcChannel.SaveConfig, update),

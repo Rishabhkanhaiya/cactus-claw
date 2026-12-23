@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import {
   APP_UPDATE_FILE_INVALID_ERROR,
@@ -8,7 +8,11 @@ import {
   type AppUpdateRuntimeState,
   AppUpdateStatus,
 } from '../../../shared/appUpdate/constants';
+import { i18nService } from '../../services/i18n';
 import AppUpdateModal from './AppUpdateModal';
+
+beforeAll(() => void i18nService.setLanguage('zh', { persist: false }));
+afterAll(() => void i18nService.setLanguage('en', { persist: false }));
 
 const createState = (
   status: AppUpdateRuntimeState['status'],
@@ -57,7 +61,7 @@ describe('AppUpdateModal', () => {
     expect(html).toContain('app-update-dialog');
     expect(html).toContain('data-has-notes="true"');
     expect(html).toContain('更新已就绪');
-    expect(html).toContain('LobsterAI 2026.11.25');
+    expect(html).toContain('CactusClaw 2026.11.25');
     expect(html).toContain('v2026.11.18');
     expect(html).toContain('v2026.11.25');
     expect(html).toContain('发布于 2026-11-25');

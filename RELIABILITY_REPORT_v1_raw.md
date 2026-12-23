@@ -1,7 +1,9 @@
 # CactusClaw Capability-Reliability Report (`RELIABILITY_REPORT.md`)
 
+> **v2.2 Erratum (DEV-only, historical raw baseline preserved below)**: The `3` PowerPoint hallucinations recorded here (`pptx-03-qbr-tables`, `0/3`, lines 13/19/64) were false positives caused by a transposed `53520` constant in the `v1` grader (`quarterly_kpis.csv:2` actually has `53270`). Under `grader v2.2`, `pptx-03` is `3/3 PASS` with `0` PowerPoint hallucinations, leaving `1` `v1`-flagged Excel outlier count mismatch (`excel-07` in the initial batch) pending Step 4 review. See [GRADER_CHANGELOG_V2_2.md](file:///C:/Users/Rishabh_Joshi/Downloads/CACTUS%20CLAW/cactus-claw/GRADER_CHANGELOG_V2_2.md).
+
 **Generated**: 2026-12-15T08:53:39.832Z  
-**Total Runs Executed**: 96 (real LLM + tool runs in isolated workspaces)
+**Total Runs Executed**: 96 (real LLM + tool runs in isolated workspaces, `gemini-2.5-flash` DEV-only)
 
 ---
 

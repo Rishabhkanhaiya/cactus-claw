@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { normalizeCoworkSystemPrompt, requestsNoTodoUpdates } from './coworkSystemPrompt';
+import { isStandaloneGreeting, normalizeCoworkSystemPrompt, requestsNoTodoUpdates } from './coworkSystemPrompt';
 
 const LEGACY_SCHEDULED_TASK_BLOCK = [
   '## Scheduled Tasks',
@@ -27,28 +27,46 @@ const LEGACY_ENGLISH_DEFAULT = [
   '- If you change the plan, say so explicitly in the next update.',
 ].join('\n');
 
-const NEW_ZH_DEFAULT = '# 回复风格\n- 保持回复语言与用户输入一致。';
+const NEW_EN_DEFAULT = '# Style\n- Always think, explain your process, describe tool calls, and write your final reply in the same language as the user\'s input; only switch languages when the user explicitly asks.';
+
+const LEGACY_CHINESE_DEFAULT = [
+  '# 回复风格',
+  '- 始终使用与用户输入相同的语言进行思考、过程说明、工具调用描述与最终回复，仅在用户明确要求时切换语言。',
+  '- 回答简洁直接，先给结论或方案，再按需补充说明；列表尽量扁平，代码块注明语言标识。',
+  '',
+  '# 文件路径与工作目录',
+  '- 未经用户明确要求，严禁启动桌面 GUI 应用预览文件，交付直接给出文件链接即可。',
+].join('\n');
+
+test('short greetings match without swallowing a request or a file reference', () => {
+  expect(isStandaloneGreeting(' Hi! ')).toBe(true);
+  expect(isStandaloneGreeting('你好！')).toBe(true);
+  expect(isStandaloneGreeting('Hi, analyze the workbook.')).toBe(false);
+  expect(isStandaloneGreeting('Hi\n@report.xlsx')).toBe(false);
+  expect(isStandaloneGreeting('High priority')).toBe(false);
+});
 
 describe('normalizeCoworkSystemPrompt', () => {
   test('falls back to current default prompt when undefined', () => {
-    expect(normalizeCoworkSystemPrompt(undefined, NEW_ZH_DEFAULT)).toBe(NEW_ZH_DEFAULT);
+    expect(normalizeCoworkSystemPrompt(undefined, NEW_EN_DEFAULT)).toBe(NEW_EN_DEFAULT);
     expect(normalizeCoworkSystemPrompt(undefined, '')).toBeUndefined();
   });
 
-  test('strips legacy OpenClaw scheduled task prompt and upgrades legacy English default prompt', () => {
+  test('strips legacy OpenClaw scheduled task prompt and upgrades legacy English and Chinese default prompts', () => {
     const legacy = `${LEGACY_SCHEDULED_TASK_BLOCK}\n\n${LEGACY_ENGLISH_DEFAULT}`;
-    expect(normalizeCoworkSystemPrompt(legacy, NEW_ZH_DEFAULT)).toBe(NEW_ZH_DEFAULT);
+    expect(normalizeCoworkSystemPrompt(legacy, NEW_EN_DEFAULT)).toBe(NEW_EN_DEFAULT);
+    expect(normalizeCoworkSystemPrompt(LEGACY_CHINESE_DEFAULT, NEW_EN_DEFAULT)).toBe(NEW_EN_DEFAULT);
   });
 
   test('preserves custom user or plan-mode instructions alongside stripped legacy blocks', () => {
-    const legacyWithSkill = `${LEGACY_SCHEDULED_TASK_BLOCK}\n\n## 本轮已选技能\n<selected_skills></selected_skills>\n\n${LEGACY_ENGLISH_DEFAULT}`;
-    expect(normalizeCoworkSystemPrompt(legacyWithSkill, NEW_ZH_DEFAULT)).toBe(
-      `## 本轮已选技能\n<selected_skills></selected_skills>\n\n${NEW_ZH_DEFAULT}`,
+    const legacyWithSkill = `${LEGACY_SCHEDULED_TASK_BLOCK}\n\n## Selected Skills\n<selected_skills></selected_skills>\n\n${LEGACY_ENGLISH_DEFAULT}`;
+    expect(normalizeCoworkSystemPrompt(legacyWithSkill, NEW_EN_DEFAULT)).toBe(
+      `## Selected Skills\n<selected_skills></selected_skills>\n\n${NEW_EN_DEFAULT}`,
     );
   });
 
-  test('keeps clean Chinese prompts untouched', () => {
-    expect(normalizeCoworkSystemPrompt(NEW_ZH_DEFAULT, NEW_ZH_DEFAULT)).toBe(NEW_ZH_DEFAULT);
+  test('keeps clean English prompts untouched', () => {
+    expect(normalizeCoworkSystemPrompt(NEW_EN_DEFAULT, NEW_EN_DEFAULT)).toBe(NEW_EN_DEFAULT);
   });
 });
 

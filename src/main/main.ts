@@ -2,9 +2,12 @@ import crypto from 'crypto';
 import { hardenWindowDevTools, isDevToolsAllowed } from './security/devToolsGuard';
 import {
   collectClientFingerprint,
+  getActiveClientFingerprint,
+  getActiveClientFingerprintHeaders,
   installApiFingerprintInterceptor,
   setActiveClientFingerprint,
 } from './security/clientFingerprint';
+import { registerDesktopDevice } from './libs/deviceRegistration';
 import {
   app,
   BrowserWindow,
@@ -186,7 +189,17 @@ import {
   EnterpriseQuotaMessageMetadataKey,
 } from '../shared/enterpriseAccount/constants';
 import { resolveEnterpriseQuotaError } from '../shared/enterpriseAccount/quotaError';
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../shared/featureFlags';
+import { BRAND } from '../brand';
+import {
+  ENABLE_DECISION_MODEL,
+  ENABLE_IM_CHANNELS,
+  ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC,
+} from '../shared/featureFlags';
+import {
+  createEgressGuard,
+  runWithUserAgentToolContext,
+  setActiveEgressGuard,
+} from './security/egressGuard';
 import {
   HtmlShareAccessMode,
   type HtmlShareAccessMode as HtmlShareAccessModeValue,
@@ -292,6 +305,7 @@ import {
   clearSecureAuthTokens,
   getSecureAuthTokens,
   saveSecureAuthTokens,
+  SECURE_AUTH_TOKENS_KEY,
 } from './auth/secureTokenStore';
 import { buildCspDirectives } from './security/csp';
 import { openExternalSafely } from './security/externalUrl';
@@ -2433,7 +2447,7 @@ let lastAuthGateSessionChangeReason: AuthSessionChangeReason | null = null;
 let authGateLifecycle: AuthGateLifecycleCoordinator | null = null;
 
 const getAuthAccessState = (): AuthAccessState => {
-  const serverAuthEnabled = Boolean(process.env.CACTUS_SERVER_BASE_URL);
+  const serverAuthEnabled = Boolean(getServerApiBaseUrl());
   if (!serverAuthEnabled) {
     return {
       policy: resolvedAuthAccessPolicy,
@@ -2455,7 +2469,7 @@ const getAuthAccessState = (): AuthAccessState => {
   return evaluateAuthAccessState({
     policy: resolvedAuthAccessPolicy,
     enterpriseLoginHidden: enterpriseConfig?.ui?.login === 'hide',
-    hasCredentials: Boolean(store.get('auth_tokens')),
+    hasCredentials: getSecureAuthTokens(store, safeStorage) !== null,
     lastSessionChangeReason: lastAuthGateSessionChangeReason,
     privacyAgreed: store.get<boolean>('privacy_agreed') === true,
   });
@@ -2529,6 +2543,8 @@ const neteaseMailDesktop = createNeteaseMailDesktop({
   sync: options => syncOpenClawConfig(options),
 });
 
+const getDshGeneratedMcpDir = (): string => path.join(app.getPath('userData'), 'dsh-generated-mcp');
+
 const getDshBootstrap = (): DshBootstrap => {
   if (!dshBootstrap) {
     const userDataDir = app.getPath('userData');
@@ -2574,10 +2590,12 @@ const getDshBootstrap = (): DshBootstrap => {
             }
           },
         }),
-        createDshDecisionToolProvider({
-          getConfig: () => readDecisionModelConfig(getStore()),
-          fetch: (url, init) => session.defaultSession.fetch(url, init),
-        }),
+        ...(ENABLE_DECISION_MODEL
+          ? [createDshDecisionToolProvider({
+            getConfig: () => readDecisionModelConfig(getStore()),
+            fetch: (url, init) => session.defaultSession.fetch(url, init),
+          })]
+          : []),
         createDshHtmlRenderProvider({
           resolveAllowedRoots: ({ coworkSessionId, agentId }) => {
             const roots: string[] = [];
@@ -2590,7 +2608,9 @@ const getDshBootstrap = (): DshBootstrap => {
         }),
       ],
       webSearchHandler: ({ query, maxResults, signal }) => (
-        getWebSearchHost().search({ query, maxResults }, signal)
+        runWithUserAgentToolContext('web_search', () => (
+          getWebSearchHost().search({ query, maxResults }, signal)
+        ))
       ),
       userDataDir,
       db: getStore().getDatabase(),
@@ -3277,6 +3297,7 @@ const resolveCoworkAgentEngine = (): CoworkAgentEngine => {
 
 const remoteAccountTransition = new RemoteAccountTransition();
 function readConfiguredDshImInstances() {
+  if (!ENABLE_IM_CHANNELS) return [];
   const imConfig = getIMGatewayManager().getConfig() as unknown as Record<string, unknown>;
   return buildDshImChannelInstances({
     imConfig,
@@ -3436,12 +3457,12 @@ const syncOpenClawConfig = async (options: {
           ...(srv.connectionTimeoutMs ? { connectionTimeoutMs: srv.connectionTimeoutMs } : {}),
         });
       }
-      const generatedDir = path.join(app.getPath("userData"), "dsh-generated-mcp");
+      const generatedDir = getDshGeneratedMcpDir();
       fs.mkdirSync(generatedDir, { recursive: true });
       const browserBridgeUrl = getMcpRuntime().getBrowserCallbackUrl();
       if (browserBridgeUrl) {
         const browserLaunch = resolveLobsterBrowserMcpStdioLaunch(generatedDir, {
-          electronNodeRuntimePath: getElectronNodeRuntimePath(),
+          electronNodeRuntimePath: bootstrap.executablePath,
           bridgeUrl: browserBridgeUrl,
           bridgeSecret: getMcpRuntime().getBridgeSecret(),
         });
@@ -3459,7 +3480,7 @@ const syncOpenClawConfig = async (options: {
         }
       }
       const officeServers = officeEditing.mcpServers(generatedDir, {
-        electronNodeRuntimePath: getElectronNodeRuntimePath(),
+        electronNodeRuntimePath: bootstrap.executablePath,
         bridgeSecret: getMcpRuntime().getBridgeSecret(),
         callbackUrl: id => getMcpRuntime().getEditorCallbackUrl(id),
       });
@@ -4166,6 +4187,9 @@ const startAskUserServer = async (): Promise<void> => {
 };
 
 const getIMGatewayManager = () => {
+  if (!ENABLE_IM_CHANNELS) {
+    throw new Error('IM channels are disabled in release builds.');
+  }
   if (!imGatewayManager) {
     const sqliteStore = getStore();
 
@@ -4450,7 +4474,7 @@ const getIMGatewayManager = () => {
 const refreshImSessionWorkingDirectoriesForAgent = (agentId: string): number => {
   const normalizedAgentId = agentId.trim() || AgentId.Main;
   const resolvedCwd = resolveAgentDefaultWorkingDirectory(normalizedAgentId);
-  if (!resolvedCwd) {
+  if (!ENABLE_IM_CHANNELS || !resolvedCwd) {
     return 0;
   }
 
@@ -5029,7 +5053,7 @@ const resolveHappyHorse11Selection = (
     return {
       type: 't2v',
       upstreamModel: 'happyhorse-1.1-t2v',
-      reason: '未检测到输入图片，使用文生视频子模型 happyhorse-1.1-t2v',
+      reason: 'No input image detected; using text-to-video submodel happyhorse-1.1-t2v',
       imageCount,
     };
   }
@@ -5037,14 +5061,14 @@ const resolveHappyHorse11Selection = (
     return {
       type: 'i2v',
       upstreamModel: 'happyhorse-1.1-i2v',
-      reason: '检测到 1 张输入图片，使用图生视频子模型 happyhorse-1.1-i2v',
+      reason: '1 input image detected; using image-to-video submodel happyhorse-1.1-i2v',
       imageCount,
     };
   }
   return {
     type: 'r2v',
     upstreamModel: 'happyhorse-1.1-r2v',
-    reason: `检测到 ${imageCount} 张输入图片，使用参考生视频子模型 happyhorse-1.1-r2v`,
+    reason: `Detected ${imageCount} input images; using reference-to-video submodel happyhorse-1.1-r2v`,
     imageCount,
   };
 };
@@ -5337,7 +5361,7 @@ const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
   if (isDev) {
-    console.warn('[Main] Development startup skipped: another LobsterAI instance is already running. Quit that instance and restart electron:dev to load the current source.');
+    console.warn('[Main] Development startup skipped: another CactusClaw instance is already running. Quit that instance and restart electron:dev to load the current source.');
   }
   app.quit();
 } else {
@@ -5475,6 +5499,7 @@ if (!gotTheLock) {
         cwd,
         appPath: process.defaultApp ? app.getAppPath() : undefined,
         isExistingPath: fs.existsSync,
+        internalRoots: [getDshGeneratedMcpDir()],
       })
       : []
   );
@@ -5516,7 +5541,7 @@ if (!gotTheLock) {
     // to the prompt or pull the window to the front.
     const bundledPathArg = findBundledPathArg(commandLine, {
       cwd: workingDirectory,
-      bundledRoots: [process.resourcesPath, dshBootstrap?.runtimeDir]
+      bundledRoots: [process.resourcesPath, dshBootstrap?.runtimeDir, getDshGeneratedMcpDir()]
         .filter((root): root is string => Boolean(root)),
     });
     if (bundledPathArg) {
@@ -5646,10 +5671,42 @@ if (!gotTheLock) {
   ipcMain.on('network:status-change', (_event, status: 'online' | 'offline') => {
     console.log(`[Main] Network status changed: ${status}`);
 
-    if (status === 'online' && imGatewayManager && !isAuthGateBlocked()) {
+    if (ENABLE_IM_CHANNELS && status === 'online' && imGatewayManager && !isAuthGateBlocked()) {
       console.log('[Main] Network restored, reconnecting IM gateways...');
       imGatewayManager.reconnectAllDisconnected();
     }
+  });
+
+  // Open-source licenses & SBOM bundle viewer for Settings -> About
+  ipcMain.handle('licenses:getBundle', () => {
+    const baseDirs = [
+      ...(app.isPackaged ? [path.join(process.resourcesPath, 'licenses')] : []),
+      path.join(app.getAppPath(), 'resources', 'licenses'),
+      path.resolve(process.cwd(), 'resources', 'licenses'),
+    ];
+    for (const dir of baseDirs) {
+      const textPath = path.join(dir, 'THIRD_PARTY_LICENSES.txt');
+      const manifestPath = path.join(dir, 'manifest.json');
+      const sbomPath = path.join(dir, 'sbom.json');
+      if (fs.existsSync(textPath)) {
+        try {
+          const thirdPartyLicensesText = fs.readFileSync(textPath, 'utf8');
+          const manifest = fs.existsSync(manifestPath)
+            ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+            : undefined;
+          return {
+            ok: true,
+            draftNotice: manifest?.draftNotice || 'DRAFT — FOR LEGAL REVIEW',
+            thirdPartyLicensesText,
+            manifest,
+            sbomPath: fs.existsSync(sbomPath) ? sbomPath : undefined,
+          };
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+    }
+    return { ok: false, error: 'License bundle not found on disk.' };
   });
 
   // Log IPC handlers
@@ -6231,6 +6288,9 @@ if (!gotTheLock) {
     saveTokens: tokens => saveAuthTokens(tokens.accessToken, tokens.refreshToken),
     fetch: (url, options) => {
       const headers = new Headers(options?.headers);
+      for (const [name, value] of Object.entries(getActiveClientFingerprintHeaders())) {
+        headers.set(name, value);
+      }
       for (const [name, value] of Object.entries(getEnterpriseAccountHeaders())) {
         headers.set(name, value);
       }
@@ -6328,10 +6388,12 @@ if (!gotTheLock) {
         clearMediaStatusPollCountsForSession(sessionId);
         // Clean up IM session mapping so that new channel messages
         // create a fresh session instead of referencing a deleted one.
-        try {
-          getIMGatewayManager()?.getIMStore()?.deleteSessionMappingByCoworkSessionId(sessionId);
-        } catch {
-          cleanupFailed = true;
+        if (ENABLE_IM_CHANNELS) {
+          try {
+            getIMGatewayManager()?.getIMStore()?.deleteSessionMappingByCoworkSessionId(sessionId);
+          } catch {
+            cleanupFailed = true;
+          }
         }
         // Notify runtime to purge in-memory caches for this session
         // so that channel messages can create a fresh session.
@@ -6777,7 +6839,7 @@ if (!gotTheLock) {
     const previous = getStore().get<{ phase: string; identity: string }>(key);
     if (previous && (previous.phase !== 'ready' || previous.identity !== payloadHash([actor, route]))) fence();
     else getStore().set(key, { phase: 'ready', identity: payloadHash([actor, route]) });
-    for (const setting of ['auth_tokens', LogReporterStoreKey.AuthUser, 'enterprise_account_context', 'app_config', remoteScopePendingKey]) {
+    for (const setting of [SECURE_AUTH_TOKENS_KEY, LogReporterStoreKey.AuthUser, 'enterprise_account_context', 'app_config', remoteScopePendingKey]) {
       getStore().onCriticalChange(setting, () => {
         if (setting === 'app_config') refreshEndpointsTestMode(getStore());
         const next = getCurrentRemoteOwner();
@@ -9260,7 +9322,10 @@ if (!gotTheLock) {
       console.log(`[Auth] requesting auth exchange at ${exchangeUrl}`);
       const resp = await net.fetch(exchangeUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getActiveClientFingerprintHeaders(),
+        },
         body: JSON.stringify(withKeyfromBody({ authCode: code })),
         signal: AbortSignal.any([loginAttempt.signal, AbortSignal.timeout(30_000)]),
       });
@@ -9355,6 +9420,15 @@ if (!gotTheLock) {
         reason: AuthSessionChangeReason.UserLogin,
       }, _event.sender.id);
       desktopCompanionManager?.handleLoginSucceeded();
+      void registerDesktopDevice({
+        serverBaseUrl,
+        fingerprint: getActiveClientFingerprint(),
+        userDataDir: app.getPath('userData'),
+        executablePath: app.getPath('exe'),
+        accessToken: exchanged.accessToken,
+        reportInstall: false,
+        fetchImpl: (url, init) => net.fetch(url, init),
+      });
       return {
         success: true,
         user: body.data.user,
@@ -9799,6 +9873,7 @@ if (!gotTheLock) {
           headers: {
             Authorization: `Bearer ${tokens.accessToken}`,
             'Content-Type': 'application/json',
+            ...getActiveClientFingerprintHeaders(),
             ...enterpriseHeaders,
           },
           body: logoutBody,
@@ -9835,7 +9910,10 @@ if (!gotTheLock) {
       console.log(`[Auth:getPricingCatalog] requesting public pricing catalog at ${url}`);
       const resp = await net.fetch(url, {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          ...getActiveClientFingerprintHeaders(),
+        },
         signal: controller.signal,
       });
       console.log(`[Auth:getPricingCatalog] server returned HTTP ${resp.status}.`);
@@ -10972,16 +11050,7 @@ if (!gotTheLock) {
 
   ipcMain.handle(OpenClawEngineIpc.RepairGatewayState, async () => {
     if (isAuthGateBlocked()) return createAuthRequiredIpcError();
-    try {
-      const status = await getDshBootstrap().restart();
-      return { success: status.phase === 'running', status };
-    } catch (error) {
-      return {
-        success: false,
-        status: getDshBootstrap().getEngineStatus(),
-        error: error instanceof Error ? error.message : 'Failed to restart DSH host',
-      };
-    }
+    return getDshBootstrap().repair();
   });
 
   let repairLoopbackFirewallPromise: Promise<LoopbackFirewallRepairResult & { status: DshCompatEngineStatus }> | null = null;
@@ -11049,7 +11118,7 @@ if (!gotTheLock) {
       return { success: true, state };
     } catch (error) {
       console.error('[AgentBrowserHost] In-app browser action failed:', error);
-      const message = !current() ? t('authAccountChanged') : error instanceof Error ? error.message : 'LobsterAI in-app browser action failed.';
+      const message = !current() ? t('authAccountChanged') : error instanceof Error ? error.message : 'CactusClaw in-app browser action failed.';
       return {
         success: false,
         state: {
@@ -11150,7 +11219,7 @@ if (!gotTheLock) {
           const host = getAgentBrowserHost();
           const currentState = host.getState();
           const currentTab = currentState.tabs.find(tab => tab.pageId === currentState.selectedPageId);
-          if (!currentTab) throw new Error('No LobsterAI browser page is open.');
+          if (!currentTab) throw new Error('No CactusClaw browser page is open.');
           const nextFactor = action === AgentBrowserHostMenuAction.ZoomOut
             ? currentTab.zoomFactor - AgentBrowserZoom.Step
             : action === AgentBrowserHostMenuAction.ZoomIn
@@ -11241,11 +11310,13 @@ if (!gotTheLock) {
     isAuthGateBlocked,
   });
 
-  registerDecisionModelHandlers({
-    getStore: () => getStore(),
-    setDecisionToolHandler: handler => getMcpRuntime().setDecisionToolHandler(handler),
-    syncOpenClawConfig,
-  });
+  if (ENABLE_DECISION_MODEL) {
+    registerDecisionModelHandlers({
+      getStore: () => getStore(),
+      setDecisionToolHandler: handler => getMcpRuntime().setDecisionToolHandler(handler),
+      syncOpenClawConfig,
+    });
+  }
 
   registerContextCleanupHandlers({
     getService: getContextCleanupService,
@@ -11774,7 +11845,7 @@ if (!gotTheLock) {
         let retryRequestId: string | undefined;
         if (options.retryMessageId) {
           const { sessionId, retryMessageId, analytics } = options;
-          if (getIMGatewayManager()?.getIMStore()?.getSessionMappingByCoworkSessionId(sessionId)) {
+          if (ENABLE_IM_CHANNELS && getIMGatewayManager()?.getIMStore()?.getSessionMappingByCoworkSessionId(sessionId)) {
             return { success: false, error: t('coworkUnsentRetryUnavailable') };
           }
           const { message, requestId } = getRetryableUserMessage(getCoworkStore(), sessionId, retryMessageId, submissionOwner(requestAccountScope));
@@ -12091,7 +12162,7 @@ if (!gotTheLock) {
     canRead: canViewCoworkSession,
     getStore: getCoworkStore,
     getRuntime: getCoworkEngineRouter,
-    isRemoteManaged: sessionId => Boolean(getIMGatewayManager()?.getIMStore()?.getSessionMappingByCoworkSessionId(sessionId)),
+    isRemoteManaged: sessionId => ENABLE_IM_CHANNELS && Boolean(getIMGatewayManager()?.getIMStore()?.getSessionMappingByCoworkSessionId(sessionId)),
     hasPendingMedia: sessionId => [...pendingMediaTasks.values()].some(task => task.sessionId === sessionId),
     resolveImageEdit: (sessionId, requestId) => {
       try {
@@ -12866,9 +12937,9 @@ if (!gotTheLock) {
   ipcMain.handle(CoworkIpcChannel.IsSessionRemoteManaged, async (_event, sessionId: string) => {
     try {
       getCoworkStore().remote.assertActor(sessionId, getCurrentRemoteOwner());
-      const mapping = getIMGatewayManager()
-        ?.getIMStore()
-        ?.getSessionMappingByCoworkSessionId(sessionId);
+      const mapping = ENABLE_IM_CHANNELS
+        ? getIMGatewayManager()?.getIMStore()?.getSessionMappingByCoworkSessionId(sessionId)
+        : null;
       return { success: true, remoteManaged: !!mapping };
     } catch (error) {
       return {
@@ -13132,7 +13203,7 @@ if (!gotTheLock) {
     getCoworkStore,
     getCoworkEngineRouter,
     hasPendingMediaTask: sessionId => [...pendingMediaTasks.values()].some(task => task.sessionId === sessionId),
-    getIMGatewayManager,
+    getIMGatewayManager: () => (ENABLE_IM_CHANNELS ? getIMGatewayManager() : null),
     refreshImSessionWorkingDirectoriesForAgent,
     resolveAgentWorkspacePath,
     resolveDefaultAgentModelRef,
@@ -13708,7 +13779,7 @@ if (!gotTheLock) {
   });
   initScheduledTaskHelpers({
     getIMGatewayManager: () => ({
-      getConfig: () => getIMGatewayManager().getConfig() as unknown as Record<string, unknown>,
+      getConfig: () => (ENABLE_IM_CHANNELS ? (getIMGatewayManager().getConfig() as unknown as Record<string, unknown>) : {}),
     }),
   });
   const scheduledTaskHandlerDeps = {
@@ -13718,31 +13789,40 @@ if (!gotTheLock) {
     getIMGatewayManager: () => ({
       getIMStore: () => ({
         getSessionMapping: (conversationId: string, platform: string) =>
-          getIMGatewayManager()
-            .getIMStore()
-            .getSessionMapping(conversationId, platform as Platform),
-        getIMSettings: () => getIMGatewayManager().getConfig().settings,
+          ENABLE_IM_CHANNELS
+            ? getIMGatewayManager()
+              .getIMStore()
+              .getSessionMapping(conversationId, platform as Platform)
+            : null,
+        getIMSettings: () => (ENABLE_IM_CHANNELS ? getIMGatewayManager().getConfig().settings : {}),
         getConversationReplyRoute: (platform: Platform, conversationId: string) =>
-          getIMGatewayManager().getIMStore().getConversationReplyRoute(platform, conversationId),
+          ENABLE_IM_CHANNELS
+            ? getIMGatewayManager().getIMStore().getConversationReplyRoute(platform, conversationId)
+            : null,
         listSessionMappings: (platform: string, accountId?: string) =>
-          getIMGatewayManager()
-            .getIMStore()
-            .listSessionMappings(platform as Platform, accountId)
-            .map(mapping => ({
-              ...mapping,
-              lastActiveAt: String(mapping.lastActiveAt),
-            })),
+          ENABLE_IM_CHANNELS
+            ? getIMGatewayManager()
+              .getIMStore()
+              .listSessionMappings(platform as Platform, accountId)
+              .map(mapping => ({
+                ...mapping,
+                lastActiveAt: String(mapping.lastActiveAt),
+              }))
+            : [],
       }),
       primeConversationReplyRoute: (
         platform: string,
         conversationId: string,
         coworkSessionId: string,
-      ) =>
-        getIMGatewayManager().primeConversationReplyRoute(
-          platform as Platform,
-          conversationId,
-          coworkSessionId,
-        ),
+      ) => (
+        ENABLE_IM_CHANNELS
+          ? getIMGatewayManager().primeConversationReplyRoute(
+            platform as Platform,
+            conversationId,
+            coworkSessionId,
+          )
+          : undefined
+      ),
     }),
     getCoworkSessionTitle: (sessionId: string) =>
       getCoworkStore().getSession(sessionId, 0)?.title ?? null,
@@ -13761,6 +13841,7 @@ if (!gotTheLock) {
   registerPermissionIpcHandlers({ ipcMain, isDev });
 
   // ==================== IM Gateway IPC Handlers ====================
+  if (ENABLE_IM_CHANNELS) {
 
   const prepareImSourceBinding = () => {
     const epoch = getRemoteAccountEpoch();
@@ -14835,7 +14916,7 @@ if (!gotTheLock) {
     try {
       return await getIMGatewayManager().startFeishuInstallQrcode(isLark);
     } catch (error) {
-      throw new Error(error instanceof Error ? error.message : '获取二维码失败');
+      throw new Error(error instanceof Error ? error.message : 'Failed to fetch QR code');
     }
   });
 
@@ -14843,7 +14924,7 @@ if (!gotTheLock) {
     try {
       return await getIMGatewayManager().pollFeishuInstall(deviceCode);
     } catch (error) {
-      return { done: false, error: error instanceof Error ? error.message : '轮询失败' };
+      return { done: false, error: error instanceof Error ? error.message : 'Polling failed' };
     }
   });
 
@@ -14853,7 +14934,7 @@ if (!gotTheLock) {
       try {
         return await getIMGatewayManager().verifyFeishuCredentials(appId, appSecret);
       } catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : '验证失败' };
+        return { success: false, error: error instanceof Error ? error.message : 'Verification failed' };
       }
     },
   );
@@ -14863,7 +14944,7 @@ if (!gotTheLock) {
     try {
       return await getIMGatewayManager().startDingTalkInstallQrcode();
     } catch (error) {
-      throw new Error(error instanceof Error ? error.message : '获取二维码失败');
+      throw new Error(error instanceof Error ? error.message : 'Failed to fetch QR code');
     }
   });
 
@@ -14873,7 +14954,7 @@ if (!gotTheLock) {
       try {
         return await getIMGatewayManager().pollDingTalkInstall(deviceCode);
       } catch (error) {
-        return { done: false, error: error instanceof Error ? error.message : '轮询失败' };
+        return { done: false, error: error instanceof Error ? error.message : 'Polling failed' };
       }
     },
   );
@@ -14884,10 +14965,11 @@ if (!gotTheLock) {
       try {
         return await getIMGatewayManager().verifyDingTalkCredentials(clientId, clientSecret);
       } catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : '验证失败' };
+        return { success: false, error: error instanceof Error ? error.message : 'Verification failed' };
       }
     },
   );
+  } // end if (ENABLE_IM_CHANNELS)
 
   // GitHub Copilot device code authentication handlers
   ipcMain.handle('github-copilot:request-device-code', async () => {
@@ -16210,14 +16292,17 @@ if (!gotTheLock) {
 
   // ─── end OAuth ───
 
-  // 企微 SDK 授权弹窗白名单域名
-  const WECOM_AUTH_HOSTNAMES = new Set([
-    'work.weixin.qq.com',
-    'open.work.weixin.qq.com',
-    'wwcdn.weixin.qq.com',
-  ]);
+  // WeCom SDK auth popup allowlist (disabled and stripped in release builds)
+  const WECOM_AUTH_HOSTNAMES: ReadonlySet<string> = ENABLE_IM_CHANNELS
+    ? new Set([
+      'work.weixin.qq.com',
+      'open.work.weixin.qq.com',
+      'wwcdn.weixin.qq.com',
+    ])
+    : new Set();
 
   const isWecomAuthUrl = (url: string): boolean => {
+    if (!ENABLE_IM_CHANNELS) return false;
     try {
       const hostname = new URL(url).hostname;
       return WECOM_AUTH_HOSTNAMES.has(hostname);
@@ -16296,7 +16381,7 @@ if (!gotTheLock) {
         wordWasm: wordPanel.isDocument(details.url, details.webContentsId),
         localFileScheme: ArtifactPreviewProtocol.LocalFile,
         skinScheme: SKIN_PRIVILEGED_SCHEME.scheme,
-        serverBaseUrl: process.env.CACTUS_SERVER_BASE_URL,
+        serverBaseUrl: getServerApiBaseUrl() || process.env.CACTUS_SERVER_BASE_URL,
       });
 
       callback({
@@ -16586,7 +16671,7 @@ if (!gotTheLock) {
       markFirstFrameRendered(source);
       // Initialize main-process i18n from stored language before creating UI elements.
       const initLang = getStore().get<{ language?: string }>('app_config')?.language;
-      setLanguage(initLang === 'en' ? 'en' : 'zh');
+      setLanguage(initLang === 'zh' ? 'zh' : 'en');
       // 窗口就绪后创建系统托盘
       createTray(() => isQuitting ? null : mainWindow, {
         isEnabled: () => desktopCompanionManager?.getState().preferences.enabled ?? false,
@@ -17030,12 +17115,16 @@ if (!gotTheLock) {
       resourcesPath: process.resourcesPath,
       distElectronDir: path.join(__dirname, '..'),
       userDataDir: app.getPath('userData'),
+      os: process.platform,
+      osRelease: os.release(),
+      arch: process.arch,
     });
     setActiveClientFingerprint(clientFingerprint);
-    if (process.env.CACTUS_SERVER_BASE_URL) {
+    const configuredServerBaseUrl = getServerApiBaseUrl();
+    if (configuredServerBaseUrl) {
       installApiFingerprintInterceptor(
         session.defaultSession,
-        process.env.CACTUS_SERVER_BASE_URL,
+        configuredServerBaseUrl,
         clientFingerprint,
       );
     }
@@ -17309,6 +17398,38 @@ if (!gotTheLock) {
         });
     }
 
+    // Install 3-tier outbound egress guard (default: report-only; CACTUS_EGRESS_MODE=enforce).
+    const egressGuard = createEgressGuard({
+      extraAppOrigins: [
+        getServerApiBaseUrl(),
+        BRAND.domain,
+        BRAND.websiteUrl,
+        BRAND.docsUrl,
+        process.env.CACTUS_UPDATE_FEED_URL || '',
+      ].filter(Boolean),
+      customerAllowlistFilePath: path.join(app.getPath('userData'), 'customer-outbound-allowlist.json'),
+      auditLogPath: path.join(app.getPath('userData'), 'logs', 'egress-audit.jsonl'),
+    });
+    egressGuard.attachElectronSession(session.defaultSession);
+    egressGuard.installFetchInterceptor();
+    egressGuard.installNodeHttpInterceptor();
+    setActiveEgressGuard(egressGuard);
+    console.log(`[EgressGuard] initialized (mode=${egressGuard.mode}, appHosts=${egressGuard.getAppAllowlistHosts().length})`);
+    const startupServerBaseUrl = getServerApiBaseUrl();
+    if (startupServerBaseUrl) {
+      const startupTokens = remoteCredentialsAllowed ? getAuthTokens() : null;
+      void registerDesktopDevice({
+        serverBaseUrl: startupServerBaseUrl,
+        fingerprint: clientFingerprint,
+        userDataDir: app.getPath('userData'),
+        executablePath: app.getPath('exe'),
+        accessToken: startupTokens?.accessToken,
+        authenticatedFetch: startupTokens ? (url, init) => fetchWithAuth(url, init) : undefined,
+        fetchImpl: (url, init) => net.fetch(url, init),
+        egressGuard,
+      });
+    }
+
     // Start the unified model auth proxy before DSH starts so LobsterAI Plan,
     // Copilot, Codex OAuth, and xAI OAuth route through loopback `/v1/<provider>`.
     profiler.mark('modelAuthProxy');
@@ -17353,7 +17474,7 @@ if (!gotTheLock) {
     profiler.mark('enterpriseConfigSync');
     // so enterprise data is in SQLite when the config is generated.
     const enterpriseConfigPath = resolveEnterpriseConfigPath();
-    if (enterpriseConfigPath) {
+    if (enterpriseConfigPath && ENABLE_IM_CHANNELS) {
       try {
         const imStoreInstance = getIMGatewayManager().getIMStore();
         const mcpStoreInstance = getMcpRuntime().getStore();
@@ -17545,7 +17666,11 @@ if (!gotTheLock) {
     authGateLifecycle = new AuthGateLifecycleCoordinator({
       isBlocked: isAuthGateBlocked,
       startDshAndScheduler: () => startDshAndScheduler('post-login'),
-      startImGateways: () => getIMGatewayManager().startAllEnabled(),
+      startImGateways: async () => {
+        if (ENABLE_IM_CHANNELS) {
+          await getIMGatewayManager().startAllEnabled();
+        }
+      },
       stopCoworkSessions: () => {
         coworkEngineRouter?.stopAllSessions();
       },
@@ -17782,8 +17907,8 @@ if (!gotTheLock) {
       handleDeepLink(coldStartDeepLink);
     }
 
-    // Auto-reconnect IM bots (skipped if initial DSH bootstrap is already syncing IM in Phase 2).
-    if (!isAuthGateBlocked()) {
+    // Auto-reconnect IM bots (disabled in release builds when IM channels are off).
+    if (ENABLE_IM_CHANNELS && !isAuthGateBlocked()) {
       getIMGatewayManager()
         .startAllEnabled()
         .catch(error => {
@@ -17905,7 +18030,7 @@ if (!gotTheLock) {
       const currentLanguage = newConfig?.language;
       if (currentLanguage !== lastLanguage) {
         lastLanguage = currentLanguage;
-        setLanguage(currentLanguage === 'en' ? 'en' : 'zh');
+        setLanguage(currentLanguage === 'zh' ? 'zh' : 'en');
         updateTrayMenu(() => isQuitting ? null : mainWindow);
       }
 

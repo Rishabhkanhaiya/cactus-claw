@@ -3,11 +3,13 @@
 ## 1. Prerequisites (GitHub Repository Variables & Secrets)
 - **Variables**:
   - `CACTUS_BRAND_DOMAIN`: your production domain (e.g., `cactusclaw.ai`)
+  - `CACTUS_SERVER_BASE_URL`: the HTTPS origin of the intended API, baked into desktop installers
   - `CACTUS_RUNTIME_CDN_BASE_URL`: your S3/R2 runtime tarball base URL
   - `CACTUS_UPDATE_FEED_URL`: `https://updates.<domain>`
   - `R2_ENDPOINT` / `R2_BUCKET_URL`: S3-compatible endpoint and `s3://<bucket>` path
 - **Secrets**:
-  - `CSC_LINK`, `CSC_KEY_PASSWORD` (Windows EV/OV cert & macOS Developer ID Application `.p12`)
+  - `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` (Windows signing)
+  - `CSC_LINK`, `CSC_KEY_PASSWORD` (macOS Developer ID Application signing)
   - `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (macOS notarization)
   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (S3/R2 upload credentials)
 

@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "creditUnitName": "credits",
+  "pricingStatus": "early_access",
+  "billingLive": false,
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free Trial",
+      "tagline": "Try CactusClaw on your own files with a small starter allowance.",
+      "pricingDisplay": "Free after email verification",
+      "billingCycleLabel": "Starter allowance",
+      "ctaLabel": "Get started",
+      "ctaHref": "/portal#/register?plan=free",
+      "highlight": false,
+      "rpmLimit": 10,
+      "fiveHourCapMicros": 100000,
+      "weeklyCapMicros": 250000,
+      "monthlySpendCapMicros": 0,
+      "maxRequestCostMicros": 250000,
+      "publishedPriceCents": null,
+      "publishedCredits": null,
+      "features": [
+        "Windows desktop app (early access)",
+        "Small starter credit allowance after email verification",
+        "Approved standard models",
+        "Fixed starter usage cap"
+      ],
+      "comingSoonFeatures": []
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "tagline": "For individuals using CactusClaw daily for spreadsheets, decks, and research.",
+      "pricingDisplay": "Early access pricing: contact us",
+      "billingCycleLabel": "Monthly credits (pricing on request)",
+      "ctaLabel": "Upgrade in billing",
+      "ctaHref": "/portal#/billing",
+      "highlight": true,
+      "rpmLimit": 60,
+      "fiveHourCapMicros": 3000000,
+      "weeklyCapMicros": 12000000,
+      "monthlySpendCapMicros": 25000000,
+      "maxRequestCostMicros": 2000000,
+      "publishedPriceCents": null,
+      "publishedCredits": null,
+      "features": [
+        "Windows desktop app",
+        "Monthly credit allowance",
+        "Approved frontier models",
+        "Hard monthly usage cap you control"
+      ],
+      "comingSoonFeatures": [
+        "Self-serve checkout",
+        "Top-up credit packs"
+      ]
+    },
+    {
+      "id": "team",
+      "name": "Team",
+      "tagline": "For business teams sharing usage governance and team onboarding.",
+      "pricingDisplay": "Contact us",
+      "billingCycleLabel": "Per-seat early access",
+      "ctaLabel": "Contact us",
+      "ctaHref": "/contact?topic=team",
+      "highlight": false,
+      "rpmLimit": 180,
+      "fiveHourCapMicros": 10000000,
+      "weeklyCapMicros": 40000000,
+      "monthlySpendCapMicros": 100000000,
+      "maxRequestCostMicros": 5000000,
+      "publishedPriceCents": null,
+      "publishedCredits": null,
+      "features": [
+        "Everything in Pro",
+        "Higher rate limits for team workflows",
+        "All approved models"
+      ],
+      "comingSoonFeatures": [
+        "Shared organization credit pool",
+        "Seat management",
+        "Organization audit logs"
+      ]
+    },
+    {
+      "id": "custom",
+      "name": "Custom Workflows",
+      "tagline": "We build the workflow for your business.",
+      "pricingDisplay": "Custom",
+      "billingCycleLabel": "Scoped to your team",
+      "ctaLabel": "Contact us",
+      "ctaHref": "/contact?topic=custom",
+      "highlight": false,
+      "rpmLimit": null,
+      "monthlySpendCapMicros": null,
+      "maxRequestCostMicros": null,
+      "publishedPriceCents": null,
+      "publishedCredits": null,
+      "features": [
+        "Custom spreadsheet, deck, and research workflows",
+        "Dedicated onboarding and template setup",
+        "Custom usage limits on request"
+      ],
+      "comingSoonFeatures": []
+    }
+  ]
+}

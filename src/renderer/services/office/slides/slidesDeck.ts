@@ -161,8 +161,8 @@ function placeholderFrom(shape: Element, text: string | undefined): string {
     const value = ph?.getAttribute(name);
     return value && name !== 'hasCustomPrompt' ? ` ${name}="${escapeXml(value)}"` : '';
   }).join('');
-  const paragraphs = text === undefined ? '<a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p>'
-    : linesOf(text).map(line => `<a:p>${line.level ? `<a:pPr lvl="${line.level}"/>` : ''}${line.text ? `<a:r><a:rPr lang="zh-CN" altLang="en-US" dirty="0"/><a:t>${escapeXml(line.text)}</a:t></a:r>` : '<a:endParaRPr lang="zh-CN" altLang="en-US"/>'}</a:p>`).join('');
+  const paragraphs = text === undefined ? '<a:p><a:endParaRPr lang="en-US"/></a:p>'
+    : linesOf(text).map(line => `<a:p>${line.level ? `<a:pPr lvl="${line.level}"/>` : ''}${line.text ? `<a:r><a:rPr lang="en-US" dirty="0"/><a:t>${escapeXml(line.text)}</a:t></a:r>` : '<a:endParaRPr lang="en-US"/>'}</a:p>`).join('');
   return `<p:sp><p:nvSpPr><p:cNvPr id="${cNvPr?.getAttribute('id') ?? 2}" name="${escapeXml(cNvPr?.getAttribute('name') ?? '')}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph${attributes}/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paragraphs}</p:txBody></p:sp>`;
 }
 
@@ -302,7 +302,7 @@ export function setNotes(pkg: SlidesPackage, slide: string, text: string): void 
     notes = pkg.freePart('ppt/notesSlides/notesSlide', '.xml');
     pkg.put(notes, `<p:notes ${SLIDE_NS}><p:cSld><p:spTree>${EMPTY_GROUP}`
       + '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp>'
-      + '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody></p:sp>'
+      + '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>'
       + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>', ContentType.NotesSlide);
     pkg.relate(notes, RelType.NotesMaster, master);
     pkg.relate(notes, RelType.Slide, slide);

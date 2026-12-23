@@ -1,10 +1,13 @@
+declare const __CACTUS_BRAND_ENV__: Record<string, string | undefined> | undefined;
+
 function readBrandEnv(key: string): string | undefined {
   if (typeof process !== 'undefined' && process.env && typeof process.env[key] === 'string') {
     const v = process.env[key]!.trim();
     if (v) return v;
   }
+  const definedEnv = typeof __CACTUS_BRAND_ENV__ !== 'undefined' ? __CACTUS_BRAND_ENV__ : undefined;
   const globalEnv = (globalThis as { __CACTUS_BRAND_ENV__?: Record<string, string | undefined> }).__CACTUS_BRAND_ENV__;
-  const val = globalEnv?.[key];
+  const val = definedEnv?.[key] ?? globalEnv?.[key];
   if (typeof val === 'string' && val.trim()) {
     return val.trim();
   }
@@ -36,7 +39,7 @@ export interface BrandConfig {
 }
 
 export function resolveBrandConfig(): BrandConfig {
-  const domain = readBrandEnv('CACTUS_BRAND_DOMAIN') ?? 'cactusclaw.example.com';
+  const domain = readBrandEnv('CACTUS_BRAND_DOMAIN') ?? 'vibeguard.treliotech.com';
   const websiteUrl = readBrandEnv('CACTUS_WEBSITE_URL') ?? `https://${domain}`;
   const docsUrl = readBrandEnv('CACTUS_DOCS_URL') ?? `https://docs.${domain}`;
 

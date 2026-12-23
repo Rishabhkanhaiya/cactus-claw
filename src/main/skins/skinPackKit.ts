@@ -30,7 +30,7 @@ export function buildSkinPackMarketplaceKit(): Record<string, unknown> {
   return {
     id: SkinPackKitId.BuiltIn,
     name: {
-      en: 'Customize LobsterAI',
+      en: 'Customize CactusClaw',
       zh: 'LobsterAI 外观定制',
     },
     description: {

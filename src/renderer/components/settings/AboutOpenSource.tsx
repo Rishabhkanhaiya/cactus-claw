@@ -1,5 +1,5 @@
 import { StarIcon } from '@heroicons/react/24/solid';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { BRAND } from '../../../brand';
 import {
@@ -38,6 +38,46 @@ const openExternalLink = (url: string): void => {
 /** Info-card rows for the repository and license; rendered inside the About card. */
 export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }) => {
   const [licensesOpen, setLicensesOpen] = useState(false);
+  const [bundleLoading, setBundleLoading] = useState(false);
+  const [bundleError, setBundleError] = useState<string | null>(null);
+  const [bundleText, setBundleText] = useState<string>('');
+  const [bundleCounts, setBundleCounts] = useState<{ shipped: number; total: number; dshRuntime: number } | null>(null);
+  const [draftNotice, setDraftNotice] = useState<string>('DRAFT — FOR LEGAL REVIEW');
+
+  useEffect(() => {
+    if (!licensesOpen || bundleText) return;
+    const loader = window.electron?.licenses?.getBundle;
+    if (!loader) return;
+    let active = true;
+    setBundleLoading(true);
+    setBundleError(null);
+    void loader()
+      .then((res) => {
+        if (!active) return;
+        if (res.ok && res.thirdPartyLicensesText) {
+          setBundleText(res.thirdPartyLicensesText);
+          if (res.draftNotice) setDraftNotice(res.draftNotice);
+          if (res.manifest?.counts) {
+            setBundleCounts({
+              shipped: res.manifest.counts.shipped,
+              total: res.manifest.counts.total,
+              dshRuntime: res.manifest.counts.dshRuntime,
+            });
+          }
+        } else {
+          setBundleError(res.error || 'Could not load packaged license bundle.');
+        }
+      })
+      .catch((err) => {
+        if (active) setBundleError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (active) setBundleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [licensesOpen, bundleText]);
 
   return (
     <>
@@ -117,11 +157,33 @@ export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }
                 </button>
               </div>
               <div className="rounded-lg border border-border bg-surface-raised/50 p-3">
-                <p className="font-medium text-foreground">Third-Party Dependencies</p>
-                <p className="mt-1">
-                  {BRAND.name} bundles open-source packages (MIT, Apache-2.0, BSD, ISC, SIL OFL 1.1).
-                  Full notices are included in NOTICE.md and THIRD_PARTY_LICENSES.md.
+                <p className="font-medium text-foreground">
+                  Third-Party Dependencies &amp; SBOM ({draftNotice})
                 </p>
+                <p className="mt-1">
+                  {BRAND.name} ships full open-source notices and a CycloneDX 1.5 SBOM (
+                  <code>resources/licenses/sbom.json</code>, <code>THIRD_PARTY_LICENSES.txt</code>, and{' '}
+                  <code>NOTICE.md</code>), including LGPL-3.0-or-later replaceability details for{' '}
+                  <code>@img/sharp</code>/<code>libvips</code> (unpacked shared libraries) and MPL-2.0
+                  notices for the <code>@deepseek-ai/libreoffice-kit</code> wrapper.
+                </p>
+                {bundleCounts && (
+                  <p className="mt-1 text-xs text-secondary">
+                    Shipped desktop + runtime components: <strong>{bundleCounts.shipped}</strong> (DSH runtime:{' '}
+                    {bundleCounts.dshRuntime}; whole repository incl. dev/server/web: {bundleCounts.total}).
+                  </p>
+                )}
+                {bundleLoading && (
+                  <p className="mt-2 text-xs text-secondary">Loading packaged license notices…</p>
+                )}
+                {bundleError && (
+                  <p className="mt-2 text-xs text-amber-500">{bundleError}</p>
+                )}
+                {bundleText && (
+                  <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded border border-border bg-surface p-2 text-[11px] font-mono text-foreground">
+                    {bundleText}
+                  </pre>
+                )}
               </div>
             </div>
           </div>

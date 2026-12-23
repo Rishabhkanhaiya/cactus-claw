@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand';
 import { isHostnameOnDomain } from '../../shared/url/hostname';
 
 export interface TrustedMarketplaceEntry {
@@ -14,6 +15,7 @@ export interface MarketplaceDownloadTrust {
 }
 
 const TRUSTED_OFFICIAL_MARKETPLACE_DOMAINS: readonly string[] = [
+  BRAND.domain,
   ...(process.env.CACTUS_MARKETPLACE_CDN_HOST ? [process.env.CACTUS_MARKETPLACE_CDN_HOST.trim()] : []),
 ].filter(Boolean);
 

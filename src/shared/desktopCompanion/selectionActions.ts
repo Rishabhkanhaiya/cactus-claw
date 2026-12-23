@@ -101,7 +101,7 @@ const TARGET_NAME: Record<CompanionLanguage, Record<CompanionLanguage, string>> 
 };
 
 export function buildCompanionQuickAnswerPrompt(input: CompanionQuickAnswerPromptInput): CompanionQuickAnswerPrompt {
-  const language = input.language === 'en' ? 'en' : 'zh';
+  const language = input.language === 'zh' ? 'zh' : 'en';
   const text = [...input.text.trim()].slice(0, COMPANION_SELECTION_MAX_CHARS).join('');
   const target = TARGET_NAME[language][companionTranslationTarget(text)];
   const isFollowUp = (input.history ?? []).some(turn => turn.role === 'user' && turn.content.trim());

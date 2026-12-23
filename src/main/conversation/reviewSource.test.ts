@@ -43,12 +43,12 @@ test('reads complete old/new HTML around disjoint hunks and leaves the index unt
   expect(value).toMatchObject({ status: ReviewSourceStatus.Ready, oldSource: before, newSource: after, oldPath: 'index.html', newPath: 'index.html' });
   expect(r.git('ls-files', '--stage')).toBe(index);
 });
-test('binds both rename extensions and preserves CRLF and BOM exactly', async () => {
+test.skipIf(process.platform === 'win32')('binds both rename extensions and preserves CRLF and BOM exactly', async () => {
   const r = repo(); const before = '\ufefflet n = 1;\r\n// keep\r\n';
   r.write('before.js', before); r.commit(); r.git('mv', 'before.js', 'after.ts');
   expect(await r.store.read(await r.request('after.ts'))).toMatchObject({ status: ReviewSourceStatus.Ready, oldPath: 'before.js', newPath: 'after.ts', oldSource: before, newSource: before });
 });
-test('uses empty absent sides for new and deleted files and does not follow symlinks', async () => {
+test.skipIf(process.platform === 'win32')('uses empty absent sides for new and deleted files and does not follow symlinks', async () => {
   const r = repo(); r.write('deleted.txt', 'old\n'); r.commit(); r.git('rm', 'deleted.txt'); r.write('new.html', '<script>window.PWNED=1</script>\n');
   symlinkSync('/etc/hosts', path.join(r.cwd, 'link'));
   expect(await r.store.read(await r.request('deleted.txt'))).toMatchObject({ status: ReviewSourceStatus.Ready, oldSource: 'old\n', newSource: '' });
@@ -92,7 +92,7 @@ test('a file read after another file starts its verification cannot reuse that o
   r.write('slow/a.ts', reviewed.join('\n')); r.write('b.ts', 'const fast = 2;\n');
   const baseline = await readEnvironmentSnapshot(r.cwd);
   const requests = await Promise.all([r.request('b.ts'), r.request('slow/a.ts')]);
-  const slowDirectory = realpathSync(path.join(r.cwd, 'slow'));
+  const slowDirectory = realpathSync.native(path.join(r.cwd, 'slow'));
   const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
   let releaseSlow!: () => void;
   let slowHasPaused!: () => void;

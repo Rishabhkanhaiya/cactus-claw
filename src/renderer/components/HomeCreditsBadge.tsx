@@ -1,7 +1,4 @@
-import {
-  ArrowPathIcon,
-  ChevronRightIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import { EnterpriseMemberRole } from '@shared/enterpriseAccount/constants';
 import React, {
   useCallback,
@@ -15,18 +12,11 @@ import { useSelector } from 'react-redux';
 import { selectEnterpriseAccountContext } from '../features/enterpriseAccount/selectors';
 import { authService } from '../services/auth';
 import { CreditsRefreshReason } from '../services/creditsRefreshScheduler';
-import {
-  getEnterpriseMemberProfileUrl,
-  getPortalCreditsDetailUrl,
-  getPortalPricingUrl,
-  getPortalProfileUrl,
-  getPortalRechargeUrl,
-} from '../services/endpoints';
+import { getPortalBillingUrl } from '../services/endpoints';
 import { i18nService } from '../services/i18n';
 import type { RootState } from '../store';
 import { getAccountConnectionState } from './accountConnectionState';
 import { getAccountPlanPresentation } from './accountMenuState';
-import { ACCOUNT_MENU_COMPACT_CTA_CLASS_NAME } from './accountMenuStyles';
 import {
   formatCreditExpiryDate,
   formatExactCredits,
@@ -62,6 +52,7 @@ const HomeCreditsBadge: React.FC = () => {
   const isAuthLoading = useSelector((state: RootState) => state.auth.isLoading);
   const ownerAccountKey = useSelector((state: RootState) => state.auth.ownerAccountKey);
   const profileSummary = useSelector((state: RootState) => state.auth.profileSummary);
+  const quota = useSelector((state: RootState) => state.auth.quota);
   const creditQuotaSnapshot = useSelector((state: RootState) => state.auth.creditQuotaSnapshot);
   const connectionState = useSelector((state: RootState) => getAccountConnectionState(state.auth));
   const enterpriseContext = useSelector(selectEnterpriseAccountContext);
@@ -84,6 +75,7 @@ const HomeCreditsBadge: React.FC = () => {
       isAuthLoading,
       connectionState,
       profileSummary,
+      quota,
       creditQuotaSnapshot,
       enterpriseContext,
       isRefreshing,
@@ -96,6 +88,7 @@ const HomeCreditsBadge: React.FC = () => {
       isLoggedIn,
       isRefreshing,
       profileSummary,
+      quota,
     ],
   );
 
@@ -136,7 +129,6 @@ const HomeCreditsBadge: React.FC = () => {
 
   useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 
-  // Calibrate balance on popover open with the 2s hover throttle (Manus pattern).
   useEffect(() => {
     if (popoverOpen && !wasPopoverOpenRef.current) {
       void authService.requestCreditsRefresh(CreditsRefreshReason.Hover);
@@ -164,15 +156,6 @@ const HomeCreditsBadge: React.FC = () => {
     };
   }, [closePopoverImmediately, popoverOpen]);
 
-  const openExternalUrl = useCallback(async (url: string) => {
-    try {
-      await window.electron.shell.openExternal(url);
-      closePopoverImmediately();
-    } catch (error) {
-      console.warn('[HomeCreditsBadge] failed to open portal link:', error);
-    }
-  }, [closePopoverImmediately]);
-
   const handleManualRefresh = useCallback(() => {
     void authService.requestCreditsRefresh(CreditsRefreshReason.Manual);
   }, []);
@@ -183,21 +166,24 @@ const HomeCreditsBadge: React.FC = () => {
   const personalPlan = viewModel.mode === HomeCreditsMode.Personal
     ? getAccountPlanPresentation(viewModel.creditItems, isEn)
     : null;
-  const planLabel = personalPlan?.label ?? i18nService.t('planFree');
+  const planLabel = (viewModel.mode === HomeCreditsMode.Personal ? viewModel.planLabel : null)
+    ?? personalPlan?.label
+    ?? i18nService.t('planFree');
   const planExpiryDate = personalPlan?.expiresAt
     ? formatCreditExpiryDate(personalPlan.expiresAt)
     : null;
-  const canUpgradePlan = viewModel.mode === HomeCreditsMode.Personal
-    && (personalPlan ? personalPlan.canUpgrade : true);
   const isEnterpriseSuperAdmin = enterpriseContext?.role === EnterpriseMemberRole.SuperAdmin;
+  const limitReachedLabel = i18nService.t('usageLimitReached');
 
   const pillTitle = viewModel.status === HomeCreditsDisplayStatus.Unavailable
     ? i18nService.t('authCreditsUnavailableRetry')
-    : `${i18nService.t(
-      viewModel.mode === HomeCreditsMode.Enterprise
-        ? 'enterpriseAccountQuota'
-        : 'authCreditsRemaining',
-    )}: ${viewModel.exactText}`;
+    : viewModel.limitReached
+      ? `${limitReachedLabel} — ${viewModel.exactText} ${i18nService.t('authCreditsUnit')}`
+      : `${i18nService.t(
+        viewModel.mode === HomeCreditsMode.Enterprise
+          ? 'enterpriseAccountQuota'
+          : 'authCreditsRemaining',
+      )}: ${viewModel.exactText}`;
 
   const handlePillClick = () => {
     if (viewModel.status === HomeCreditsDisplayStatus.Unavailable) {
@@ -211,6 +197,10 @@ const HomeCreditsBadge: React.FC = () => {
       openPopover();
     }
   };
+
+  const progressPercent = viewModel.usageRatio !== null
+    ? Math.min(100, Math.max(0, Math.round(viewModel.usageRatio * 100)))
+    : null;
 
   return (
     <div
@@ -226,15 +216,19 @@ const HomeCreditsBadge: React.FC = () => {
         aria-expanded={popoverOpen}
         aria-label={pillTitle}
         title={pillTitle}
-        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[13px] font-medium leading-none text-foreground shadow-subtle transition-colors hover:bg-surface-raised tabular-nums ${
-          popoverOpen ? 'bg-surface-raised' : ''
-        }`}
+        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium leading-none shadow-subtle transition-colors tabular-nums ${
+          viewModel.limitReached
+            ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400'
+            : 'border-border bg-surface text-foreground hover:bg-surface-raised'
+        } ${popoverOpen ? 'bg-surface-raised' : ''}`}
       >
-        <CreditsStackIcon className="h-4 w-4 shrink-0 text-foreground/85" />
+        <CreditsStackIcon className="h-4 w-4 shrink-0 text-current opacity-85" />
         {viewModel.status === HomeCreditsDisplayStatus.Loading ? (
           <ArrowPathIcon className="h-3.5 w-3.5 animate-spin text-secondary" aria-hidden="true" />
         ) : (
-          <span className="whitespace-nowrap">{viewModel.compactText}</span>
+          <span className="whitespace-nowrap">
+            {viewModel.limitReached ? `${viewModel.compactText} · ${limitReachedLabel}` : viewModel.compactText}
+          </span>
         )}
       </button>
 
@@ -303,33 +297,47 @@ const HomeCreditsBadge: React.FC = () => {
                     / {viewModel.limitText} {i18nService.t('authCreditsUnit')}
                   </span>
                 </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
+                <div
+                  role="progressbar"
+                  aria-valuenow={Math.round(viewModel.usageRatio * 100)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-raised"
+                >
                   <div
-                    className="h-full rounded-full bg-primary transition-all duration-300"
-                    style={{ width: `${Math.round((1 - viewModel.usageRatio) * 100)}%` }}
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      viewModel.limitReached ? 'bg-red-500' : 'bg-primary'
+                    }`}
+                    style={{ width: `${Math.round(viewModel.usageRatio * 100)}%` }}
                   />
                 </div>
-              </div>
-
-              <div className="shrink-0 border-t border-border pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(
-                    getEnterpriseMemberProfileUrl(enterpriseContext.enterpriseId),
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-secondary tabular-nums">
+                  <span>
+                    {i18nService.t('usageMeterUsedOfLimit')
+                      .replace('{used}', viewModel.usedText)
+                      .replace('{limit}', viewModel.limitText)}
+                  </span>
+                  {viewModel.limitReached && (
+                    <span className="font-semibold text-red-600 dark:text-red-400">
+                      {limitReachedLabel}
+                    </span>
                   )}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-lg px-1.5 py-1 text-xs font-medium text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
-                >
-                  <span>{i18nService.t('authUsageOverview')}</span>
-                  <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                </div>
               </div>
             </>
           ) : (
             <>
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {planLabel}
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {planLabel}
+                    </span>
+                    {viewModel.limitReached && (
+                      <span className="inline-flex shrink-0 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
+                        {limitReachedLabel}
+                      </span>
+                    )}
                   </div>
                   {planExpiryDate && (
                     <div className="mt-0.5 text-[11px] text-secondary">
@@ -339,30 +347,21 @@ const HomeCreditsBadge: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void openExternalUrl(
-                    canUpgradePlan ? getPortalPricingUrl() : getPortalRechargeUrl(),
-                  )}
-                  className={`${ACCOUNT_MENU_COMPACT_CTA_CLASS_NAME} cursor-pointer bg-action text-action-foreground transition-colors hover:bg-action-hover`}
+                  onClick={handleManualRefresh}
+                  title={i18nService.t('homeCreditsRefresh')}
+                  aria-label={i18nService.t('homeCreditsRefresh')}
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
                 >
-                  {i18nService.t(canUpgradePlan ? 'authUpgradePlan' : 'authGoRecharge')}
+                  <ArrowPathIcon
+                    className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
 
               <div className="flex min-h-0 flex-col py-3">
                 <div className="flex shrink-0 items-center justify-between text-xs text-secondary">
                   <span>{i18nService.t('authCreditsRemaining')}</span>
-                  <button
-                    type="button"
-                    onClick={handleManualRefresh}
-                    title={i18nService.t('homeCreditsRefresh')}
-                    aria-label={i18nService.t('homeCreditsRefresh')}
-                    className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
-                  >
-                    <ArrowPathIcon
-                      className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
                 </div>
 
                 {viewModel.status === HomeCreditsDisplayStatus.Unavailable ? (
@@ -374,14 +373,126 @@ const HomeCreditsBadge: React.FC = () => {
                     <span>{i18nService.t('authCreditsUnavailableRetry')}</span>
                   </button>
                 ) : (
-                  <div className="mt-1 flex shrink-0 items-baseline gap-1 tabular-nums">
-                    <span className="text-xl font-semibold text-foreground">
-                      {viewModel.exactText}
-                    </span>
-                    <span className="text-xs text-secondary">
-                      {i18nService.t('authCreditsUnit')}
-                    </span>
+                  <>
+                    {quota?.quotaWindows ? (
+                  <div className="mt-2 space-y-3">
+                    {[
+                      { label: '5-Hour Limit', win: quota.quotaWindows.fiveHour },
+                      { label: 'Weekly Limit', win: quota.quotaWindows.weekly },
+                    ].map(({ label, win }) => {
+                      const usedPct = Math.max(0, Math.min(100, 100 - win.remainingPercent));
+                      const exhausted = win.remainingPercent <= 0;
+                      const resetLabel = win.resetsAt
+                        ? (() => {
+                            const diffMs = Math.max(0, new Date(win.resetsAt).getTime() - Date.now());
+                            const mins = Math.ceil(diffMs / 60_000);
+                            if (mins < 60) return `Resets in ${mins}m`;
+                            const hrs = Math.floor(mins / 60);
+                            if (hrs < 24) return `Resets in ${hrs}h ${mins % 60}m`;
+                            const days = Math.floor(hrs / 24);
+                            return `Resets in ${days}d ${hrs % 24}h`;
+                          })()
+                        : null;
+                      return (
+                        <div key={label}>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-foreground">{label}</span>
+                            <span className={`tabular-nums font-medium ${exhausted ? 'text-red-500' : 'text-secondary'}`}>
+                              {win.remainingPercent}% left
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-valuenow={usedPct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-raised"
+                          >
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                exhausted ? 'bg-red-500' : 'bg-primary'
+                              }`}
+                              style={{ width: `${usedPct}%` }}
+                            />
+                          </div>
+                          {resetLabel && (
+                            <div className="mt-1 text-[11px] text-secondary">{resetLabel}</div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
+                ) : (
+                  <>
+                    <div className="mt-1 flex shrink-0 items-baseline gap-1 tabular-nums">
+                      <span className="text-xl font-semibold text-foreground">
+                        {viewModel.exactText}
+                      </span>
+                      <span className="text-xs text-secondary">
+                        {viewModel.limitText !== null
+                          ? `/ ${viewModel.limitText} ${i18nService.t('authCreditsUnit')}`
+                          : i18nService.t('authCreditsUnit')}
+                      </span>
+                    </div>
+
+                    {progressPercent !== null && viewModel.usedText !== null && viewModel.limitText !== null && (
+                      <div className="mt-2.5">
+                        <div
+                          role="progressbar"
+                          aria-valuenow={progressPercent}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised"
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              viewModel.limitReached ? 'bg-red-500' : 'bg-primary'
+                            }`}
+                            style={{ width: `${progressPercent}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-secondary tabular-nums">
+                          <span>
+                            {i18nService.t('usageMeterUsedOfLimit')
+                              .replace('{used}', viewModel.usedText)
+                              .replace('{limit}', viewModel.limitText)}
+                          </span>
+                          <span>{progressPercent}%</span>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                    {viewModel.limitReached && (
+                      <div
+                        role="status"
+                        className="mt-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs text-red-600 dark:text-red-400"
+                      >
+                        <div className="font-semibold">{i18nService.t('usageLimitReachedTitle')}</div>
+                        <div className="mt-0.5 text-[11px] opacity-90">
+                          {i18nService.t('usageLimitReachedDescription')}
+                        </div>
+                      </div>
+                    )}
+
+                    {(viewModel.mode === HomeCreditsMode.Personal && (viewModel.limitReached || viewModel.exactText === '0' || quota?.subscriptionStatus === 'free' || !quota?.subscriptionStatus)) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = getPortalBillingUrl();
+                          if (window.electron?.shell?.openExternal) {
+                            void window.electron.shell.openExternal(url);
+                          } else {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          }
+                        }}
+                        className="mt-2.5 w-full rounded-lg bg-primary px-3 py-1.5 text-center text-xs font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        {viewModel.limitReached ? 'Buy Credits or Upgrade Plan' : 'Upgrade Plan / Buy Credits'}
+                      </button>
+                    )}
+                  </>
                 )}
 
                 {viewModel.mode === HomeCreditsMode.Personal && viewModel.creditItems.length > 0 && (
@@ -412,29 +523,6 @@ const HomeCreditsBadge: React.FC = () => {
                     </div>
                   </div>
                 )}
-              </div>
-
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(getPortalCreditsDetailUrl())}
-                  className="inline-flex cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-medium text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
-                >
-                  <span>{i18nService.t('homeCreditsViewDetails')}</span>
-                  <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(
-                    canUpgradePlan ? getPortalRechargeUrl() : getPortalProfileUrl(),
-                  )}
-                  className="inline-flex cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-medium text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
-                >
-                  <span>
-                    {i18nService.t(canUpgradePlan ? 'authGoRecharge' : 'authUsageOverview')}
-                  </span>
-                  <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
               </div>
             </>
           )}

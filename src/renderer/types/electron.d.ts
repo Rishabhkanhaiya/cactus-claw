@@ -1050,6 +1050,21 @@ interface IElectronAPI {
   checkApiConfig: () => Promise<{ hasConfig: boolean; error?: string }>;
   generateSessionTitle: (request: GenerateSessionTitleRequest) => Promise<string | null>;
   getRecentCwds: (limit?: number) => Promise<string[]>;
+  licenses?: {
+    getBundle: () => Promise<{
+      ok: boolean;
+      draftNotice?: string;
+      thirdPartyLicensesText?: string;
+      manifest?: {
+        appVersion?: string;
+        dshVersion?: string;
+        counts?: { shipped: number; total: number; dshRuntime: number; desktopAppProd: number };
+        licenseSummaryShipped?: Record<string, number>;
+      };
+      sbomPath?: string;
+      error?: string;
+    }>;
+  };
   decisionModel: {
     getConfig: () => Promise<DecisionModelConfigView>;
     saveConfig: (update: DecisionModelConfigUpdate) => Promise<DecisionModelConfigView>;

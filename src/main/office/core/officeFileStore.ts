@@ -44,7 +44,7 @@ export interface OfficeFormat<TInfo extends OfficePackageInfo> {
   /** Log tag such as `[SheetFiles]`. */
   logTag: string;
   /** Inspect or recalculate an isolated candidate before commit. */
-  validateCandidate?: (filePath: string) => Promise<void>;
+  validateCandidate?: (filePath: string) => Promise<{ warnings?: string[] } | void>;
 }
 
 interface FileSession {
@@ -259,18 +259,22 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
     });
   }
 
-  private async prepareCandidate(bytes: Uint8Array): Promise<Uint8Array> {
-    if (!this.format.validateCandidate) return bytes;
+  private async prepareCandidate(bytes: Uint8Array): Promise<{ bytes: Uint8Array; warnings?: string[] }> {
+    if (!this.format.validateCandidate) return { bytes };
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cactus-office-save-'));
     try {
       const candidate = path.join(directory, `candidate${this.format.extension}`);
       await fs.writeFile(candidate, bytes, { mode: 0o600 });
-      await this.format.validateCandidate(candidate);
+      const checkResult = await this.format.validateCandidate(candidate);
       const validated = await this.readBounded(candidate, this.format.maxFileBytes);
       if (this.format.inspect(validated).readOnly.length) {
         throw new OfficePackageException(OfficeFileError.ValidationFailed, 'Validation produced a read-only document');
       }
-      return validated;
+      const warnings =
+        checkResult && typeof checkResult === 'object' && Array.isArray(checkResult.warnings) && checkResult.warnings.length > 0
+          ? checkResult.warnings
+          : undefined;
+      return { bytes: validated, warnings };
     } finally {
       await fs.rm(directory, { recursive: true, force: true }).catch(error => {
         console.warn(`${this.format.logTag} Could not remove isolated save candidate:`, error);
@@ -285,7 +289,8 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
         this.checkWrite(owner, request);
         // Durably retain the frozen revision even if a conflict or I/O error follows.
         await this.writeDraft(session, request);
-        const candidate = await this.prepareCandidate(request.bytes);
+        const prepared = await this.prepareCandidate(request.bytes);
+        const candidate = prepared.bytes;
         const version = hash(candidate);
         const current = await this.readSnapshot(session.filePath);
         if (await this.resolvePath(session.requestedPath) !== session.filePath) {
@@ -313,7 +318,7 @@ export class OfficeFileStore<TInfo extends OfficePackageInfo> {
         await fs.unlink(this.draftPath(session.filePath)).catch(error => {
           console.warn(`${this.format.logTag} Saved file but could not remove recovery checkpoint:`, error);
         });
-        return { version };
+        return prepared.warnings ? { version, warnings: prepared.warnings } : { version };
       });
     });
   }

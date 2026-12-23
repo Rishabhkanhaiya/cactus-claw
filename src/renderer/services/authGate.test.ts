@@ -140,6 +140,29 @@ describe('resolveRendererAuthGateState', () => {
     });
   });
 
+  test('honors a blocked main-process access state while the renderer still has a user', () => {
+    expect(resolveRendererAuthGateState({
+      accessState: {
+        policy: AuthAccessPolicy.LoginRequired,
+        loginRequired: true,
+        blocked: true,
+        reason: AuthGateReason.SessionExpired,
+      },
+      authIsLoading: false,
+      authIsLoggedIn: true,
+      authHasUser: true,
+      authSessionStatus: AuthSessionStatus.TemporarilyUnavailable,
+      enterpriseLoginHidden: false,
+      privacyAgreed: true,
+      isNewUserOnboardingDismissed: true,
+      isUpdateInteractionBlocked: false,
+    })).toEqual({
+      isLoginRequired: true,
+      mode: RendererAuthGateMode.ForcedLogin,
+      reason: AuthGateReason.SessionExpired,
+    });
+  });
+
   test('exempts enterprise packages that hide login', () => {
     expect(resolveRendererAuthGateState({
       accessState: {

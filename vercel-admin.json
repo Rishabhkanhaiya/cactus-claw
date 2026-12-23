@@ -1,0 +1,57 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "installCommand": "npm --prefix server ci --include=dev && npm --prefix admin-web ci --include=dev",
+  "buildCommand": "node scripts/build-vercel-admin.mjs",
+  "outputDirectory": "vercel-admin-public",
+  "functions": {
+    "api/admin.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "server/dist/**"
+    }
+  },
+  "redirects": [
+    { "source": "/", "destination": "/admin", "permanent": false }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/healthz", "destination": "/api/admin?__vercel_path=/healthz" },
+    { "source": "/readyz", "destination": "/api/admin?__vercel_path=/readyz" },
+    { "source": "/admin/auth/(.*)", "destination": "/api/admin?__vercel_path=/admin/auth/$1" },
+    { "source": "/admin/billing", "destination": "/api/admin?__vercel_path=/admin/billing" },
+    { "source": "/admin/settings/(.*)", "destination": "/api/admin?__vercel_path=/admin/settings/$1" },
+    { "source": "/admin/invites", "destination": "/api/admin?__vercel_path=/admin/invites" },
+    { "source": "/admin/invites/(.*)", "destination": "/api/admin?__vercel_path=/admin/invites/$1" },
+    { "source": "/admin/overview", "destination": "/api/admin?__vercel_path=/admin/overview" },
+    { "source": "/admin/metrics/(.*)", "destination": "/api/admin?__vercel_path=/admin/metrics/$1" },
+    { "source": "/admin/users", "destination": "/api/admin?__vercel_path=/admin/users" },
+    { "source": "/admin/users/(.*)", "destination": "/api/admin?__vercel_path=/admin/users/$1" },
+    { "source": "/admin/orgs", "destination": "/api/admin?__vercel_path=/admin/orgs" },
+    { "source": "/admin/sessions", "destination": "/api/admin?__vercel_path=/admin/sessions" },
+    { "source": "/admin/sessions/(.*)", "destination": "/api/admin?__vercel_path=/admin/sessions/$1" },
+    { "source": "/admin/sign-ins", "destination": "/api/admin?__vercel_path=/admin/sign-ins" },
+    { "source": "/admin/devices", "destination": "/api/admin?__vercel_path=/admin/devices" },
+    { "source": "/admin/downloads", "destination": "/api/admin?__vercel_path=/admin/downloads" },
+    { "source": "/admin/installs", "destination": "/api/admin?__vercel_path=/admin/installs" },
+    { "source": "/admin/usage", "destination": "/api/admin?__vercel_path=/admin/usage" },
+    { "source": "/admin/audit-logs", "destination": "/api/admin?__vercel_path=/admin/audit-logs" },
+    { "source": "/admin/error-reports", "destination": "/api/admin?__vercel_path=/admin/error-reports" },
+    { "source": "/admin/releases", "destination": "/api/admin?__vercel_path=/admin/releases" },
+    { "source": "/admin/releases/(.*)", "destination": "/api/admin?__vercel_path=/admin/releases/$1" },
+    { "source": "/admin/tamper-logs", "destination": "/api/admin?__vercel_path=/admin/tamper-logs" },
+    { "source": "/admin/export/(.*)", "destination": "/api/admin?__vercel_path=/admin/export/$1" },
+    { "source": "/admin/pilot/(.*)", "destination": "/api/admin?__vercel_path=/admin/pilot/$1" },
+    { "source": "/admin", "destination": "/admin/index.html" }
+  ]
+}

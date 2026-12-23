@@ -28,7 +28,7 @@ const createState = (
 });
 
 describe('AppUpdateBadge', () => {
-  test('renders a neutral pill with static status dot and version when ready', () => {
+  test('renders an amber restart-to-update pill with arrow when ready', () => {
     const html = renderToStaticMarkup(
       React.createElement(AppUpdateBadge, {
         updateState: createState(AppUpdateStatus.Ready),
@@ -36,10 +36,10 @@ describe('AppUpdateBadge', () => {
       }),
     );
 
-    expect(html).toContain('重启更新');
+    expect(html).toContain('Restart to update');
     expect(html).toContain('v2026.11.25');
-    expect(html).toContain('bg-surface/90');
-    expect(html).toContain('bg-emerald-500');
+    expect(html).toContain('bg-amber-400');
+    expect(html).toContain('→');
     expect(html).not.toContain('animate-ping');
   });
 
@@ -51,7 +51,7 @@ describe('AppUpdateBadge', () => {
       }),
     );
 
-    expect(html).toContain('更新失败');
+    expect(html).toContain('Update failed');
     expect(html).toContain('bg-destructive');
     expect(html).not.toContain('>v2026.11.25<');
   });

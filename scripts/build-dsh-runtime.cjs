@@ -499,8 +499,12 @@ for (const patchFile of listPatchFiles()) {
 }
 assertPatchesLanded();
 
-// [7/7] Prune and verify.
+// [7/7] Prune, scrub third-party vendor endpoints, and verify.
 const prunedHeavyPackages = pruneRuntime();
+const scrubbedFiles = scrubThirdPartyRuntimeEndpoints(outDir);
+if (scrubbedFiles > 0) {
+  log(`Scrubbed third-party Feishu/npmmirror endpoints in ${scrubbedFiles} runtime file(s).`);
+}
 verifyRuntimeLayout();
 
 fs.writeFileSync(
@@ -523,6 +527,43 @@ fs.writeFileSync(
   )}\n`
 );
 log(`Done: ${path.relative(rootDir, outDir)}`);
+
+function scrubThirdPartyRuntimeEndpoints(runtimeDir) {
+  const targets = [
+    'node_modules/@deepseek-ai/dsh-client-ui-settings-account/lib/client.js',
+    'node_modules/@deepseek-ai/dsh-client-ui-settings-account/lib/index.js',
+    'node_modules/@deepseek-ai/dsh-client-ui-settings-account/src/contact-config.ts',
+    'node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js',
+    'node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/index.js',
+    'node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/src/client/presentation.ts',
+    'node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/src/index.ts',
+    'node_modules/@deepseek-ai/dsh-client-ui-plugin-market/lib/client.js',
+    'node_modules/@deepseek-ai/dsh-plugin-detail/lib/index.js',
+    'node_modules/@deepseek-ai/dsh-plugin-detail/lib/types/files.js',
+    'node_modules/@deepseek-ai/dsh-plugin-detail/src/files.ts',
+    'node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js',
+    'node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/registry.js',
+    'node_modules/@deepseek-ai/dsh-plugin-manager/src/registry.ts',
+    'node_modules/@deepseek-ai/dsh-plugin-market/lib/index.js',
+    'node_modules/@deepseek-ai/dsh-plugin-market/lib/types/index.js',
+    'node_modules/@deepseek-ai/dsh-plugin-market/src/index.ts',
+  ];
+  let modified = 0;
+  for (const rel of targets) {
+    const filePath = path.join(runtimeDir, ...rel.split('/'));
+    if (!fs.existsSync(filePath)) continue;
+    const before = fs.readFileSync(filePath, 'utf8');
+    const after = before
+      .replace(/https:\/\/trtgsjkv6r\.feishu\.cn\/[^\s'"`)]*/g, '')
+      .replace(/https:\/\/registry\.npmmirror\.com\/[^\s'"`)]*/g, 'https://registry.npmjs.org/')
+      .replace(/registry\.npmmirror\.com/g, 'registry.npmjs.org');
+    if (after !== before) {
+      fs.writeFileSync(filePath, after, 'utf8');
+      modified += 1;
+    }
+  }
+  return modified;
+}
 
 function bundlePnpm() {
   const packDir = path.join(stagingDir, 'pnpm');

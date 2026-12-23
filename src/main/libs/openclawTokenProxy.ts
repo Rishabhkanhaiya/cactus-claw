@@ -26,6 +26,7 @@ import {
   LOBSTERAI_CLIENT_VERSION_HEADER,
 } from '../../shared/providers/modelRuntimeProfiles';
 import type { EnterpriseAuthSessionSnapshot } from '../enterpriseAccount/membershipRevocation';
+import { getActiveClientFingerprintHeaders } from '../security/clientFingerprint';
 import { createLlmSpanId, createLlmTraceId } from './llmTrace';
 import { clearLlmUsageContexts, getLlmUsageContext, getLlmUsageHeaders, LlmUsageHeader } from './llmUsageContext';
 import { listenOnLoopback } from './loopbackListen';
@@ -89,6 +90,7 @@ let tokenRefresher: (
 ) | null = null;
 let serverBaseUrlGetter: (() => string) | null = null;
 let accountContextHeadersGetter: (() => Record<string, string>) | null = null;
+let clientIntegrityHeadersGetter: (() => Record<string, string>) | null = null;
 let sessionKeyGetter: (() => string | null) | null = null;
 let clientVersionGetter: (() => string) | null = null;
 let enterpriseAuthSessionSnapshotGetter: (() => EnterpriseAuthSessionSnapshot | null) | null = null;
@@ -134,6 +136,7 @@ export type OpenClawTokenProxyConfig = {
   refreshToken: (reason: AuthRefreshReasonValue) => Promise<AuthTokenRefreshResult>;
   getServerBaseUrl: () => string;
   getAccountContextHeaders?: () => Record<string, string>;
+  getClientIntegrityHeaders?: () => Record<string, string>;
   getSessionKey?: () => string | null;
   onRequestFinished?: (origin: { traceId: string; sessionId: string; owner: string }) => void;
   /** Lightweight notification whenever a LobsterAI server request finishes for the active account. */
@@ -225,6 +228,7 @@ export function startOpenClawTokenProxy(config: OpenClawTokenProxyConfig): Promi
   tokenRefresher = config.refreshToken;
   serverBaseUrlGetter = config.getServerBaseUrl;
   accountContextHeadersGetter = config.getAccountContextHeaders ?? null;
+  clientIntegrityHeadersGetter = config.getClientIntegrityHeaders ?? getActiveClientFingerprintHeaders;
   sessionKeyGetter = config.getSessionKey ?? null;
   requestFinishedHandler = config.onRequestFinished;
   serverRequestFinishedHandler = config.onServerRequestFinished;
@@ -275,6 +279,7 @@ export function stopOpenClawTokenProxy(): void {
   tokenRefresher = null;
   serverBaseUrlGetter = null;
   accountContextHeadersGetter = null;
+  clientIntegrityHeadersGetter = null;
   sessionKeyGetter = null;
   requestFinishedHandler = undefined;
   serverRequestFinishedHandler = undefined;
@@ -1521,10 +1526,12 @@ function scanProxyBodyForQuotaError(
   body: Buffer,
   now = Date.now(),
   inspectionContext?: ProxyResponseInspectionContext,
+  status?: number,
 ): void {
   const text = body.toString('utf8');
   const proxyError = extractStructuredProxyError(text);
-  const quotaError = extractQuotaErrorFromProxyErrorPayload(text);
+  const quotaError = extractQuotaErrorFromProxyErrorPayload(text)
+    ?? (status === 402 && isLobsterAIQuotaExhaustedError(text) ? { message: text } : null);
   if (quotaError) {
     rememberQuotaError(quotaError, now);
   }
@@ -1558,6 +1565,12 @@ async function forwardRequest(
   } catch (error) {
     console.warn('[OpenClawTokenProxy] failed to read account context headers; forwarding with token only:', error);
   }
+  let clientIntegrityHeaders: Record<string, string> = {};
+  try {
+    clientIntegrityHeaders = (clientIntegrityHeadersGetter ?? getActiveClientFingerprintHeaders)();
+  } catch (error) {
+    console.warn('[OpenClawTokenProxy] failed to read client integrity headers:', error);
+  }
   const headers = buildUpstreamRequestHeaders(
     accessToken,
     incomingHeaders,
@@ -1565,6 +1578,7 @@ async function forwardRequest(
     accountContextHeaders,
     traceparent,
     requestModel,
+    clientIntegrityHeaders,
   );
 
   const resp = await net.fetch(url, {
@@ -1630,6 +1644,7 @@ function buildUpstreamRequestHeaders(
   accountContextHeaders: Record<string, string> = {},
   traceparent?: string,
   requestModel?: unknown,
+  clientIntegrityHeaders: Record<string, string> = {},
 ): Record<string, string> {
   const registeredUsageHeaders = getLlmUsageHeaders(traceparent, requestModel, sessionKeyGetter?.());
   const usageHeaders = Object.keys(registeredUsageHeaders).length > 0
@@ -1637,6 +1652,7 @@ function buildUpstreamRequestHeaders(
     : resolveFallbackExternalDshUsageHeaders(incomingHeaders, traceparent);
   const headers: Record<string, string> = {
     ...accountContextHeaders,
+    ...clientIntegrityHeaders,
     'Authorization': `Bearer ${accessToken}`,
     'Content-Type': incomingHeaders['content-type'] || 'application/json',
     [LOBSTERAI_CLIENT_CAPABILITIES_HEADER]: LOBSTERAI_CLIENT_CAPABILITIES,
@@ -1668,7 +1684,7 @@ function pipeResponse(
   if (result.isStream) {
     pipeStreamingResponseWithQuotaScan(result.body, res, inspectionContext, requestTrace);
   } else if (Buffer.isBuffer(result.body)) {
-    scanProxyBodyForQuotaError(result.body, Date.now(), inspectionContext);
+    scanProxyBodyForQuotaError(result.body, Date.now(), inspectionContext, result.status);
     recordPromptUsageFromPayload(requestTrace, result.body.toString('utf8'));
     res.end(result.body);
     finishProxyRequest(

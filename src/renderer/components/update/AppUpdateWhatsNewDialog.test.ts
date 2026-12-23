@@ -22,16 +22,16 @@ describe('AppUpdateWhatsNewDialog', () => {
     );
 
     expect(html).toContain('app-update-dialog');
-    expect(html).toContain('已更新完成');
-    expect(html).toContain('欢迎使用 2026.12.10');
-    expect(html).toContain('发布于 2026-12-10');
-    expect(html).toContain('全新上线手机 APP 并开源');
-    expect(html).toContain('上线云端同步');
+    expect(html).toContain('Update complete');
+    expect(html).toContain('Welcome to 2026.12.10');
+    expect(html).toContain('Released 2026-12-10');
+    expect(html).toContain('Mobile app launched');
+    expect(html).toContain('Cloud sync');
     expect(html).toContain('>/stop</code>');
-    expect(html).toContain('新功能现在就可以使用');
-    expect(html).toContain('开始使用');
-    expect(html).toContain('aria-label="关闭"');
+    expect(html).toContain('New features are ready to use');
+    expect(html).toContain('Get started');
+    expect(html).toContain('aria-label="Close"');
     expect(html).not.toContain('→');
-    expect(html).not.toContain('稍后');
+    expect(html).not.toContain('Later');
   });
 });

@@ -1,7 +1,9 @@
 import type { EnterpriseAccountContext } from '@shared/enterpriseAccount/types';
 
+import { usesLobsterAIServerQuota } from '../features/enterpriseAccount/modelQuotaGate';
 import type { CreditQuotaSnapshot } from '../services/lowCreditPurchaseOffer';
-import type { CreditItem, ProfileSummary } from '../store/slices/authSlice';
+import type { CreditItem, ProfileSummary, UserQuota } from '../store/slices/authSlice';
+import type { Model } from '../store/slices/modelSlice';
 import type { AccountConnectionState } from './accountConnectionState';
 
 export const HomeCreditsMode = {
@@ -24,8 +26,15 @@ export interface HomeCreditsPersonalViewModel {
   mode: typeof HomeCreditsMode.Personal;
   status: HomeCreditsDisplayStatus;
   remaining: number | null;
+  limit: number | null;
+  used: number | null;
+  usageRatio: number | null;
   compactText: string;
   exactText: string;
+  usedText: string | null;
+  limitText: string | null;
+  planLabel: string | null;
+  limitReached: boolean;
   creditItems: CreditItem[];
   hasProfileSummary: boolean;
   needsInitialLoad: boolean;
@@ -40,7 +49,9 @@ export interface HomeCreditsEnterpriseViewModel {
   usageRatio: number;
   compactText: string;
   exactText: string;
+  usedText: string;
   limitText: string;
+  limitReached: boolean;
   periodEndDate: string | null;
   needsInitialLoad: false;
 }
@@ -104,12 +115,35 @@ export function formatCreditExpiryDate(dateStr: string | null | undefined): stri
   return `${match[1]}.${match[2]}.${match[3]}`;
 }
 
-export function resolveHomeCreditsViewModel(input: {
+interface PersonalCreditsData {
+  profileSummary: ProfileSummary | null;
+  quota?: UserQuota | null;
+  creditQuotaSnapshot: CreditQuotaSnapshot | null;
+}
+
+function personalCreditsRemaining(input: PersonalCreditsData): number | null {
+  const remaining = input.profileSummary?.totalCreditsRemaining
+    ?? input.quota?.creditsRemaining
+    ?? input.creditQuotaSnapshot?.creditsRemaining;
+  return typeof remaining === 'number' && Number.isFinite(remaining) ? sanitizeCredits(remaining) : null;
+}
+
+export function isPersonalChatCreditBlocked(
+  auth: PersonalCreditsData & { isLoggedIn: boolean },
+  isEnterpriseAccount: boolean,
+  model: Model | null | undefined,
+): boolean {
+  return auth.isLoggedIn
+    && !isEnterpriseAccount
+    && usesLobsterAIServerQuota(model)
+    && model?.limitedFreeActive !== true
+    && personalCreditsRemaining(auth) === 0;
+}
+
+export function resolveHomeCreditsViewModel(input: PersonalCreditsData & {
   isLoggedIn: boolean;
   isAuthLoading: boolean;
   connectionState: AccountConnectionState | null;
-  profileSummary: ProfileSummary | null;
-  creditQuotaSnapshot: CreditQuotaSnapshot | null;
   enterpriseContext: EnterpriseAccountContext | null;
   isRefreshing: boolean;
 }): HomeCreditsViewModel | null {
@@ -119,7 +153,7 @@ export function resolveHomeCreditsViewModel(input: {
     const remaining = sanitizeCredits(input.enterpriseContext.memberQuota.remaining);
     const limit = sanitizeCredits(input.enterpriseContext.memberQuota.limit);
     const used = sanitizeCredits(input.enterpriseContext.memberQuota.used);
-    const usageRatio = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0;
+    const usageRatio = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : (remaining <= 0 ? 1 : 0);
     return {
       mode: HomeCreditsMode.Enterprise,
       status: HomeCreditsDisplayStatus.Ready,
@@ -129,7 +163,9 @@ export function resolveHomeCreditsViewModel(input: {
       usageRatio,
       compactText: formatCompactCredits(remaining),
       exactText: formatExactCredits(remaining),
+      usedText: formatExactCredits(used),
       limitText: formatExactCredits(limit),
+      limitReached: remaining <= 0,
       periodEndDate: formatCreditExpiryDate(
         input.enterpriseContext.memberQuota.periodEndExclusive,
       ),
@@ -137,12 +173,28 @@ export function resolveHomeCreditsViewModel(input: {
     };
   }
 
-  const remainingCandidate = input.profileSummary?.totalCreditsRemaining
-    ?? input.creditQuotaSnapshot?.creditsRemaining
-    ?? null;
-  const remaining = typeof remainingCandidate === 'number' && Number.isFinite(remainingCandidate)
-    ? sanitizeCredits(remainingCandidate)
+  const remaining = personalCreditsRemaining(input);
+
+  const quotaLimit = input.quota?.creditsLimit;
+  const limit = typeof quotaLimit === 'number' && Number.isFinite(quotaLimit)
+    ? sanitizeCredits(quotaLimit)
     : null;
+
+  const quotaUsed = input.quota?.creditsUsed;
+  const used = typeof quotaUsed === 'number' && Number.isFinite(quotaUsed)
+    ? sanitizeCredits(quotaUsed)
+    : limit !== null && remaining !== null
+      ? Math.max(0, limit - remaining)
+      : null;
+
+  const usageRatio = limit !== null && limit > 0 && used !== null
+    ? Math.min(1, Math.max(0, used / limit))
+    : remaining !== null && remaining <= 0 && limit !== null
+      ? 1
+      : null;
+
+  const limitReached = remaining !== null && remaining <= 0;
+  const planLabel = input.quota?.planName?.trim() || null;
 
   let status: HomeCreditsDisplayStatus;
   if (remaining !== null) {
@@ -157,8 +209,15 @@ export function resolveHomeCreditsViewModel(input: {
     mode: HomeCreditsMode.Personal,
     status,
     remaining,
+    limit,
+    used,
+    usageRatio,
     compactText: remaining !== null ? formatCompactCredits(remaining) : '--',
     exactText: remaining !== null ? formatExactCredits(remaining) : '--',
+    usedText: used !== null ? formatExactCredits(used) : null,
+    limitText: limit !== null ? formatExactCredits(limit) : null,
+    planLabel,
+    limitReached,
     creditItems: input.profileSummary?.creditItems ?? [],
     hasProfileSummary: input.profileSummary !== null,
     needsInitialLoad: input.profileSummary === null,

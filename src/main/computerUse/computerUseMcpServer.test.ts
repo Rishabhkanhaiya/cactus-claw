@@ -316,11 +316,11 @@ describe('resolveComputerUseRuntimePaths', () => {
     expect(server?.env?.[ComputerUseMcpEnv.LogDir]).toBe(path.join(TEST_USER_DATA, 'computer-use', 'logs'));
     expect(server?.env?.[ComputerUseMcpEnv.LogLevel]).toBe('info');
     expect(server?.env?.[ComputerUseMcpEnv.LogRetentionDays]).toBe('7');
-    expect(server?.env?.[ComputerUseMcpEnv.Locale]).toBe('zh');
+    expect(server?.env?.[ComputerUseMcpEnv.Locale]).toBe('en');
     expect(server?.env?.[ComputerUseMcpEnv.SelfAppName]).toBe('LobsterAI');
     expect(server?.env?.[ComputerUseMcpEnv.HostInfoUrl]).toBe(HOST_INFO_URL);
-    expect(config.strings?.usingComputer).toBe('LobsterAI正在使用你的电脑');
-    expect(config.strings?.escToCancel).toBe('按 Esc 取消');
+    expect(config.strings?.usingComputer).toBe('LobsterAI is using your computer');
+    expect(config.strings?.escToCancel).toBe('Press Esc to stop');
   });
 
   test('writes helper overlay strings in the app language', () => {

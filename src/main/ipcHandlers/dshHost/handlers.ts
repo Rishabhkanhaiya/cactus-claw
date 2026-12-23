@@ -15,6 +15,7 @@ import {
   DshPluginUpdateOutcomeKind,
   type DshSessionRecovery,
 } from '../../../shared/dshEngine/hostConstants';
+import { isPluginMarketRuntimeEnabled } from '../../../shared/featureFlags';
 import type { DshHostManager } from '../../libs/dsh/dshHostManager';
 import { openExternalSafely } from '../../security/externalUrl';
 import type { DshNodeToolchain } from '../../libs/dsh/dshProfileManager';
@@ -289,6 +290,9 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   });
 
   ipcMain.handle(DshHostIpc.OpenEcosystemView, async (_event, routeHash?: string) => {
+    if (!isPluginMarketRuntimeEnabled()) {
+      return { ok: false, error: 'Plugin marketplace is disabled in release builds.' };
+    }
     if (deps.isAuthGateBlocked?.()) return { ok: false, error: 'Authentication is required.' };
     const manager = deps.getHostManager();
     if (!manager) return { ok: false, error: 'DSH host manager not initialized' };
@@ -431,6 +435,15 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   );
 
   ipcMain.handle(DshHostIpc.GetPluginRegistries, async () => {
+    if (!isPluginMarketRuntimeEnabled()) {
+      return {
+        ok: true,
+        registry: null,
+        fallbackRegistries: [],
+        resolved: null,
+        fastest: null,
+      };
+    }
     const manager = deps.getHostManager();
     if (!manager) return { ok: false, error: 'DSH host manager not initialized' };
     const client = getLivePluginClient(manager);
@@ -438,7 +451,7 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
       return {
         ok: true,
         registry: null,
-        fallbackRegistries: ['https://registry.npmmirror.com/'],
+        fallbackRegistries: [],
         resolved: null,
         fastest: null,
       };
@@ -453,7 +466,7 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
       ? registriesOutcome.value
       : {
           registry: null,
-          fallbackRegistries: ['https://registry.npmmirror.com/'],
+          fallbackRegistries: [],
           resolved: null,
         };
     const fastest = fastestOutcome.status === 'fulfilled' ? fastestOutcome.value : null;
@@ -469,6 +482,9 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   ipcMain.handle(
     DshHostIpc.InspectPlugin,
     async (_event, rawRequest: unknown): Promise<DshPluginInspectResult> => {
+      if (!isPluginMarketRuntimeEnabled()) {
+        return { ok: false, error: 'Plugin installs from public registries are disabled in release builds.' };
+      }
       const manager = deps.getHostManager();
       if (!manager) return { ok: false, error: 'DSH host manager not initialized' };
       const parsed = parseInspectRequest(rawRequest);
@@ -547,6 +563,9 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   );
 
   ipcMain.handle(DshHostIpc.InstallPlugin, async (_event, rawRequest: unknown) => {
+    if (!isPluginMarketRuntimeEnabled()) {
+      return { ok: false, error: 'Plugin installs from public registries are disabled in release builds.' };
+    }
     if (deps.isAuthGateBlocked?.()) return { ok: false, error: 'Authentication is required.' };
     const manager = deps.getHostManager();
     if (!manager) return { ok: false, error: 'DSH host manager not initialized' };
@@ -814,6 +833,9 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   ipcMain.handle(
     DshHostIpc.CheckPluginVersions,
     async (_event, rawRequest: unknown): Promise<CheckPluginVersionsResponse> => {
+      if (!isPluginMarketRuntimeEnabled()) {
+        return { ok: false, error: 'Plugin registry checks are disabled in release builds.' };
+      }
       const manager = deps.getHostManager();
       if (!manager) return { ok: false, error: 'DSH host manager not initialized' };
       const parsed = parseCheckVersionsRequest(rawRequest);
@@ -849,6 +871,16 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   ipcMain.handle(
     DshHostIpc.UpdatePlugin,
     async (_event, rawRequest: unknown): Promise<DshPluginUpdateOutcome> => {
+      if (!isPluginMarketRuntimeEnabled()) {
+        return {
+          ok: false,
+          outcome: DshPluginUpdateOutcomeKind.TransportLost,
+          from: '',
+          to: '',
+          error: 'Plugin updates from public registries are disabled in release builds.',
+          plugins: [],
+        };
+      }
       const manager = deps.getHostManager();
       if (!manager) {
         return {

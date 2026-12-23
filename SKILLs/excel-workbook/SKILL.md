@@ -27,6 +27,7 @@ Every `.xlsx` write goes through `sheetRecalcValidator` (both via `OfficeFileSto
 - If `errors` or `deadRefs` are non-empty, inspect the `(sheet, cell, formula, detail)` entries and fix the root formula or range reference.
 - Up to **3 repair rounds** are allowed.
 - If unresolved errors remain after the final round, the snapshot is restored automatically. Never claim success or deliver a workbook with unresolved formula errors.
+- If LibreOffice is unavailable on the user's machine, structural validation (`errors`, `deadRefs`, `circularRefs`, adjacent hardcoded `warnings`) still runs and the workbook is delivered without blocking — include a clear visible warning in the final reply that formulas were not recalculated or verified, state why (LibreOffice not installed), and include the LibreOffice install hint.
 
 ## 4. Required Final Summary
 In your final response to the user, always state:

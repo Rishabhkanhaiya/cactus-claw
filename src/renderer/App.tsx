@@ -316,7 +316,6 @@ const App: React.FC = () => {
     isUserInitiatedUpdateFlowActive,
     appUpdateState.status,
   );
-  const [localAdminBypass, setLocalAdminBypass] = useState(false);
   const authGate = resolveRendererAuthGateState({
     accessState: authAccessState,
     authIsLoading,
@@ -328,8 +327,8 @@ const App: React.FC = () => {
     isNewUserOnboardingDismissed,
     isUpdateInteractionBlocked,
   });
-  const isForcedLoginLoading = !localAdminBypass && authGate.mode === RendererAuthGateMode.Loading;
-  const isForcedLoginBlocked = !localAdminBypass && authGate.mode === RendererAuthGateMode.ForcedLogin;
+  const isForcedLoginLoading = authGate.mode === RendererAuthGateMode.Loading;
+  const isForcedLoginBlocked = authGate.mode === RendererAuthGateMode.ForcedLogin;
   const isAuthGateRestricted = isForcedLoginLoading || isForcedLoginBlocked;
   const shouldShowNewUserOnboarding = authGate.mode === RendererAuthGateMode.LegacyFirstRun;
   useEffect(() => {
@@ -1010,6 +1009,23 @@ const App: React.FC = () => {
     openHomeWithKit(kitId);
   }, [openHomeWithKit]);
 
+  const handleStarterKitUse = useCallback((skillId: string, prompt: string) => {
+    const existingDraft = store.getState().cowork.draftPrompts.__home__;
+    const text = existingDraft?.trim() ? existingDraft : prompt;
+    coworkService.clearSession({ restoreAgentSkills: true });
+    dispatch(clearSelection());
+    dispatch(setDraftCollaborationMode({ draftKey: '__home__', mode: CoworkCollaborationMode.Default }));
+    dispatch(setDraftKitIds({ draftKey: '__home__', kitIds: [] }));
+    dispatch(setDraftSkillIds({ draftKey: '__home__', skillIds: [skillId] }));
+    dispatch(setDraftPrompt({ sessionId: '__home__', draft: text }));
+    setMainView(MainView.Cowork);
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(CoworkUiEvent.FocusInput, {
+        detail: { resetCollaborationMode: true, text },
+      }));
+    }, 0);
+  }, [dispatch]);
+
   const handleSkillUse = useCallback((skillId: string) => {
     dispatch(setActiveSkillIds([skillId]));
     coworkService.clearSession({ restoreAgentSkills: true });
@@ -1397,12 +1413,12 @@ const App: React.FC = () => {
   }, [privacyAgreed, authUser, authIsLoggedIn, authGate.isLoginRequired, acceptPrivacyAgreement]);
 
   const handleFirstRunGuest = useCallback(async () => {
-    setLocalAdminBypass(true);
+    if (authGate.isLoginRequired) return;
     setIsNewUserOnboardingDismissed(true);
     setMainView(MainView.Cowork);
     coworkService.clearSession();
     void acceptPrivacyAgreement().catch(() => {});
-  }, [acceptPrivacyAgreement]);
+  }, [acceptPrivacyAgreement, authGate.isLoginRequired]);
 
   const handlePermissionResponse = useCallback(async (result: CoworkPermissionResult) => {
     if (!pendingPermission) return false;
@@ -2265,7 +2281,6 @@ const App: React.FC = () => {
             <FirstRunLoginIntroduction
               forced
               gateReason={authGate.reason}
-              onContinueAsGuest={handleFirstRunGuest}
             />
           )}
         </div>
@@ -2378,6 +2393,7 @@ const App: React.FC = () => {
                 onUseSkill={handleSkillUse}
                 onTryAsking={handleKitTryAsking}
                 onUseKit={handleKitUse}
+                onUseStarterKit={handleStarterKitUse}
                 updateBadge={collapsedHeaderUpdateBadge}
                 skillsReadOnly={enterpriseConfig?.ui?.skills === 'readonly'}
               />

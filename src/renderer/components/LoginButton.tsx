@@ -1,4 +1,4 @@
-import { ArrowPathIcon, ChevronRightIcon, GiftIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/outline';
 import React, {
   useCallback,
   useEffect,
@@ -11,12 +11,8 @@ import { useSelector } from 'react-redux';
 
 import { FeedbackUiEvent } from '../../shared/feedback/constants';
 import type { SubscriptionTrialState } from '../../shared/subscriptionTrial/constants';
-import inviteCreditsIconUrl from '../assets/icons/invite-credits.svg';
 import logoutIconUrl from '../assets/icons/logout.svg';
-import promoSubscriptionIconUrl from '../assets/icons/promo-subscription.svg';
-import rechargeIconUrl from '../assets/icons/recharge.svg';
 import soccerBallIconUrl from '../assets/icons/soccer-ball.svg';
-import usageOverviewIconUrl from '../assets/icons/usage-overview.svg';
 import { EnterpriseAccountMenu } from '../features/enterpriseAccount/components/EnterpriseAccountMenu';
 import { selectEnterpriseAccountContext } from '../features/enterpriseAccount/selectors';
 import {
@@ -26,15 +22,6 @@ import {
 } from '../services/accountMenuMore';
 import { authService } from '../services/auth';
 import { BrowserLoginStatus } from '../services/browserLoginSession';
-import {
-  getPortalCreditsDetailUrl,
-  getPortalCreditsResetActivityUrl,
-  getPortalInvitationUrl,
-  getPortalPennyActivityUrl,
-  getPortalPricingUrl,
-  getPortalProfileUrl,
-  getPortalRechargeUrl,
-} from '../services/endpoints';
 import { i18nService } from '../services/i18n';
 import { LogReporterAction, reportYdAnalyzer } from '../services/logReporter';
 import { RootState } from '../store';
@@ -45,12 +32,10 @@ import { AccountMenuMoreEntry } from './AccountMenuMoreEntry';
 import {
   type AccountPlanAnalyticsContext,
   getAccountMenuDisplayName,
-  getAccountPlanAnalyticsContext,
   getAccountPlanPresentation,
   getFinalRewards,
   isPennyActivityMenuEntryVisible,
 } from './accountMenuState';
-import { ACCOUNT_MENU_COMPACT_CTA_CLASS_NAME } from './accountMenuStyles';
 import CreditsFinalRewardModal from './CreditsFinalRewardModal';
 import { DailyCheckInAccountMenuEntry } from './DailyCheckInActivity';
 import { getDailyCheckInAuthScopeKey } from './dailyCheckInActivityState';
@@ -148,23 +133,6 @@ const loadSubscriptionTrialState = async (): Promise<SubscriptionTrialState | nu
   }
 };
 
-const getPlanUpgradeLogMessage = (
-  analytics: AccountPlanAnalyticsContext,
-  hasCredits: boolean,
-  suffix?: string,
-): string => {
-  const baseMessage = [
-    'opening plan pricing portal',
-    `accountMode=${analytics.accountMode}`,
-    `subscriptionStatus=${analytics.subscriptionStatus}`,
-    `planTier=${analytics.planTier}`,
-    `hasSubscriptionPlan=${analytics.hasSubscriptionPlan}`,
-    `canUpgrade=${analytics.canUpgrade}`,
-    `hasCredits=${hasCredits}`,
-  ].join(', ');
-  return suffix ? `${baseMessage}, ${suffix}` : baseMessage;
-};
-
 const formatDate = (dateStr: string | null): string => {
   if (!dateStr) return '';
   const dateMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -244,15 +212,13 @@ const DiamondSparkleIcon: React.FC = () => (
 interface AccountPlanActionProps {
   label: string;
   expiresAt: string | null;
-  canUpgrade: boolean;
-  onUpgrade: () => void | Promise<void>;
+  limitReached?: boolean;
 }
 
 const AccountPlanAction: React.FC<AccountPlanActionProps> = ({
   label,
   expiresAt,
-  canUpgrade,
-  onUpgrade,
+  limitReached = false,
 }) => {
   const isEnglish = i18nService.getLanguage() === 'en';
   const expiryText = expiresAt
@@ -288,14 +254,10 @@ const AccountPlanAction: React.FC<AccountPlanActionProps> = ({
           )}
         </span>
       )}
-      {canUpgrade && (
-        <button
-          type="button"
-          onClick={() => void onUpgrade()}
-          className={`${ACCOUNT_MENU_COMPACT_CTA_CLASS_NAME} bg-action text-action-foreground transition-colors hover:bg-action-hover`}
-        >
-          {i18nService.t('authUpgradePlan')}
-        </button>
+      {limitReached && (
+        <span className="inline-flex shrink-0 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
+          {i18nService.t('usageLimitReached')}
+        </span>
       )}
     </div>
   );
@@ -329,11 +291,7 @@ const PointsStackIcon: React.FC = () => (
   </svg>
 );
 
-const PennyActivityIcon: React.FC = () => (
-  <GiftIcon className="h-4 w-4 shrink-0 text-[#111111] dark:text-white" aria-hidden="true" />
-);
-
-interface UserMenuProps {
+export interface UserMenuProps {
   dailyCheckInSnapshot: DailyCheckInSnapshot | null;
   onClose: () => void;
   onOpenFinalReward: (campaignCode: string) => void;
@@ -341,11 +299,10 @@ interface UserMenuProps {
   startupCreditEntry: StartupCreditCampaignEntry;
 }
 
-const UserMenu: React.FC<UserMenuProps> = ({
+export const UserMenu: React.FC<UserMenuProps> = ({
   dailyCheckInSnapshot,
   onClose,
   onOpenFinalReward,
-  pennyActivityEntryVisible,
   startupCreditEntry,
 }) => {
   const user = useSelector((state: RootState) => state.auth.user);
@@ -387,11 +344,6 @@ const UserMenu: React.FC<UserMenuProps> = ({
     };
   }, []);
 
-  const openPortalUrl = async (url: string) => {
-    await window.electron.shell.openExternal(url);
-    onClose();
-  };
-
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -415,185 +367,6 @@ const UserMenu: React.FC<UserMenuProps> = ({
     } finally {
       setLoggingOut(false);
       setLogoutConfirmOpen(false);
-    }
-  };
-
-  const handleCreditsDetail = async () => {
-    if (!profileSummary) {
-      // The summary never loaded (e.g. offline); clicking retries the fetch
-      // instead of opening a portal page that would fail the same way.
-      if (summaryLoading) return;
-      reportAccountMenuAction('retry_profile_summary', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-      });
-      await refreshProfileSummary();
-      return;
-    }
-    try {
-      await openPortalUrl(getPortalCreditsDetailUrl());
-      reportAccountMenuAction('open_credits_detail', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      reportAccountMenuAction('open_credits_detail', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
-    }
-  };
-
-  const handleUsageOverview = async () => {
-    try {
-      await openPortalUrl(getPortalProfileUrl());
-      reportAccountMenuAction('open_usage_overview', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      reportAccountMenuAction('open_usage_overview', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
-    }
-  };
-
-  const handleRecharge = async () => {
-    reportAccountMenuAction('open_recharge', {
-      creditItemCount: creditItems.length,
-      hasCredits,
-    });
-    try {
-      const message = 'opening recharge portal from account menu';
-      console.debug(`[LoginButton] ${message}`);
-      writeAccountMenuRendererLog('debug', message);
-      const result = await window.electron.shell.openExternal(getPortalRechargeUrl());
-      if (!result.success) {
-        console.warn('[LoginButton] failed to open recharge portal:', result.error);
-        writeAccountMenuRendererLog(
-          'warn',
-          `failed to open recharge portal from account menu: ${result.error ?? 'unknown'}`,
-        );
-        reportAccountMenuAction('open_recharge_failed', {
-          creditItemCount: creditItems.length,
-          errorCode: 'open_external_failed',
-          hasCredits,
-          result: 'failed',
-        });
-        return;
-      }
-      onClose();
-    } catch (error) {
-      console.warn('[LoginButton] failed to open recharge portal:', error);
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      writeAccountMenuRendererLog(
-        'warn',
-        `failed to open recharge portal from account menu: ${errorMessage}`,
-      );
-      reportAccountMenuAction('open_recharge_failed', {
-        creditItemCount: creditItems.length,
-        errorCode: 'unknown',
-        hasCredits,
-        result: 'failed',
-      });
-    }
-  };
-
-  const handleUpgradePlan = async () => {
-    const accountPlanAnalytics = getAccountPlanAnalyticsContext({
-      accountMode: user?.accountMode ?? quota?.accountMode,
-      creditItems,
-      planName: quota?.planName,
-      subscriptionStatus: quota?.subscriptionStatus,
-    });
-    try {
-      const logMessage = getPlanUpgradeLogMessage(accountPlanAnalytics, hasCredits);
-      console.debug(`[LoginButton] ${logMessage}`);
-      writeAccountMenuRendererLog('debug', logMessage);
-      await openPortalUrl(getPortalPricingUrl());
-      reportAccountMenuAction('open_plan_upgrade', {
-        ...accountPlanAnalytics,
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      const errorName = error instanceof Error ? error.name : 'UnknownError';
-      const logMessage = getPlanUpgradeLogMessage(
-        accountPlanAnalytics,
-        hasCredits,
-        `result=failed error=${errorName}`,
-      );
-      console.warn(`[LoginButton] ${logMessage}`, error);
-      writeAccountMenuRendererLog('warn', logMessage);
-      reportAccountMenuAction('open_plan_upgrade', {
-        ...accountPlanAnalytics,
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
-    }
-  };
-
-  const handleInvite = async () => {
-    try {
-      await openPortalUrl(getPortalInvitationUrl());
-      reportAccountMenuAction('open_invitation', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      reportAccountMenuAction('open_invitation', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
-    }
-  };
-
-  const handlePennyActivity = async () => {
-    try {
-      await openPortalUrl(getPortalPennyActivityUrl());
-      reportAccountMenuAction('open_penny_activity', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      reportAccountMenuAction('open_penny_activity', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
-    }
-  };
-
-  const handleCreditsResetActivity = async () => {
-    try {
-      await openPortalUrl(getPortalCreditsResetActivityUrl());
-      reportAccountMenuAction('open_credits_reset_campaign', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'success',
-      });
-    } catch (error) {
-      reportAccountMenuAction('open_credits_reset_campaign', {
-        creditItemCount: creditItems.length,
-        hasCredits,
-        result: 'failed',
-      });
-      throw error;
     }
   };
 
@@ -642,28 +415,22 @@ const UserMenu: React.FC<UserMenuProps> = ({
     onOpenFinalReward(reward.campaignCode);
   };
 
-  const totalCredits = profileSummary?.totalCreditsRemaining ?? 0;
-  const creditsUnavailable = !profileSummary && (!summaryLoading || Boolean(connectionState));
-  let creditsTrailingContent: React.ReactNode;
-  if (profileSummary) {
-    creditsTrailingContent = (
-      <>
-        {formatCredits(totalCredits)}
-        <ChevronRightIcon className="h-3.5 w-3.5 text-secondary" />
-      </>
-    );
-  } else if (summaryLoading && !connectionState) {
-    creditsTrailingContent = (
-      <ArrowPathIcon className="h-3.5 w-3.5 animate-spin text-secondary" />
-    );
-  } else {
-    creditsTrailingContent = (
-      <>
-        <span className="text-secondary">--</span>
-        <ArrowPathIcon className="h-3.5 w-3.5 text-secondary" />
-      </>
-    );
-  }
+  const effectiveRemaining = profileSummary?.totalCreditsRemaining ?? quota?.creditsRemaining ?? null;
+  const effectiveLimit = typeof quota?.creditsLimit === 'number' && Number.isFinite(quota.creditsLimit)
+    ? Math.max(0, quota.creditsLimit)
+    : null;
+  const effectiveUsed = typeof quota?.creditsUsed === 'number' && Number.isFinite(quota.creditsUsed)
+    ? Math.max(0, quota.creditsUsed)
+    : effectiveLimit !== null && effectiveRemaining !== null
+      ? Math.max(0, effectiveLimit - effectiveRemaining)
+      : null;
+  const usageRatio = effectiveLimit !== null && effectiveLimit > 0 && effectiveUsed !== null
+    ? Math.min(1, Math.max(0, effectiveUsed / effectiveLimit))
+    : effectiveRemaining !== null && effectiveRemaining <= 0 && effectiveLimit !== null
+      ? 1
+      : null;
+  const progressPercent = usageRatio !== null ? Math.min(100, Math.max(0, Math.round(usageRatio * 100))) : null;
+  const limitReached = effectiveRemaining !== null && effectiveRemaining <= 0;
   const creditItems = profileSummary?.creditItems ?? [];
   const hasCredits = creditItems.length > 0;
   const accountName = getAccountMenuDisplayName({
@@ -673,24 +440,13 @@ const UserMenu: React.FC<UserMenuProps> = ({
     userPhone: user?.phone,
   });
   const accountPlan = getAccountPlanPresentation(creditItems, isEn);
-  const visibleAccountPlan = user?.accountMode === 'enterprise' ? null : accountPlan;
-  const shouldShowPlanLearnAction = (
-    user?.accountMode !== 'enterprise'
-    && profileSummary !== null
-    && visibleAccountPlan === null
-  );
-  const availableResetCount = profileSummary?.availableResetCount ?? 0;
-  const availablePromoSubscriptionCount = profileSummary?.availablePromoSubscriptionCount ?? 0;
-  const campaignActionLabel = availableResetCount > 0
-    ? i18nService.t('authCreditsResetActionCount').replace('{count}', String(availableResetCount))
-    : availablePromoSubscriptionCount > 0
-      ? i18nService.t('authPromoSubscriptionAction')
-      : null;
+  const planLabel = quota?.planName?.trim() || accountPlan?.label || i18nService.t('planFree');
+  const visiblePlanExpiry = user?.accountMode === 'enterprise' ? null : (accountPlan?.expiresAt ?? null);
   const finalRewards = getFinalRewards(profileSummary?.creditsResetCampaign);
   const moreMenuNodes = getAccountMenuMoreNodes(moreMenuState, isEn);
 
   return (
-    <div className="absolute bottom-full left-[-0.5rem] z-50 mb-1 max-h-[calc(100vh-4rem)] w-[14.5rem] overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-surface shadow-popover popover-enter">
+    <div className="absolute bottom-full left-[-0.5rem] z-50 mb-1 max-h-[calc(100vh-4rem)] w-[15.5rem] overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-surface shadow-popover popover-enter">
       {/* Account info */}
       <div className="border-b border-border px-4 py-3">
         <div className="truncate text-sm font-medium text-foreground">
@@ -701,22 +457,13 @@ const UserMenu: React.FC<UserMenuProps> = ({
         )}
       </div>
 
-      {/* Account destinations */}
+      {/* Read-only plan & usage meter */}
       <div className="py-1">
-        {visibleAccountPlan && (
+        {user?.accountMode !== 'enterprise' && (
           <AccountPlanAction
-            label={visibleAccountPlan.label}
-            expiresAt={visibleAccountPlan.expiresAt}
-            canUpgrade={visibleAccountPlan.canUpgrade}
-            onUpgrade={handleUpgradePlan}
-          />
-        )}
-        {shouldShowPlanLearnAction && (
-          <AccountPlanAction
-            label={i18nService.t('planFree')}
-            expiresAt={null}
-            canUpgrade
-            onUpgrade={handleUpgradePlan}
+            label={planLabel}
+            expiresAt={visiblePlanExpiry}
+            limitReached={limitReached}
           />
         )}
         <DailyCheckInAccountMenuEntry
@@ -727,40 +474,73 @@ const UserMenu: React.FC<UserMenuProps> = ({
           suppressed={!startupCreditEntry.resolved
             || startupCreditEntry.available}
         />
-        <AccountMenuAction
-          icon={<PointsStackIcon />}
-          label={i18nService.t('authCreditsRemaining')}
-          title={creditsUnavailable ? i18nService.t('authCreditsUnavailableRetry') : undefined}
-          trailing={(
-            <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
-              {creditsTrailingContent}
+        <div className="px-4 py-2">
+          <div className="flex items-center justify-between gap-2 text-xs text-secondary">
+            <span className="flex items-center gap-1.5 text-foreground">
+              <PointsStackIcon />
+              <span>{i18nService.t('authCreditsRemaining')}</span>
             </span>
+            <button
+              type="button"
+              onClick={() => void refreshProfileSummary()}
+              title={i18nService.t('homeCreditsRefresh')}
+              aria-label={i18nService.t('homeCreditsRefresh')}
+              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-secondary transition-colors hover:bg-surface-raised hover:text-foreground"
+            >
+              <ArrowPathIcon className={`h-3.5 w-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-base font-semibold text-foreground">
+              {effectiveRemaining !== null ? formatCredits(Math.max(0, effectiveRemaining)) : '--'}
+            </span>
+            {effectiveLimit !== null && (
+              <span className="text-[11px] text-secondary">
+                / {formatCredits(effectiveLimit)} {i18nService.t('authCreditsUnit')}
+              </span>
+            )}
+          </div>
+          {progressPercent !== null && effectiveUsed !== null && effectiveLimit !== null && (
+            <div className="mt-2">
+              <div
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised"
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    limitReached ? 'bg-red-500' : 'bg-primary'
+                  }`}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[10px] text-secondary tabular-nums">
+                <span>
+                  {i18nService.t('usageMeterUsedOfLimit')
+                    .replace('{used}', formatCredits(effectiveUsed))
+                    .replace('{limit}', formatCredits(effectiveLimit))}
+                </span>
+                <span>{progressPercent}%</span>
+              </div>
+            </div>
           )}
-          onClick={handleCreditsDetail}
-        />
-        <AccountMenuAction
-          icon={<PortalMenuIcon src={usageOverviewIconUrl} darkInvert />}
-          label={i18nService.t('authUsageOverview')}
-          onClick={handleUsageOverview}
-        />
-        <AccountMenuAction
-          icon={<PortalMenuIcon src={rechargeIconUrl} darkInvert />}
-          label={i18nService.t('authGoRecharge')}
-          onClick={handleRecharge}
-        />
+          {limitReached && (
+            <div
+              role="status"
+              className="mt-2 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] font-medium text-red-600 dark:text-red-400"
+            >
+              {i18nService.t('usageLimitReached')}
+            </div>
+          )}
+        </div>
       </div>
 
       <AccountMenuSeparator />
 
-      {/* Campaigns, invitations and feedback */}
+      {/* Rewards, feedback and links */}
       <div className="py-1">
-        {campaignActionLabel && (
-          <AccountMenuAction
-            icon={<PortalMenuIcon src={promoSubscriptionIconUrl} darkInvert />}
-            label={campaignActionLabel}
-            onClick={handleCreditsResetActivity}
-          />
-        )}
         {finalRewards.map(reward => {
           const rewardText = getFinalRewardText(reward);
           return (
@@ -772,18 +552,6 @@ const UserMenu: React.FC<UserMenuProps> = ({
             />
           );
         })}
-        {pennyActivityEntryVisible && (
-          <AccountMenuAction
-            icon={<PennyActivityIcon />}
-            label={i18nService.t('authPennyActivityEntry')}
-            onClick={handlePennyActivity}
-          />
-        )}
-        <AccountMenuAction
-          icon={<PortalMenuIcon src={inviteCreditsIconUrl} darkInvert />}
-          label={i18nService.t('authInviteFriendsForCredits')}
-          onClick={handleInvite}
-        />
         <AccountMenuAction
           icon={<QuestionMarkCircleIcon className="h-4 w-4 shrink-0 text-[#111111] dark:text-white" aria-hidden="true" />}
           label={i18nService.t('feedbackTitle')}

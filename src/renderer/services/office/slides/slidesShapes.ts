@@ -164,7 +164,7 @@ export function addTextBox(doc: Document, tree: Element, box: { x: number; y: nu
   body.appendChild(bodyPr);
   body.appendChild(create(doc, 'a:lstStyle'));
   const paragraph = create(doc, 'a:p');
-  paragraph.appendChild(create(doc, 'a:endParaRPr', { lang: 'zh-CN', altLang: 'en-US', dirty: '0' }));
+  paragraph.appendChild(create(doc, 'a:endParaRPr', { lang: 'en-US', dirty: '0' }));
   body.appendChild(paragraph);
   sp.appendChild(body);
   // Ahead of an extension list the tree may end with.

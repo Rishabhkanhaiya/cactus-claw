@@ -26,22 +26,25 @@ const OBFUSCATOR_OPTIONS = {
   selfDefending: false,
   stringArray: true,
   stringArrayEncoding: ['base64'],
-  stringArrayThreshold: 0.75,
+  stringArrayThreshold: 1,
   target: 'node',
 };
 
 function listBrandTargetFiles(distElectronDir) {
+  // Imports outside src can make TypeScript preserve the src directory in its output.
+  const nestedOutput = path.join(distElectronDir, 'src');
+  const compiledRoot = fs.existsSync(path.join(nestedOutput, 'brand.js')) ? nestedOutput : distElectronDir;
   const targets = [];
 
   for (const rel of BRAND_JS_REL_FILES) {
-    const full = path.join(distElectronDir, rel);
+    const full = path.join(compiledRoot, rel);
     if (fs.existsSync(full)) {
       targets.push(full);
     }
   }
 
   for (const relDir of BRAND_JS_REL_DIRS) {
-    const fullDir = path.join(distElectronDir, relDir);
+    const fullDir = path.join(compiledRoot, relDir);
     if (!fs.existsSync(fullDir)) continue;
     for (const entry of fs.readdirSync(fullDir)) {
       if (entry.endsWith('.js') && !entry.endsWith('.test.js')) {

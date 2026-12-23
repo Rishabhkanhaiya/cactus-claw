@@ -30,7 +30,7 @@ const IM_REPLY_INSTRUCTIONS = [
 
 export function imDeliveryInstruction(platform: RetainedImPlatform): string | undefined {
   if (!canDeliverImFiles(platform)) return undefined;
-  const channel = platform === RetainedImPlatform.Weixin ? 'WeChat (微信 ClawBot)' : platform;
+  const channel = platform === RetainedImPlatform.Weixin ? 'WeChat (ClawBot)' : platform;
   return `Your final reply goes directly to this connected ${channel} chat. ${IM_REPLY_INSTRUCTIONS}`;
 }
 

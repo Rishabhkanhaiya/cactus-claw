@@ -23,6 +23,9 @@ const EXCEL_ERROR_RE = /^#(?:REF!|DIV\/0!|NAME\?|VALUE!|N\/A|NUM!|NULL!|SPILL!|C
 const LIBREOFFICE_CIRCULAR_RE = /^Err:522$/i;
 const DEFAULT_MAX_LIST_ITEMS = 25;
 
+export const LIBREOFFICE_INSTALL_HINT =
+  'Install LibreOffice (https://www.libreoffice.org/download/ or winget install TheDocumentFoundation.LibreOffice) to enable local formula recalculation and verification.';
+
 export interface WorkbookSnapshot {
   originalPath: string;
   snapshotPath: string | null;
@@ -62,11 +65,14 @@ export interface SheetRecalcReport {
 
 export interface SheetRepairLoopResult {
   ok: boolean;
+  delivered: boolean;
   filePath: string;
   roundsExecuted: number;
   initialErrorsFound: number;
   errorsFixed: number;
   rolledBack: boolean;
+  installHint?: string;
+  warnings: string[];
   finalReport: SheetRecalcReport;
   summary: string;
 }
@@ -341,7 +347,14 @@ export async function recalculateAndValidateWorkbook(
 
   if (formulaCount > 0) {
     if (!sofficePath) {
-      couldNotVerifyReasons.push('LibreOffice not installed — formulas could not be recalculated or verified');
+      couldNotVerifyReasons.push(
+        `LibreOffice is not installed — formulas were not recalculated or verified (structural checks still ran). ${LIBREOFFICE_INSTALL_HINT}`,
+      );
+      console.warn('[SheetRecalc] LibreOffice not found; saving with structural checks only and unverified-formula warning', {
+        filePath,
+        formulaCount,
+        installHint: LIBREOFFICE_INSTALL_HINT,
+      });
     } else {
       const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cactus-lo-'));
       const profileDir = path.join(workDir, 'profile');
@@ -532,8 +545,12 @@ export async function recalculateAndValidateWorkbook(
 
 export function appendSheetRecalcAuditLog(logPath: string | undefined, entry: RecalcLogEntry): void {
   if (!logPath) return;
-  fs.mkdirSync(path.dirname(logPath), { recursive: true });
-  fs.appendFileSync(logPath, JSON.stringify(entry) + '\n', 'utf8');
+  try {
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n', 'utf8');
+  } catch (err) {
+    console.warn('[SheetRecalc] Failed to append audit log:', err);
+  }
 }
 
 export function formatSheetRecalcSummary(res: Omit<SheetRepairLoopResult, 'summary'>): string {
@@ -600,11 +617,14 @@ export async function runSheetRepairLoop(
 
     const partial: Omit<SheetRepairLoopResult, 'summary'> = {
       ok: finalStatus === 'passed',
+      delivered: !shouldRollback,
       filePath,
       roundsExecuted: round,
       initialErrorsFound,
       errorsFixed: Math.max(0, initialErrorsFound - finalErrors),
       rolledBack: shouldRollback,
+      ...(!report.libreOfficeFound && report.formulaCount > 0 ? { installHint: LIBREOFFICE_INSTALL_HINT } : {}),
+      warnings: [...report.couldNotVerifyReasons],
       finalReport: report,
     };
     return { ...partial, summary: formatSheetRecalcSummary(partial) };

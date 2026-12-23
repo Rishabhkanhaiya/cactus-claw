@@ -513,7 +513,7 @@ describe('wireDshHostBridge', () => {
         at: '2020-01-01T00:00:00Z',
       },
       agentId: 'main',
-    })).toThrow(/晚于当前时间/);
+    })).toThrow(/must be in the future/);
 
     // Delete both tasks.
     await schedHandler({

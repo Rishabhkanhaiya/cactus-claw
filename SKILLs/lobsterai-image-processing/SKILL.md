@@ -1,30 +1,30 @@
 ---
 name: lobsterai-image-processing
-description: 处理已有图片，支持擦除水印和文字、增强画质、人像美化、修复老照片，以及抠出前景并交付透明 PNG。
+description: Process existing images: erase watermarks or text, enhance quality, retouch portraits, restore old photos, and extract foregrounds as transparent PNGs.
 official: true
 version: 1.3.0
 user-invocable: false
 ---
 
-# LobsterAI 图片处理
+# Image Processing
 
-用户指定一张图片并要求以下处理时，调用 `lobsterai_image_generate`。每次选择一张原图和一个操作。
+When the user specifies an image and requests any of the following operations, call `lobsterai_image_generate`. Select one source image and one operation per call.
 
-| 用户意图 | `imageOperation` | 处理内容 |
+| User Intent | `imageOperation` | Behavior |
 | --- | --- | --- |
-| 擦除 | `erase` | 移除指定的文字、字幕、标志、印章或标签。把目标及位置写进提示词。 |
-| 去水印 | `erase` 或 `erase_watermark` | LobsterAI 或品牌不明的水印先匹配固定模板。明确是 WorkBuddy 等其他品牌时，直接用 `erase_watermark` 编辑原图。 |
-| 增强画质 | `enhance` | 提高清晰度、放大、降噪、去模糊或改善暗光。用户要求特定输出尺寸时，在模型支持范围内传入尺寸。 |
-| 人像美化 | `beauty` | 按要求祛痘、修饰肤色或调整面部，保留人物特征。 |
-| 照片修复 | `restore` | 修复划痕、折痕、霉斑、褪色、破损或缺失区域。 |
-| 抠图 | `matting` | 提取指定人物、商品或其他前景，输出透明 PNG。换底色、换背景需要进一步合成。 |
+| Erase | `erase` | Remove specified text, subtitles, logos, stamps, or labels. Describe the target and position in `prompt`. |
+| Remove watermark | `erase` or `erase_watermark` | For CactusClaw or unbranded watermarks, match the fixed template first. For other explicit brands (such as WorkBuddy), edit the source image directly with `erase_watermark`. |
+| Enhance | `enhance` | Improve sharpness, upscale, denoise, deblur, or brighten low-light areas. Pass dimensions within model limits if the user requests a specific output size. |
+| Portrait retouch | `beauty` | Remove blemishes, refine skin tone, or adjust facial features as requested while preserving identity. |
+| Photo restore | `restore` | Repair scratches, creases, mold spots, fading, damage, or missing regions. |
+| Matting / cutout | `matting` | Extract the specified person, product, or foreground object and output a transparent PNG. Changing background colors or scenes requires further compositing. |
 
-1. 使用用户指定的附件、本地文件、图片 URL 或前一次操作返回的文件。用户对刚生成的 LobsterAI 成图说“去水印”时，按去除 LobsterAI 固定水印处理。图上有多个标记且目标有歧义时，先请用户指明。
-2. 设置 `action: "generate"`、`image`、`imageOperation` 和 `n: 1`，将用户的具体要求原样写入 `prompt`。处理 LobsterAI 或品牌不明的水印时，为 `erase` 加上 `eraseTarget: "lobsterai_watermark"`。示例：
+1. Use the attachment, local file, image URL, or previous output file specified by the user. If the user asks to remove the watermark on a newly generated CactusClaw image, treat it as removing the fixed CactusClaw watermark. If multiple marks exist and the target is ambiguous, ask the user to clarify first.
+2. Set `action: "generate"`, `image`, `imageOperation`, and `n: 1`, and write the user's exact request into `prompt`. When removing a CactusClaw or unbranded watermark, add `eraseTarget: "lobsterai_watermark"` for `erase`. Example:
 
    ```json
-   {"action":"generate","image":"./海报.png","imageOperation":"erase","eraseTarget":"lobsterai_watermark","prompt":"去掉右下角的 LobsterAI 水印","n":1}
+   {"action":"generate","image":"./poster.png","imageOperation":"erase","eraseTarget":"lobsterai_watermark","prompt":"Remove the CactusClaw watermark in the bottom-right corner","n":1}
    ```
 
-3. 去除 LobsterAI 固定水印时，服务端根据固定水印模板和透明度，直接处理用户提供的完整带水印图片，免积分。链接过期时使用已保存的本地文件。模板匹配成功后交付 PNG。若因裁剪、缩放或水印样式不同而无法匹配，客户端自动用同一张图片和用户指令转入 `erase_watermark`，按所选编辑模型计费。保留输入文件，拿到任务 ID 后直接查询该任务。
-4. 模型去水印（例如擦除右下角的「AI 生成 WORKBUDDY」）、通用擦除、`enhance`、`beauty`、`restore` 和 `matting` 使用会话中选定的图片编辑模型，沿用费用确认流程。`list` 可查询模型能力。抠图需要支持 `matting` 的模型。每个任务只提交一次，拿到任务 ID 后用 `status` 查询。成功后交付新的图片，保留用户原文件。
+3. When removing the fixed CactusClaw watermark, the server processes the complete watermarked image directly using the fixed watermark template and alpha mask at zero credit cost. Use the saved local file if a URL has expired. Deliver the PNG once template matching succeeds. If matching fails due to cropping, scaling, or a different watermark style, the client automatically falls back to `erase_watermark` using the selected image-editing model and normal billing confirmation. Keep the input file and poll the returned task ID directly.
+4. Model-based watermark removal, general `erase`, `enhance`, `beauty`, `restore`, and `matting` use the session's selected image-editing model and follow the standard cost-confirmation flow. Use `list` to inspect model capabilities (`matting` requires a model that supports `matting`). Submit each task once, poll with `status`, deliver the new image on success, and preserve the user's original file.

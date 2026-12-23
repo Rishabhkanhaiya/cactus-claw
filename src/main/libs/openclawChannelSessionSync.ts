@@ -291,7 +291,7 @@ const PEER_KIND_LABELS: Record<string, string> = {
  *
  * conversationId formats (from parseChannelSessionKey):
  *   - "{peerKind}:{peerId}"                  e.g. "direct:alice@corp.example.com"
- *   - "{accountId}:{peerKind}:{peerId}"      e.g. "bot1:group:12345@popo.netease.com"
+ *   - "{accountId}:{peerKind}:{peerId}"      e.g. "bot1:group:12345@chat.example.com"
  *   - plain id                               e.g. "123456789"
  *
  * Steps:

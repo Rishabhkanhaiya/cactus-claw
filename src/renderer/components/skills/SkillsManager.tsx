@@ -143,7 +143,9 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
   const [isAddSkillMenuOpen, setIsAddSkillMenuOpen] = useState(false);
   const [isRemoteImportOpen, setIsRemoteImportOpen] = useState(false);
   const [importTab, setImportTab] = useState<ImportSourceType>('github');
-  const [activeTab, setActiveTab] = useState<SkillTab>(SKILL_TAB_ORDER[0]);
+  const availableSkillTabs = ENABLE_ONLINE_MARKETPLACE
+    ? SKILL_TAB_ORDER : SKILL_TAB_ORDER.filter(tab => tab !== SkillTab.Marketplace);
+  const [activeTab, setActiveTab] = useState<SkillTab>(availableSkillTabs[0]);
   const [marketplaceSkills, setMarketplaceSkills] = useState<MarketplaceSkill[]>([]);
   const [marketTags, setMarketTags] = useState<MarketTag[]>([]);
   const [activeMarketTag, setActiveMarketTag] = useState('all');
@@ -582,12 +584,12 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
     });
 
     if (!skillCreator) {
-      // Not installed → switch to marketplace tab and search
-      setActiveTab(SkillTab.Marketplace);
+      const target = ENABLE_ONLINE_MARKETPLACE ? SkillTab.Marketplace : SkillTab.BuiltIn;
+      setActiveTab(target);
       setSkillSearchQuery('skill-creator');
       reportSkillAction('create_by_chat_missing_skill', {
         source: 'skills_manager',
-        activeTab: SkillTab.Marketplace,
+        activeTab: target,
         skillId: 'skill-creator',
       });
       window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('skillCreatorNotInstalled') }));
@@ -1364,7 +1366,7 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
 
         {/* Tabs */}
         <div className="flex items-center border-b border-border">
-          {SKILL_TAB_ORDER.map((tab) => {
+          {availableSkillTabs.map((tab) => {
             const count = getSkillTabCount(tab);
             return (
               <button

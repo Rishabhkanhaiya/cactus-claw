@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { buildOfficeAgentPrompt, buildOfficeFileCreationGuidance } from './officeAgentPrompt';
 import type { OfficeEditorSpec } from './officeEditor';
@@ -31,8 +33,19 @@ describe('officeAgentPrompt', () => {
     expect(prompt).toContain('Never invent URLs, numbers, or facts');
   });
 
-  test('buildOfficeFileCreationGuidance does not special-case test fixtures', () => {
+  test('buildOfficeFileCreationGuidance and office skills do not special-case test fixtures', () => {
+    const fixturePattern =
+      /messy_sales|qbr_deck|onboarding_sop|quarterly_kpis|expenses_100|kestrel|northstar|53520|53270|53,520|53,270|53\.5K|LAYOUT_169|ShapeType/i;
     const guidance = buildOfficeFileCreationGuidance();
-    expect(guidance).not.toMatch(/messy_sales|qbr_deck|onboarding_sop|53520/);
+    expect(guidance).not.toMatch(fixturePattern);
+
+    const skillDir = path.resolve(process.cwd(), 'SKILLs');
+    for (const skillName of ['pptx-deck', 'excel-workbook', 'web-search']) {
+      const skillPath = path.join(skillDir, skillName, 'SKILL.md');
+      if (fs.existsSync(skillPath)) {
+        const content = fs.readFileSync(skillPath, 'utf8');
+        expect(content, `${skillName}/SKILL.md contains harness fixture token`).not.toMatch(fixturePattern);
+      }
+    }
   });
 });

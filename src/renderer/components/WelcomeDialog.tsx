@@ -2,7 +2,9 @@ import React from 'react';
 
 import { i18nService } from '@/services/i18n';
 
-const SERVICE_TERMS_URL = 'https://c.youdao.com/dict/hardware/lobsterai/lobsterai_service.html';
+import { BRAND } from '../../brand';
+
+const SERVICE_TERMS_URL = BRAND.termsUrl;
 
 // Ripple rings radiating from the logo: diameter and opacity per ring.
 const LOGO_RINGS: Array<{ size: number; opacity: number }> = [
@@ -76,7 +78,7 @@ const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
           </div>
           <img
             src="logo.png"
-            alt="LobsterAI"
+            alt={BRAND.name}
             width={72}
             height={72}
             className="relative rounded-2xl select-none"

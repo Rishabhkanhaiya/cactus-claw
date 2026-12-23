@@ -1,0 +1,132 @@
+{
+  "generatedAt": "2026-12-20T13:06:06.340Z",
+  "grader": "v2.3",
+  "summary": [
+    {
+      "model": "gpt-oss-20b",
+      "passed": 0,
+      "total": 1,
+      "passRate": "0%",
+      "infraErrors": 0,
+      "avgSec": 23.6,
+      "totalCostInr": 1.3061,
+      "byCat": {
+        "Research": {
+          "pass": 0,
+          "total": 1
+        }
+      }
+    },
+    {
+      "model": "gemma-4-26b-a4b-it",
+      "passed": 1,
+      "total": 1,
+      "passRate": "100%",
+      "infraErrors": 0,
+      "avgSec": 4.2,
+      "totalCostInr": 0.2336,
+      "byCat": {
+        "Research": {
+          "pass": 1,
+          "total": 1
+        }
+      }
+    },
+    {
+      "model": "qwen3.6-35b-a3b",
+      "passed": 0,
+      "total": 1,
+      "passRate": "0%",
+      "infraErrors": 0,
+      "avgSec": 7.7,
+      "totalCostInr": 1.4918,
+      "byCat": {
+        "Research": {
+          "pass": 0,
+          "total": 1
+        }
+      }
+    },
+    {
+      "model": "kimi-k2.7-code",
+      "passed": 0,
+      "total": 1,
+      "passRate": "0%",
+      "infraErrors": 0,
+      "avgSec": 71.1,
+      "totalCostInr": 35.4809,
+      "byCat": {
+        "Research": {
+          "pass": 0,
+          "total": 1
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "model": "gemma-4-26b-a4b-it",
+      "taskId": "research-01-competitors",
+      "category": "Research",
+      "run": 1,
+      "ok": true,
+      "infraError": false,
+      "reason": "none",
+      "turns": 7,
+      "toolCalls": 6,
+      "durationMs": 4155,
+      "promptTokens": 27946,
+      "completionTokens": 754,
+      "costInr": 0.2336,
+      "costUsd": 0.002749
+    },
+    {
+      "model": "qwen3.6-35b-a3b",
+      "taskId": "research-01-competitors",
+      "category": "Research",
+      "run": 1,
+      "ok": false,
+      "infraError": false,
+      "reason": "expected >=5 real source URLs, got 0",
+      "turns": 9,
+      "toolCalls": 16,
+      "durationMs": 7735,
+      "promptTokens": 101132,
+      "completionTokens": 4225,
+      "costInr": 1.4918,
+      "costUsd": 0.017551
+    },
+    {
+      "model": "gpt-oss-20b",
+      "taskId": "research-01-competitors",
+      "category": "Research",
+      "run": 1,
+      "ok": false,
+      "infraError": false,
+      "reason": "expected >=5 real source URLs, got 0",
+      "turns": 16,
+      "toolCalls": 16,
+      "durationMs": 23631,
+      "promptTokens": 154347,
+      "completionTokens": 6716,
+      "costInr": 1.3061,
+      "costUsd": 0.015365
+    },
+    {
+      "model": "kimi-k2.7-code",
+      "taskId": "research-01-competitors",
+      "category": "Research",
+      "run": 1,
+      "ok": false,
+      "infraError": false,
+      "reason": "expected >=5 real source URLs, got 0",
+      "turns": 16,
+      "toolCalls": 39,
+      "durationMs": 71092,
+      "promptTokens": 380680,
+      "completionTokens": 2185,
+      "costInr": 35.4809,
+      "costUsd": 0.417423
+    }
+  ]
+}

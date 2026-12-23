@@ -10,6 +10,8 @@
   "afterPack": "./scripts/electron-builder-hooks.cjs",
   "files": [
     "package.json",
+    "NOTICE.md",
+    "THIRD_PARTY_LICENSES.md",
     "resources/SYSTEM_PROMPT.md",
     "resources/desktop-entry.cjs",
     {
@@ -27,7 +29,10 @@
         "!main/**",
         "!renderer/**",
         "!scheduledTask/**",
-        "!shared/**"
+        "!shared/**",
+        "!src/**",
+        "!security/**",
+        "!brand.js"
       ]
     },
     {
@@ -47,9 +52,6 @@
         "!**/CHANGELOG.md",
         "!**/CHANGELOG",
         "!**/HISTORY.md",
-        "!**/LICENSE",
-        "!**/LICENSE.md",
-        "!**/LICENSE.txt",
         "!**/.eslintrc*",
         "!**/.prettierrc*",
         "!**/tsconfig.json",
@@ -71,9 +73,6 @@
     "!**/CHANGELOG.md",
     "!**/CHANGELOG",
     "!**/HISTORY.md",
-    "!**/LICENSE",
-    "!**/LICENSE.md",
-    "!**/LICENSE.txt",
     "!**/.eslintrc*",
     "!**/.prettierrc*",
     "!**/tsconfig.json",
@@ -85,6 +84,15 @@
     "!**/__tests__/**"
   ],
   "extraResources": [
+    {
+      "from": "resources/licenses",
+      "to": "licenses",
+      "filter": ["sbom.json", "THIRD_PARTY_LICENSES.txt", "manifest.json"]
+    },
+    {
+      "from": "resources/dsh-egress-preload.mjs",
+      "to": "dsh-egress-preload.mjs"
+    },
     {
       "from": "resources/word-licenses",
       "to": "licenses/word",
@@ -134,8 +142,8 @@
   ],
   "protocols": [
     {
-      "name": "LobsterAI",
-      "schemes": ["lobsterai"]
+      "name": "CactusClaw",
+      "schemes": ["cactusclaw"]
     }
   ],
   "mac": {
@@ -151,13 +159,13 @@
     "entitlementsInherit": "build/entitlements.mac.plist",
     "extendInfo": {
       "CFBundleIconName": "icon",
-      "NSMicrophoneUsageDescription": "LobsterAI 需要访问您的麦克风来录制语音输入并进行语音识别。",
-      "NSCalendarsUsageDescription": "LobsterAI 需要访问您的日历来帮助您查看和管理日程安排，例如查找事件、创建会议等。",
-      "NSRemindersUsageDescription": "LobsterAI 需要访问您的提醒事项来帮助您管理待办事项。",
-      "NSAppleEventsUsageDescription": "LobsterAI 需要使用 Apple Events 来控制 Calendar 应用执行自动化操作。",
-      "NSDesktopFolderUsageDescription": "LobsterAI 需要访问您的桌面文件夹以读取您添加或处理的本地文件。",
-      "NSDocumentsFolderUsageDescription": "LobsterAI 需要访问您的文稿文件夹以读取您添加或处理的本地文件。",
-      "NSDownloadsFolderUsageDescription": "LobsterAI 需要访问您的下载文件夹以读取您添加或处理的本地文件。",
+      "NSMicrophoneUsageDescription": "CactusClaw needs access to your microphone to record voice input and transcribe speech.",
+      "NSCalendarsUsageDescription": "CactusClaw needs access to your calendars to help you view and manage schedules.",
+      "NSRemindersUsageDescription": "CactusClaw needs access to your reminders to help you manage to-dos.",
+      "NSAppleEventsUsageDescription": "CactusClaw needs Apple Events access to automate Calendar actions.",
+      "NSDesktopFolderUsageDescription": "CactusClaw needs access to your Desktop folder to read files you add or work on.",
+      "NSDocumentsFolderUsageDescription": "CactusClaw needs access to your Documents folder to read files you add or work on.",
+      "NSDownloadsFolderUsageDescription": "CactusClaw needs access to your Downloads folder to read files you add or work on.",
       "CFBundleDocumentTypes": [
         {
           "CFBundleTypeName": "Document",
@@ -203,9 +211,6 @@
           "!**/CHANGELOG.md",
           "!**/CHANGELOG",
           "!**/HISTORY.md",
-          "!**/LICENSE",
-          "!**/LICENSE.md",
-          "!**/LICENSE.txt",
           "!**/.eslintrc*",
           "!**/.prettierrc*",
           "!**/tsconfig.json",
@@ -243,7 +248,7 @@
     ],
     "icon": "build/icons/win/icon.ico",
     "requestedExecutionLevel": "asInvoker",
-    "electronLanguages": ["en-US", "zh-CN", "zh-TW"],
+    "electronLanguages": ["en-US"],
     "extraResources": [
       {
         "from": "resources/connector-cli/windows-hide.cjs",
@@ -270,9 +275,6 @@
           "!**/CHANGELOG.md",
           "!**/CHANGELOG",
           "!**/HISTORY.md",
-          "!**/LICENSE",
-          "!**/LICENSE.md",
-          "!**/LICENSE.txt",
           "!**/.eslintrc*",
           "!**/.prettierrc*",
           "!**/tsconfig.json",

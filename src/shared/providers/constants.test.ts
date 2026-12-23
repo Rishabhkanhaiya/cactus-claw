@@ -17,9 +17,10 @@ describe('ProviderName constants', () => {
 });
 
 describe('ProviderRegistry', () => {
-  test('providerIds returns 18 providers (no custom)', () => {
+  test('providerIds returns 17 providers (no custom or removed youdaozhiyun)', () => {
     const ids = ProviderRegistry.providerIds;
-    expect(ids.length).toBe(18);
+    expect(ids.length).toBe(17);
+    expect(ids).not.toContain(ProviderName.Youdaozhiyun);
     expect(ids).not.toContain(ProviderName.Custom);
     expect(ids).not.toContain(ProviderName.LobsteraiServer);
   });
@@ -193,7 +194,6 @@ describe('ProviderRegistry', () => {
       [ProviderName.Volcengine, 'ark-code-latest'],
       [ProviderName.Volcengine, 'doubao-seed-2-0-lite-260215'],
       [ProviderName.Volcengine, 'doubao-seed-2-0-mini-260215'],
-      [ProviderName.Youdaozhiyun, 'deepseek-reasoner'],
       [ProviderName.Qianfan, 'glm-5.1'],
       [ProviderName.Qianfan, 'deepseek-v4-flash'],
       [ProviderName.Xiaomi, 'mimo-v2.5-pro'],
@@ -254,9 +254,10 @@ describe('ProviderRegistry', () => {
     expect(ProviderRegistry.supportsCodingPlan('unknown')).toBe(false);
   });
 
-  test('idsByRegion china returns 12 providers', () => {
+  test('idsByRegion china returns 11 providers', () => {
     const china = ProviderRegistry.idsByRegion('china');
-    expect(china.length).toBe(12);
+    expect(china.length).toBe(11);
+    expect(china).not.toContain(ProviderName.Youdaozhiyun);
     expect(china).toContain(ProviderName.DeepSeek);
     expect(china).toContain(ProviderName.Qianfan);
     expect(china).toContain(ProviderName.Ollama);
@@ -282,24 +283,13 @@ describe('ProviderRegistry', () => {
     expect(en[en.indexOf(ProviderName.Gemini) + 1]).toBe(ProviderName.Xai);
   });
 
-  test('idsForZhLocale shows the same provider set as idsForEnLocale with global providers after xiaomi', () => {
+  test('idsForZhLocale shows the same global provider set as idsForEnLocale', () => {
     const zh = ProviderRegistry.idsForZhLocale();
     const en = ProviderRegistry.idsForEnLocale();
     expect(new Set(zh)).toEqual(new Set(en));
     expect(new Set(zh).size).toBe(zh.length);
-    expect(zh[0]).toBe(ProviderName.DeepSeek);
-
-    const xiaomiIdx = zh.indexOf(ProviderName.Xiaomi);
-    expect(zh.slice(xiaomiIdx + 1)).toEqual([
-      ProviderName.OpenAI,
-      ProviderName.Anthropic,
-      ProviderName.Gemini,
-      ProviderName.Xai,
-      ProviderName.Copilot,
-      ProviderName.OpenRouter,
-      ProviderName.Ollama,
-      ProviderName.LmStudio,
-    ]);
+    expect(zh).toEqual(en);
+    expect(zh).not.toContain(ProviderName.Youdaozhiyun);
     expect(zh).not.toContain(ProviderName.Custom);
   });
 

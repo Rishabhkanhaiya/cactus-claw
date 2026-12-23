@@ -1,6 +1,6 @@
 -- Step H: Published client release hashes and tamper abuse audit log
 
-CREATE TABLE IF NOT EXISTS client_releases (
+CREATE TABLE cactusclaw.client_releases (
   id UUID PRIMARY KEY,
   version TEXT NOT NULL,
   platform TEXT NOT NULL DEFAULT 'all',
@@ -11,10 +11,10 @@ CREATE TABLE IF NOT EXISTS client_releases (
   UNIQUE (version, platform, build_hash, asar_hash)
 );
 
-CREATE INDEX IF NOT EXISTS idx_client_releases_lookup
-  ON client_releases(version, build_hash, asar_hash);
+CREATE INDEX idx_client_releases_lookup
+  ON cactusclaw.client_releases(version, build_hash, asar_hash);
 
-CREATE TABLE IF NOT EXISTS tamper_audit_logs (
+CREATE TABLE cactusclaw.tamper_audit_logs (
   id UUID PRIMARY KEY,
   user_id TEXT NOT NULL DEFAULT '',
   ip_address TEXT NOT NULL DEFAULT '',
@@ -27,5 +27,5 @@ CREATE TABLE IF NOT EXISTS tamper_audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_tamper_audit_logs_created_at
-  ON tamper_audit_logs(created_at DESC);
+CREATE INDEX idx_tamper_audit_logs_created_at
+  ON cactusclaw.tamper_audit_logs(created_at DESC);

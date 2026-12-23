@@ -1,8 +1,11 @@
-const EXPERT_CDN_HOSTS = new Set(
-  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+import { BRAND } from '../../brand';
+
+const EXPERT_CDN_HOSTS = new Set([
+  BRAND.domain,
+  ...(typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
     ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
-    : [],
-);
+    : []),
+]);
 
 export function isExpertAssetUrl(value: string): boolean {
   try {

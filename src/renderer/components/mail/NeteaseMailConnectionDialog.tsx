@@ -10,7 +10,7 @@ import { neteaseMailService } from '../../services/neteaseMail';
 import { getNeteaseMailErrorKey } from '../../services/neteaseMailPresentation';
 import { ConnectorDialogModal, ConnectorDialogPanel } from '../mcp/ConnectorDialog';
 
-const DOMAINS = ['163.com', '126.com', 'yeah.net', 'vip.163.com', 'vip.126.com', '188.com'];
+const DOMAINS: readonly string[] = [];
 
 interface MailPanelProps {
   onClose?: () => void;

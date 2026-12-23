@@ -17,7 +17,7 @@ describe('library file access across account boundaries', () => {
   let policy: LibraryFileAccessPolicy;
 
   beforeEach(() => {
-    directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'library-access-')));
+    directory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'library-access-')));
     mine = path.join(directory, 'mine.html');
     other = path.join(directory, 'other.txt');
     sibling = path.join(directory, 'style.css');

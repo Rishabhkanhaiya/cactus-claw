@@ -38,9 +38,9 @@ describe('blank OOXML document builders', () => {
     const info = inspectWordPackage(bytes);
     expect(info.readOnly).toEqual([]);
     expect(info.fonts).toEqual([
-      expect.objectContaining({ name: '等线', altName: 'DengXian' }),
+      expect.objectContaining({ name: 'Calibri' }),
     ]);
-    expect(info.fonts.map(font => font.name)).not.toContain('Calibri');
+    expect(info.fonts.map(font => font.name)).not.toContain('等线');
 
     const parts = unzipSync(bytes);
     expect(parts['word/settings.xml']).toBeDefined();

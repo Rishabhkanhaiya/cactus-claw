@@ -91,12 +91,59 @@ function silkWasmAssetPlugin(): Plugin {
   };
 }
 
+const BAKED_BRAND_ENV_KEYS = [
+  'CACTUS_BRAND_DOMAIN',
+  'CACTUS_WEBSITE_URL',
+  'CACTUS_DOCS_URL',
+  'CACTUS_SUPPORT_EMAIL',
+  'CACTUS_HELP_URL',
+  'CACTUS_COMMUNITY_URL',
+  'CACTUS_PRIVACY_URL',
+  'CACTUS_TERMS_URL',
+  'CACTUS_FEEDBACK_URL',
+  'CACTUS_SERVER_BASE_URL',
+  'CACTUS_UPDATE_FEED_URL',
+] as const;
+
+function buildBakedDefines(command: 'build' | 'serve'): Record<string, string> {
+  const brandEnv: Record<string, string> = {};
+  for (const key of BAKED_BRAND_ENV_KEYS) {
+    const val = (process.env[key] || '').trim();
+    if (val) brandEnv[key] = val;
+  }
+  const serverBaseUrl = (brandEnv.CACTUS_SERVER_BASE_URL || '').replace(/\/+$/, '');
+  const isStrictRelease =
+    process.env.CACTUS_RELEASE_BUILD === '1'
+    || process.env.CACTUS_RELEASE_BUILD === 'true'
+    || command === 'build';
+  // Release builds strictly disable and strip IM channels, Decision Model, and public Plugin Market.
+  const enableImChannels =
+    !isStrictRelease
+    && (process.env.CACTUS_ENABLE_IM_CHANNELS === '1' || process.env.CACTUS_ENABLE_IM_CHANNELS === 'true');
+  const enableDecisionModel =
+    !isStrictRelease
+    && (process.env.CACTUS_ENABLE_DECISION_MODEL === '1' || process.env.CACTUS_ENABLE_DECISION_MODEL === 'true');
+  const enablePluginMarket =
+    !isStrictRelease
+    && (process.env.CACTUS_ENABLE_PLUGIN_MARKET === '1' || process.env.CACTUS_ENABLE_PLUGIN_MARKET === 'true');
+  return {
+    __CACTUS_BRAND_ENV__: JSON.stringify(brandEnv),
+    __CACTUS_SERVER_BASE_URL__: JSON.stringify(serverBaseUrl),
+    __CACTUS_RELEASE_BUILD__: JSON.stringify(isStrictRelease),
+    __CACTUS_ENABLE_IM_CHANNELS__: JSON.stringify(enableImChannels),
+    __CACTUS_ENABLE_DECISION_MODEL__: JSON.stringify(enableDecisionModel),
+    __CACTUS_ENABLE_PLUGIN_MARKET__: JSON.stringify(enablePluginMarket),
+  };
+}
+
 export default defineConfig(({ command }) => {
   const productionMinify = command === 'build' ? 'esbuild' : false;
+  const bakedDefines = buildBakedDefines(command);
   return {
   define: {
     // KaTeX ESM bundle references this compile-time constant.
     __VERSION__: JSON.stringify(katexVersion),
+    ...bakedDefines,
   },
   plugins: [
     react(),
@@ -106,6 +153,7 @@ export default defineConfig(({ command }) => {
         // 主进程入口文件
         entry: 'src/main/main.ts',
         vite: {
+          define: bakedDefines,
           plugins: [silkWasmAssetPlugin()],
           resolve: {
             // Force Node/CJS entries for audio WASM decoders:
@@ -141,6 +189,7 @@ export default defineConfig(({ command }) => {
         // 预加载脚本入口文件
         entry: 'src/main/preload.ts',
         vite: {
+          define: bakedDefines,
           build: {
             sourcemap: true,
             outDir: 'dist-electron',
@@ -152,6 +201,7 @@ export default defineConfig(({ command }) => {
       {
         entry: 'src/main/appQuitConfirmationPreload.ts',
         vite: {
+          define: bakedDefines,
           build: {
             sourcemap: true,
             outDir: 'dist-electron',
@@ -162,13 +212,14 @@ export default defineConfig(({ command }) => {
       },
       {
         entry: 'src/main/office/word/wordPanelPreload.ts',
-        vite: { build: { sourcemap: true, outDir: 'dist-electron', minify: productionMinify } },
+        vite: { define: bakedDefines, build: { sourcemap: true, outDir: 'dist-electron', minify: productionMinify } },
         onstart() {},
       },
       {
         // Sandboxed webview preload used only for browser annotations.
         entry: 'src/main/browserAnnotationPreload.ts',
         vite: {
+          define: bakedDefines,
           build: {
             sourcemap: true,
             outDir: 'dist-electron',
@@ -181,6 +232,7 @@ export default defineConfig(({ command }) => {
         // Sandboxed preload used only by the isolated saved-credential login view.
         entry: 'src/main/browserCredentials/agentBrowserCredentialPreload.ts',
         vite: {
+          define: bakedDefines,
           build: {
             sourcemap: true,
             outDir: 'dist-electron',
@@ -193,6 +245,7 @@ export default defineConfig(({ command }) => {
         // Sandboxed preload that observes manual login submissions without exposing secrets to pages.
         entry: 'src/main/browserCredentials/manualCredentialCapturePreload.ts',
         vite: {
+          define: bakedDefines,
           build: {
             sourcemap: true,
             outDir: 'dist-electron',
@@ -201,7 +254,7 @@ export default defineConfig(({ command }) => {
         },
         onstart() {},
       },
-      ...remoteWorkerBuilds(),
+      ...remoteWorkerBuilds(undefined, bakedDefines),
     ]),
     renderer(),
     {

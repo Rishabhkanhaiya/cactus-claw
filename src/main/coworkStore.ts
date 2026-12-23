@@ -3534,14 +3534,14 @@ export class CoworkStore {
 
     const row = this.getOne<KvRow>('SELECT value FROM kv WHERE key = ?', ['app_config']);
     if (!row?.value) {
-      return 'zh';
+      return 'en';
     }
 
     try {
       const config = JSON.parse(row.value) as { language?: string };
-      return config.language === 'en' ? 'en' : 'zh';
+      return config.language === 'zh' ? 'zh' : 'en';
     } catch {
-      return 'zh';
+      return 'en';
     }
   }
 

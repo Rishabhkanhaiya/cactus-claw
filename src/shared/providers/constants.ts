@@ -429,27 +429,6 @@ const PROVIDER_DEFINITIONS = [
     ],
   },
   {
-    id: ProviderName.Youdaozhiyun,
-    label: 'Youdao',
-    website: 'https://ai.youdao.com',
-    apiKeyUrl: 'https://ai.youdao.com/console',
-    openClawProviderId: OpenClawProviderId.Youdaozhiyun,
-    defaultBaseUrl: 'https://openapi.youdao.com/llmgateway/api/v1/chat/completions',
-    defaultApiFormat: ApiFormat.OpenAI,
-    codingPlanSupported: false,
-    region: 'china',
-    enPriority: 0,
-    defaultModels: [
-      { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', supportsImage: false, supportsThinking: true },
-      {
-        id: 'deepseek-inhouse-reasoner',
-        name: 'DeepSeek Reasoner (\u5b89\u5168)',
-        supportsImage: false,
-        supportsThinking: true,
-      },
-    ],
-  },
-  {
     id: ProviderName.Qianfan,
     label: 'Qianfan',
     apiKeyUrl: 'https://console.bce.baidu.com/qianfan/ais/console/apiKey',

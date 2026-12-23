@@ -1299,7 +1299,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
   },
 };
 
-let currentLanguage: LanguageType = 'zh';
+let currentLanguage: LanguageType = 'en';
 
 /** Set the active language. Call this when app_config.language changes. */
 export function setLanguage(language: LanguageType): void {

@@ -24,6 +24,17 @@ function checkReleaseBrand(env = process.env) {
     const details = invalid.map(([k, v]) => `${k}=${v}`).join(', ');
     throw new Error(`[ReleaseBrandGuard] Release build blocked: ${details}`);
   }
+  if (isRelease) {
+    const apiOrigin = (env.CACTUS_SERVER_BASE_URL || '').trim();
+    const apiUrl = URL.parse(apiOrigin);
+    if (
+      !/^https:\/\//i.test(apiOrigin) || !apiUrl || apiUrl.href !== `${apiUrl.origin}/`
+      || forbidden.test(apiUrl.hostname)
+      || /(^|\.)localhost$|^127\.|^0\.0\.0\.0$|^\[::1?\]$/.test(apiUrl.hostname.replace(/\.$/, ''))
+    ) {
+      throw new Error('[ReleaseBrandGuard] CACTUS_SERVER_BASE_URL must be an HTTPS origin for the hosted API.');
+    }
+  }
   return { isRelease, values, invalid };
 }
 

@@ -1,4 +1,0 @@
-order_id,region,units,unit_cents,notes
-0007,North,2,1250,"Service, A"
-0012,South,3,650,"This field has no closing quote
-0042,North,1,2000,Must not be counted as a separate record

@@ -51,7 +51,7 @@ jobs:
               - 'src/shared/**'
               - 'electron-tsconfig.json'
               - 'src/main/preload.ts'
-              - 'scripts/*openclaw*'
+              - 'scripts/*dsh*'
               - 'scripts/patches/**'
             skills:
               - 'SKILLs/**'
@@ -105,9 +105,9 @@ jobs:
       - uses: actions/cache@v4
         if: steps.lint-files.outputs.has_typescript == 'true'
         with:
-          path: ${{ runner.temp }}/lobsterai-npm-cache/_cacache
+          path: ${{ runner.temp }}/cactusclaw-npm-cache/_cacache
           key: npm-downloads-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', '.npmrc') }}
-      - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
+      - run: npm ci --cache "$RUNNER_TEMP/cactusclaw-npm-cache" --prefer-offline --no-audit --fund=false
         if: steps.lint-files.outputs.has_typescript == 'true'
       - name: Lint changed files only
         if: steps.lint-files.outputs.has_typescript == 'true'
@@ -129,11 +129,11 @@ jobs:
           node-version: '24.x'
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/lobsterai-npm-cache/_cacache
+          path: ${{ runner.temp }}/cactusclaw-npm-cache/_cacache
           key: npm-downloads-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', '.npmrc') }}
-      - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
+      - run: npm ci --cache "$RUNNER_TEMP/cactusclaw-npm-cache" --prefer-offline --no-audit --fund=false
       - run: npm run build
-      - name: Verify Build Structure
+      - name: Verify Build Structure & Security Gates
         run: |
           for file in dist/index.html dist-electron/main.js dist-electron/preload.js; do
             if [ ! -f "$file" ]; then
@@ -141,7 +141,10 @@ jobs:
               exit 1
             fi
           done
-          echo "Renderer and Electron build outputs verified"
+          npm run verify:no-banned-domains
+          npm run verify:dsh-consistency
+          npm run verify:results-integrity
+          echo "Renderer, Electron bundles, banned-domain scan, DSH pin, and results integrity verified"
       - uses: actions/upload-artifact@v4
         with:
           name: renderer-dist
@@ -160,9 +163,9 @@ jobs:
           node-version: '24.x'
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/lobsterai-npm-cache/_cacache
+          path: ${{ runner.temp }}/cactusclaw-npm-cache/_cacache
           key: npm-downloads-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', '.npmrc') }}
-      - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
+      - run: npm ci --cache "$RUNNER_TEMP/cactusclaw-npm-cache" --prefer-offline --no-audit --fund=false
       - run: npm run compile:electron
       - uses: actions/upload-artifact@v4
         with:
@@ -182,9 +185,9 @@ jobs:
           node-version: '24.x'
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/lobsterai-npm-cache/_cacache
+          path: ${{ runner.temp }}/cactusclaw-npm-cache/_cacache
           key: npm-downloads-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', '.npmrc') }}
-      - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
+      - run: npm ci --cache "$RUNNER_TEMP/cactusclaw-npm-cache" --prefer-offline --no-audit --fund=false
       - run: npm run build:skills
 
   # ========== Stage 6: Vitest ==========
@@ -206,9 +209,9 @@ jobs:
           node-version: '24.x'
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/lobsterai-npm-cache/_cacache
+          path: ${{ runner.temp }}/cactusclaw-npm-cache/_cacache
           key: npm-downloads-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', '.npmrc') }}
-      - run: npm ci --cache "$RUNNER_TEMP/lobsterai-npm-cache" --prefer-offline --no-audit --fund=false
+      - run: npm ci --cache "$RUNNER_TEMP/cactusclaw-npm-cache" --prefer-offline --no-audit --fund=false
       - run: npm test
 
   test-server:
@@ -242,13 +245,24 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Build production container
+      - name: Build production container and verify health check
         working-directory: .
-        run: docker build -f server/Dockerfile -t cactus-claw-server:ci .
+        run: |
+          docker build -f server/Dockerfile -t cactus-claw-server:ci .
+          docker run --rm -e NODE_ENV=test -e DATABASE_URL=postgres://user:pass@127.0.0.1:5432/db -e REDIS_URL=redis://127.0.0.1:6379 -e SESSION_SECRET=0123456789abcdef0123456789abcdef -e INTERNAL_API_SECRET=0123456789abcdef0123456789abcdef cactus-claw-server:ci node -e "import('./dist/api/proxy/plans.js').then(m => { if (!m.PLAN_POLICIES?.pro?.monthlySpendCapMicros) process.exit(1); console.log('plans loaded:', Object.keys(m.PLAN_POLICIES)); })"
+
+  plan-margins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+      - run: npm run check:margins
 
   # Preserve the verify check while reporting failures from every parallel check.
   verify:
-    needs: [changed-files, lint, build-renderer, build-main, build-skills, test, test-server]
+    needs: [changed-files, lint, build-renderer, build-main, build-skills, test, test-server, plan-margins]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -258,7 +272,7 @@ jobs:
         run: |
           node <<'NODE'
           const JobResult = { Success: 'success', Skipped: 'skipped' };
-          const requiredJobs = new Set(['changed-files', 'lint', 'test-server']);
+          const requiredJobs = new Set(['changed-files', 'lint', 'test-server', 'plan-margins']);
           const failures = Object.entries(JSON.parse(process.env.CHECK_RESULTS))
             .filter(([name, job]) => job.result !== JobResult.Success
               && (requiredJobs.has(name) || job.result !== JobResult.Skipped));

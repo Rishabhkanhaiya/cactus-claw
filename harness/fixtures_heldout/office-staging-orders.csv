@@ -1,7 +1,0 @@
-order_id,region,units,unit_cents,notes
-0007,North,2,1250,"Service, A"
-0012,South,3,650,"Said ""rush"""
-0042,North,1,2000,"Line one
-Line two"
-0100,Québec,4,1000,
-0150,South,0,875,Zero units accepted

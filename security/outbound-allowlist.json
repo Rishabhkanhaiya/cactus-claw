@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "description": "Canonical outbound network allowlist and banned-domain policy for CactusClaw desktop app and embedded DSH runtime.",
+  "defaultMode": "report-only",
+  "modeNotes": "Start in report-only mode for clean-VM egress capture (Part D). Switch tier (a) appAndRuntimeInfra to enforce once the allowlist is proven complete on clean Windows and macOS VMs.",
+  "appAndRuntimeInfra": [
+    {
+      "host": "127.0.0.1",
+      "purpose": "Local loopback IPC bridge (DSH host callback bridge, local model auth proxy, OAuth callback server)"
+    },
+    {
+      "host": "localhost",
+      "purpose": "Local loopback IPC bridge and dev server"
+    },
+    {
+      "host": "::1",
+      "purpose": "IPv6 loopback IPC bridge"
+    },
+    {
+      "host": "api.openai.com",
+      "purpose": "OpenAI LLM API (when selected or configured by user/server)"
+    },
+    {
+      "host": "api.anthropic.com",
+      "purpose": "Anthropic Claude LLM API (when selected or configured by user/server)"
+    },
+    {
+      "host": "generativelanguage.googleapis.com",
+      "purpose": "Google Gemini LLM API (when selected or configured by user/server)"
+    },
+    {
+      "host": "api.deepseek.com",
+      "purpose": "DeepSeek LLM API (when selected or configured by user)"
+    },
+    {
+      "host": "api.x.ai",
+      "purpose": "xAI Grok LLM API (when selected or configured by user)"
+    },
+    {
+      "host": "openrouter.ai",
+      "purpose": "OpenRouter LLM gateway (only when user explicitly configures OpenRouter)"
+    },
+    {
+      "host": "api.tavily.com",
+      "purpose": "Tavily web search provider (research tool)"
+    },
+    {
+      "host": "api.github.com",
+      "purpose": "GitHub API (only when GitHub Copilot OAuth or GitHub release updates are enabled)"
+    },
+    {
+      "host": "github.com",
+      "purpose": "GitHub OAuth device flow / release downloads / open-source license links"
+    },
+    {
+      "host": "api.githubcopilot.com",
+      "purpose": "GitHub Copilot API and user-enabled GitHub Issues marketplace connector"
+    },
+    {
+      "host": "mcp.notion.com",
+      "purpose": "User-enabled Notion marketplace connector and OAuth"
+    },
+    {
+      "host": "mcp.linear.app",
+      "purpose": "User-enabled Linear read-only marketplace connector and OAuth"
+    },
+    {
+      "host": "mcp.atlassian.com",
+      "purpose": "User-enabled Atlassian Jira and Confluence read-only marketplace connector"
+    },
+    {
+      "host": "mcp.exa.ai",
+      "purpose": "User-enabled Exa public-web search connector"
+    },
+    {
+      "host": "mcp.tavily.com",
+      "purpose": "User-enabled Tavily search connector"
+    },
+    {
+      "host": "learn.microsoft.com",
+      "purpose": "User-enabled Microsoft Learn documentation connector"
+    },
+    {
+      "host": "knowledge-mcp.global.api.aws",
+      "purpose": "User-enabled AWS documentation connector"
+    },
+    {
+      "host": "developers.openai.com",
+      "purpose": "User-enabled OpenAI documentation connector"
+    },
+    {
+      "host": "docs.mcp.cloudflare.com",
+      "purpose": "User-enabled Cloudflare documentation connector"
+    },
+    {
+      "host": "mcp.context7.com",
+      "purpose": "User-enabled Context7 documentation connector"
+    },
+    {
+      "host": "mcp.docs.astro.build",
+      "purpose": "User-enabled Astro documentation connector"
+    },
+    {
+      "host": "mcp.svelte.dev",
+      "purpose": "User-enabled Svelte documentation connector"
+    },
+    {
+      "host": "nuxt.com",
+      "purpose": "User-enabled Nuxt documentation connector"
+    },
+    {
+      "host": "docs.langchain.com",
+      "purpose": "User-enabled LangChain documentation connector"
+    },
+    {
+      "host": "www.mintlify.com",
+      "purpose": "User-enabled Mintlify documentation connector"
+    },
+    {
+      "host": "oauth2.googleapis.com",
+      "purpose": "Google OAuth token exchange (only when user configures Google integrations)"
+    },
+    {
+      "host": "drivemcp.googleapis.com",
+      "purpose": "User-enabled Google Drive test connector"
+    },
+    {
+      "host": "docsmcp.googleapis.com",
+      "purpose": "User-enabled Google Docs test connector"
+    },
+    {
+      "host": "sheetsmcp.googleapis.com",
+      "purpose": "User-enabled Google Sheets test connector"
+    },
+    {
+      "host": "slidesmcp.googleapis.com",
+      "purpose": "User-enabled Google Slides test connector"
+    },
+    {
+      "host": "calendarmcp.googleapis.com",
+      "purpose": "User-enabled Google Calendar test connector"
+    },
+    {
+      "host": "support.google.com",
+      "purpose": "External help documentation link for Gmail app passwords (opened only on user click)"
+    },
+    {
+      "host": "support.microsoft.com",
+      "purpose": "External help documentation link for Outlook IMAP/SMTP setup (opened only on user click)"
+    }
+  ],
+  "dynamicAppOrigins": [
+    "CACTUS_SERVER_BASE_URL",
+    "CACTUS_UPDATE_FEED_URL",
+    "CACTUS_BRAND_DOMAIN",
+    "CACTUS_WEBSITE_URL",
+    "CACTUS_DOCS_URL"
+  ],
+  "userAgentTools": [
+    {
+      "toolName": "web_search",
+      "purpose": "User-directed web search queries executed on behalf of an active task"
+    },
+    {
+      "toolName": "web_fetch",
+      "purpose": "User-directed web page fetches executed on behalf of an active task"
+    },
+    {
+      "toolName": "agent_browser",
+      "purpose": "User-directed browser automation navigation executed on behalf of an active task"
+    },
+    {
+      "toolName": "tavily_search",
+      "purpose": "User-directed Tavily search queries executed on behalf of an active task"
+    }
+  ],
+  "customerConfiguredHostSources": [
+    "User-configured IMAP/SMTP email hosts in Email Settings (accounts.json)",
+    "User-configured custom OpenAI/Anthropic-compatible provider base URLs",
+    "User-configured MCP server HTTP/SSE endpoints",
+    "Explicit user entries in <userData>/customer-outbound-allowlist.json"
+  ],
+  "bannedDomains": [
+    "youdao.com",
+    "netease.com",
+    "netease.im",
+    "163.com",
+    "126.com",
+    "188.com",
+    "127.net",
+    "feishu.cn",
+    "feishu-boe.cn",
+    "feishu-pre.cn",
+    "dingtalk.com",
+    "weixin.qq.com",
+    "bots.qq.com",
+    "help.mail.qq.com",
+    "npmmirror.com"
+  ]
+}

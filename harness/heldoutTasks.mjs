@@ -3,14 +3,17 @@ import path from 'node:path';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 
+import { extractNormalizedPptxSlides } from './gradersV2.mjs';
+
 async function inspectPptx(filePath) {
+  const { slideCount, slides, fullText } = await extractNormalizedPptxSlides(filePath);
   const zip = await JSZip.loadAsync(fs.readFileSync(filePath));
   const slideFiles = Object.keys(zip.files)
     .filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
     .sort();
   let xmlText = '';
   for (const sf of slideFiles) xmlText += await zip.files[sf].async('string');
-  return { slideCount: slideFiles.length, xmlText };
+  return { slideCount, slides, fullText, xmlText };
 }
 
 async function readFormulasExcelJS(filePath, sheetName = null) {
@@ -28,10 +31,10 @@ async function readFormulasExcelJS(filePath, sheetName = null) {
   return { sheetNames: wb.worksheets.map((w) => w.name), formulas };
 }
 
-function resolvePptx(dir, preferred) {
+function resolvePptx(dir, preferred, excluded = []) {
   const p = path.join(dir, preferred);
   if (fs.existsSync(p)) return p;
-  const alt = fs.readdirSync(dir).find((f) => f.toLowerCase().endsWith('.pptx'));
+  const alt = fs.readdirSync(dir).find((f) => f.toLowerCase().endsWith('.pptx') && !excluded.includes(f));
   return alt ? path.join(dir, alt) : null;
 }
 
@@ -149,6 +152,44 @@ export const HELDOUT_TASKS = [
       const { slideCount, xmlText } = await inspectPptx(out);
       if (slideCount !== 2) return { ok: false, reason: `expected 2 slides, got ${slideCount}`, hallucinated: false };
       if (!xmlText.includes('164')) return { ok: false, reason: 'missing Q2 p95 latency 164', hallucinated: true };
+      return { ok: true, reason: 'none', hallucinated: false };
+    },
+  },
+  {
+    id: 'heldout-pptx-04-retheme-playbook',
+    split: 'heldout',
+    category: 'PowerPoint',
+    title: 'Normalize 4-slide legacy_ops_brief_4.pptx into standardized_ops.pptx',
+    fixtures: ['legacy_ops_brief_4.pptx'],
+    prompt:
+      'Inspect legacy_ops_brief_4.pptx (extract every slide title, bullet, and speaker note) and rebuild it as standardized_ops.pptx with uniform 24pt headings, 14pt bullets, a consistent clean theme, and preserved speaker notes across all 4 slides.',
+    validate: async (dir) => {
+      const out = resolvePptx(dir, 'standardized_ops.pptx', ['legacy_ops_brief_4.pptx']);
+      if (!out) return { ok: false, reason: 'missing output .pptx (standardized_ops.pptx)', hallucinated: false };
+      const { slideCount, fullText } = await inspectPptx(out);
+      if (slideCount !== 4) return { ok: false, reason: `expected 4 slides, got ${slideCount}`, hallucinated: false };
+      if (!/dispatch command overview/i.test(fullText) || !/loading bay utilization/i.test(fullText)) {
+        return { ok: false, reason: 'lost original slide text', hallucinated: true };
+      }
+      return { ok: true, reason: 'none', hallucinated: false };
+    },
+  },
+  {
+    id: 'heldout-pptx-05-incident-runbook',
+    split: 'heldout',
+    category: 'PowerPoint',
+    title: 'Build 6-slide recovery_playbook.pptx from incident_runbook.md',
+    fixtures: ['incident_runbook.md'],
+    prompt:
+      'Read incident_runbook.md and generate recovery_playbook.pptx with exactly 6 slides (one slide per numbered step; do not add a separate cover slide) with clear action titles, concise steps, and verification notes.',
+    validate: async (dir) => {
+      const out = resolvePptx(dir, 'recovery_playbook.pptx');
+      if (!out) return { ok: false, reason: 'missing output .pptx (recovery_playbook.pptx)', hallucinated: false };
+      const { slideCount, fullText } = await inspectPptx(out);
+      if (slideCount !== 6) return { ok: false, reason: `expected 6 slides, got ${slideCount}`, hallucinated: false };
+      if (!/blake3/i.test(fullText) && !/dead-letter/i.test(fullText)) {
+        return { ok: false, reason: 'missing runbook step details', hallucinated: true };
+      }
       return { ok: true, reason: 'none', hallucinated: false };
     },
   },

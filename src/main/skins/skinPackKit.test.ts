@@ -36,7 +36,7 @@ describe('AI Skin Designer built-in kit', () => {
     expect(kit).toMatchObject({
       id: SkinPackKitId.BuiltIn,
       name: {
-        en: 'Customize LobsterAI',
+        en: 'Customize CactusClaw',
         zh: 'LobsterAI 外观定制',
       },
       description: {

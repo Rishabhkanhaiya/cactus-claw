@@ -38,13 +38,13 @@
           - "src/common/**"
           - "electron-tsconfig.json"
 
-"area: openclaw":
+"area: dsh-runtime":
   - changed-files:
       - any-glob-to-any-file:
-          - "src/main/libs/*openclaw*"
-          - "scripts/*openclaw*"
-          - "scripts/ensure-openclaw-version.cjs"
-          - "scripts/apply-openclaw-patches.cjs"
+          - "src/main/libs/*dsh*"
+          - "scripts/*dsh*"
+          - "scripts/build-dsh-runtime.cjs"
+          - "scripts/dsh-upgrade-check.cjs"
 
 "area: skills":
   - changed-files:

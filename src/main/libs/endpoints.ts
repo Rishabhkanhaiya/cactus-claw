@@ -25,12 +25,28 @@ export const isTestModeEnabled = (): boolean => {
   return cachedTestMode ?? !app.isPackaged;
 };
 
+declare const __CACTUS_SERVER_BASE_URL__: string | undefined;
+declare const __CACTUS_BRAND_ENV__: Record<string, string | undefined> | undefined;
+
+export function getBakedServerBaseUrl(): string {
+  const definedEnv = typeof __CACTUS_BRAND_ENV__ !== 'undefined' ? __CACTUS_BRAND_ENV__ : undefined;
+  const globalEnv = (globalThis as { __CACTUS_BRAND_ENV__?: Record<string, string | undefined> }).__CACTUS_BRAND_ENV__;
+  const fromBrandEnv = typeof definedEnv?.CACTUS_SERVER_BASE_URL === 'string'
+    ? definedEnv.CACTUS_SERVER_BASE_URL.trim()
+    : typeof globalEnv?.CACTUS_SERVER_BASE_URL === 'string'
+      ? globalEnv.CACTUS_SERVER_BASE_URL.trim()
+      : '';
+  const fromDefine = typeof __CACTUS_SERVER_BASE_URL__ === 'string' ? __CACTUS_SERVER_BASE_URL__.trim() : '';
+  const raw = fromDefine || fromBrandEnv;
+  return raw ? raw.replace(/\/+$/, '') : '';
+}
+
 /**
- * Server API base URL — switches based on testMode.
- * Used for auth exchange/refresh, models, proxy, etc.
+ * Server API base URL — uses build-time baked origin in production builds,
+ * with loopback override allowed only in unpackaged development.
  */
 export const getServerApiBaseUrl = (): string => {
-  const defaultBaseUrl = '';
+  const defaultBaseUrl = getBakedServerBaseUrl();
   const serverBaseUrl = resolveDevelopmentServerBaseUrl({
     defaultBaseUrl,
     developmentOverride: process.env.CACTUS_SERVER_BASE_URL || process.env.LOBSTER_SERVER_BASE_URL,
@@ -52,24 +68,45 @@ export const getHtmlSharePublicBaseUrl = (): string => {
   return base ? `${base}${HtmlSharePublicRoute.Root}` : '';
 };
 
-export const getUpdateCheckUrl = (): string => '';
+export const getUpdateCheckUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/public/updates/check` : '';
+};
 
-export const getManualUpdateCheckUrl = (): string => '';
+export const getManualUpdateCheckUrl = (): string => getUpdateCheckUrl();
 
 export const getFallbackDownloadUrl = (): string => `${BRAND.websiteUrl}/download`;
 
-export const getSkillStoreUrl = (): string => '';
+export const getSkillStoreUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/skills/catalog.json` : '';
+};
 
-export const getMcpMarketplaceUrl = (): string => '';
+export const getMcpMarketplaceUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/mcp/catalog.json` : '';
+};
 
 const getPortalBase = (): string => `${BRAND.websiteUrl}/portal#`;
 
 export const getPortalTasksUrl = (): string => `${getPortalBase()}/profile/detail?tab=tasks`;
 
-export const getKitStoreUrl = (): string => '';
+export const getKitStoreUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/kits/catalog.json` : '';
+};
 
-export const getExpertStoreUrl = (): string => '';
+export const getExpertStoreUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/experts/manifest.json` : '';
+};
 
-export const getImageCreationExamplesUrl = (): string => '';
+export const getImageCreationExamplesUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/examples/image.json` : '';
+};
 
-export const getPptCreationExamplesUrl = (): string => '';
+export const getPptCreationExamplesUrl = (): string => {
+  const base = getServerApiBaseUrl();
+  return base ? `${base}/v1/store/examples/ppt.json` : '';
+};

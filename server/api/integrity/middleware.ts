@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 
+import { truncateIp } from '../../shared/privacy.js';
 import { verifyAccessToken } from '../auth/crypto.js';
 
 export type ClientReleaseStatus = 'active' | 'deprecated' | 'revoked';
@@ -52,7 +53,7 @@ export class PgClientIntegrityStore implements ClientIntegrityStore {
       [
         crypto.randomUUID(),
         entry.userId,
-        entry.ipAddress,
+        truncateIp(entry.ipAddress),
         entry.deviceId,
         entry.clientVersion,
         entry.buildHash,
@@ -108,9 +109,17 @@ export function registerClientIntegrityHook(
 ): void {
   app.addHook('onRequest', async (req, reply) => {
     if (!opts.enforce) return;
-    if (!req.url.startsWith('/v1/')) return;
-    // Third-party webhooks (e.g. Stripe) do not carry CactusClaw client headers.
-    if (req.url.startsWith('/v1/billing/webhook')) return;
+    const pathname = req.url.split('?')[0];
+    if (!pathname.startsWith('/v1/') && !pathname.startsWith('/api/proxy/v1/')) return;
+    // Third-party webhooks (e.g. Stripe) and health checks do not carry CactusClaw client headers.
+    if (
+      pathname.startsWith('/v1/billing/webhook')
+      || pathname === '/healthz'
+      || pathname === '/readyz'
+      || pathname === '/status'
+    ) {
+      return;
+    }
 
     const clientVersion = readHeader(req.headers['x-cactus-version']);
     const buildHash = readHeader(req.headers['x-cactus-build-hash']);

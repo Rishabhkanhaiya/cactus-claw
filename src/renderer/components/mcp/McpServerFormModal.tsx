@@ -12,11 +12,14 @@ import {
 } from '../../../shared/mcp/marketplace';
 import type { McpToolDiscoveryRequest } from '../../../shared/mcp/toolDiscovery';
 import { McpUrlValidationError, normalizeMcpServerUrlInput } from '../../../shared/mcp/url';
+import { cactusMarketplaceIds } from '../../data/cactusMarketplace';
 import { i18nService } from '../../services/i18n';
+import { mcpService } from '../../services/mcp';
 import { McpJsonImportErrorCode, McpJsonImportResult, parseMcpServersJson } from '../../services/mcpJsonImport';
 import {
   buildRegistryRemoteServerData,
   getRegistryInstallDefaults,
+  hasMarketplaceTools,
   isRemoteRegistryEntry,
 } from '../../services/mcpMarketplaceInstall';
 import { pickMcpConnectorText } from '../../services/mcpRegistryPresentation';
@@ -125,6 +128,8 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   // JSON paste mode is only offered when creating from scratch.
   const supportsJsonMode = !isEdit && !isRegistry && !!onImportJson;
   const registryConnector = getRegistryConnectorEntry(server, registryEntry);
+  const curatedConnector = Boolean(registryConnector && cactusMarketplaceIds.has(registryConnector.id));
+  const [checkingMarketplace, setCheckingMarketplace] = useState(false);
   const tokenSchema = registryConnector?.connector?.tokenSchema;
   const isRegistryOAuth = registryConnector?.connector?.auth === McpAuthMode.OAuth;
   const language = i18nService.getLanguage();
@@ -326,7 +331,7 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
     }
 
     if (registryConnector) {
-      handleSaveRegistryConnector(trimmedName, registryConnector);
+      void handleSaveRegistryConnector(trimmedName, registryConnector);
       return;
     }
 
@@ -406,7 +411,8 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   };
 
   /** URL and headers come from the connector template, filled with the credential form. */
-  const handleSaveRegistryConnector = (trimmedName: string, entry: McpRegistryEntry) => {
+  const handleSaveRegistryConnector = async (trimmedName: string, entry: McpRegistryEntry) => {
+    if (checkingMarketplace) return;
     const result = buildRegistryRemoteServerData(entry, tokenValues);
     if (!result.ok) {
       setTokenErrors(result.fieldErrors);
@@ -421,6 +427,28 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
       ...result.data,
     };
     applyToolSettings(data);
+    if (curatedConnector) {
+      Object.assign(data, getRegistryInstallDefaults(entry));
+      if (entry.connector?.tokenSchema) {
+        setCheckingMarketplace(true);
+        try {
+          const discovered = await mcpService.listTools({
+            name: trimmedName,
+            transportType: 'http',
+            url: data.url,
+            headers: data.headers,
+          });
+          if (!discovered.success || !hasMarketplaceTools(entry, discovered.tools)) {
+            setError(i18nService.t('mcpMarketplaceConnectionFailed'));
+            return;
+          }
+          await onSave({ ...data, ...(isRegistry ? { isBuiltIn: true, registryId: entry.id } : {}) });
+        } finally {
+          setCheckingMarketplace(false);
+        }
+        return;
+      }
+    }
     if (isRegistry) {
       const { requestTimeoutMs, connectionTimeoutMs } = getRegistryInstallDefaults(entry);
       Object.assign(data, {
@@ -658,12 +686,13 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
       : i18nService.t('addMcpServer');
 
   // Save button text
-  const saveText = isRegistry && !isEdit
-    ? i18nService.t('mcpInstall')
+  const saveText = checkingMarketplace ? i18nService.t('mcpCheckingConnection')
+    : isRegistry && !isEdit
+    ? i18nService.t(curatedConnector ? 'mcpConnectAction' : 'mcpInstall')
     : i18nService.t('saveMcpServer');
 
   return (
-    <Modal onClose={onClose} overlayClassName="fixed inset-0 z-50 flex items-center justify-center modal-backdrop px-4" className="modal-content flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-modal">
+    <Modal onClose={() => { if (!checkingMarketplace) onClose(); }} overlayClassName="fixed inset-0 z-50 flex items-center justify-center modal-backdrop px-4" className="modal-content flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-modal">
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 className="text-base font-semibold text-foreground">
             {modalTitle}
@@ -942,6 +971,10 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
             </>
           )}
 
+          {curatedConnector ? (
+            <p className="text-sm text-secondary">{i18nService.t('mcpMarketplaceReadOnly')}</p>
+          ) : (
+          <>
           {/* Tool selection: unchecked tools are never sent to the model */}
           <McpToolPicker
             request={toolDiscoveryRequest}
@@ -1002,6 +1035,8 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
               </div>
             )}
           </div>
+          </>
+          )}
 
           </>
           )}
@@ -1013,6 +1048,7 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={checkingMarketplace}
               className="px-4 py-2 text-sm font-medium rounded-lg text-secondary hover:bg-surface-raised transition-colors"
             >
               {i18nService.t('cancel')}
@@ -1030,7 +1066,8 @@ const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
               <button
                 type="button"
                 onClick={handleSave}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-action text-action-foreground hover:bg-action-hover transition-colors"
+                disabled={checkingMarketplace}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-action text-action-foreground hover:bg-action-hover transition-colors disabled:opacity-50"
               >
                 {saveText}
               </button>

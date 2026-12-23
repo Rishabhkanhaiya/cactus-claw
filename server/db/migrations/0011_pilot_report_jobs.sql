@@ -1,6 +1,6 @@
-CREATE TABLE pilot_report_jobs (
+CREATE TABLE cactusclaw.pilot_report_jobs (
   id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES cactusclaw.users(id) ON DELETE CASCADE,
   request_key UUID NOT NULL,
   status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'completed', 'failed')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
@@ -15,18 +15,18 @@ CREATE TABLE pilot_report_jobs (
   CHECK ((status = 'failed') = (failure_code IS NOT NULL))
 );
 
-CREATE INDEX pilot_report_jobs_queue ON pilot_report_jobs (created_at, id) WHERE status = 'queued';
-CREATE INDEX pilot_report_jobs_user ON pilot_report_jobs (user_id, created_at DESC);
+CREATE INDEX pilot_report_jobs_queue ON cactusclaw.pilot_report_jobs (created_at, id) WHERE status = 'queued';
+CREATE INDEX pilot_report_jobs_user ON cactusclaw.pilot_report_jobs (user_id, created_at DESC);
 
-CREATE TABLE pilot_report_attempts (
-  job_id UUID NOT NULL REFERENCES pilot_report_jobs(id) ON DELETE CASCADE,
+CREATE TABLE cactusclaw.pilot_report_attempts (
+  job_id UUID NOT NULL REFERENCES cactusclaw.pilot_report_jobs(id) ON DELETE CASCADE,
   attempt INTEGER NOT NULL CHECK (attempt BETWEEN 1 AND 3),
   failure_code TEXT,
   recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (job_id, attempt)
 );
 
-CREATE TABLE pilot_report_worker_health (
+CREATE TABLE cactusclaw.pilot_report_worker_health (
   service TEXT PRIMARY KEY CHECK (service = 'pilot-reports'),
   heartbeat_at TIMESTAMPTZ NOT NULL
 );

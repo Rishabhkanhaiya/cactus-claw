@@ -18,12 +18,23 @@ export interface UserProfile {
   accountMode?: 'personal' | 'enterprise';
 }
 
+export interface QuotaWindow {
+  usedMicros: number;
+  limitMicros: number;
+  remainingPercent: number;
+  resetsAt: string | null;
+}
+
 export interface UserQuota {
-  planName: string;           // "免费", "标准", "进阶", "专业"
+  planName: string;           // "Free", "Pro", "Team"
   subscriptionStatus: string; // "free" | "active" | "enterprise"
   creditsLimit: number;       // total credits limit
   creditsUsed: number;        // credits used
   creditsRemaining: number;   // credits remaining
+  quotaWindows?: {
+    fiveHour: QuotaWindow;
+    weekly: QuotaWindow;
+  };
   hasPaidCredits?: boolean;   // true if user has subscription, boost, or invitation credits
   mediaGenerationEntitled?: boolean; // explicit server-computed media entitlement
   shareEntitled?: boolean;    // explicit server-computed sharing entitlement

@@ -76,6 +76,7 @@ export interface PortalPricingUrlOptions {
 }
 
 export const getPortalLoginUrl = () => `${getPortalBase()}/login`;
+export const getPortalBillingUrl = () => `${getPortalBase()}/billing`;
 export const getPortalPricingUrl = (
   keyfrom?: PortalPricingKeyfrom,
   options: PortalPricingUrlOptions = {},

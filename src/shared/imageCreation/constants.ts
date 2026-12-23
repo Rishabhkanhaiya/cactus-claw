@@ -1,3 +1,5 @@
+import { BRAND } from '../../brand';
+
 export const ImageCreation = {
   SchemaVersion: 1,
   ConfigKey: 'image-creation-examples',
@@ -40,11 +42,12 @@ export const emptyImageCreationCatalog = (): ImageCreationCatalog => ({
   schemaVersion: 1, version: 'unconfigured', enabled: false, expertPresetId: 'image-creation-partner', examples: [],
 });
 
-const IMAGE_CDN_HOSTS = new Set<string>(
-  typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
+const IMAGE_CDN_HOSTS = new Set<string>([
+  BRAND.domain,
+  ...(typeof process !== 'undefined' && process.env?.CACTUS_ASSET_CDN_HOST
     ? [process.env.CACTUS_ASSET_CDN_HOST.trim()]
-    : [],
-);
+    : []),
+]);
 export function isImageExampleUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {

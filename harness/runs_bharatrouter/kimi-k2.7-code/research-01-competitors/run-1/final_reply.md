@@ -1,0 +1,1 @@
+Wrote `competitor-comparison.md` with a 5-row markdown comparison table covering Claude Desktop, ChatGPT Desktop, Raycast, Pieces for Developers, and Msty Studio. Each row includes pricing model, local file/workspace capability, and official URLs, with notes and cited sources below.

@@ -1,36 +1,65 @@
 @import "tailwindcss";
-
-@theme {
-  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-}
-
-:root {
-  --canvas: #fafaf8;
-  --surface-alt: #f2f3ef;
-  --surface-card: #ffffff;
-  --border-subtle: #e7e9e4;
-  --text-primary: #14171a;
-  --text-secondary: #5b6168;
-  --accent-primary: #1e8e4f;
-  --accent-secondary: #c2592b;
-}
+@import "../../../shared/design-tokens.css";
 
 html {
   scroll-behavior: smooth;
-  background-color: var(--canvas);
-  color: var(--text-primary);
 }
 
 body {
-  font-family: var(--font-sans);
-  font-weight: 400;
-  background-color: var(--canvas);
-  color: var(--text-primary);
+  background-color: var(--cc-bg);
+  color: var(--cc-body);
+  font-family: var(--cc-font-sans);
+  font-size: var(--cc-text-body);
+  line-height: var(--cc-lh-body);
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2 {
-  font-family: var(--font-display);
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One backdrop for every route in the marketing site. */
+body.marketing-site {
+  isolation: isolate;
+  background-color: #dceefa;
+}
+
+body.marketing-site::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background:
+    radial-gradient(ellipse 44% 72% at 24% 49%, #e4f3fa 4%, #d9eef9d9 34%, transparent 79%),
+    radial-gradient(ellipse 37% 53% at 97% 12%, #e6f1fbe8 8%, transparent 82%),
+    radial-gradient(ellipse 25% 82% at 54% 23%, #9edcf7bd 6%, #b6e5f7a3 40%, transparent 88%),
+    radial-gradient(ellipse 43% 64% at 76% 70%, #8cbcf0 5%, #a6cff2bd 51%, transparent 88%),
+    radial-gradient(ellipse 38% 58% at 5% 98%, #b4dcf4c7 10%, transparent 83%),
+    radial-gradient(ellipse 29% 61% at 95% 99%, #98bcedad 7%, transparent 89%),
+    linear-gradient(125deg, #c9e5f8, #bedff5 48%, #c5daf5);
+}
+
+body.marketing-site::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: radial-gradient(circle, #ffffff72 0.8px, transparent 1.55px) 0 0 / 12px 12px, radial-gradient(circle, #528cc125 0.45px, transparent 1px) 3px 4px / 7px 8px;
+  mask-image: radial-gradient(ellipse 37% 40% at 82% 12%, #0008, transparent 81%),
+    radial-gradient(ellipse 28% 36% at 13% 91%, #0007, transparent 79%);
+}
+
+/* Keep the backdrop visible between content panels on every page. */
+.marketing-site #main-content > section {
+  background: transparent;
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 import pg from 'pg';
 import Stripe from 'stripe';
@@ -14,39 +15,268 @@ import { registerBillingRoutes } from '../api/billing/routes.js';
 import { PgBillingStore } from '../api/billing/store.js';
 import { registerPilotReportRoutes } from '../api/pilotReportRoutes.js';
 import { PgProxyStore } from '../api/proxy/store.js';
+import { migrateDown, migrateUp } from '../db/migrate.js';
+import {
+  assertDedicatedDatabase,
+  CACTUSCLAW_OWNED_TABLES,
+  CACTUSCLAW_SCHEMA,
+  createDedicatedPool,
+  runRetentionCleanup,
+} from '../shared/db.js';
 import { createServiceApp } from '../shared/health.js';
 import { PILOT_REPORT_ESTIMATE_MICROS, verifyPilotReport } from '../shared/pilotReport.js';
 import { PilotReportStore } from '../shared/pilotReportStore.js';
+import {
+  coarsenUserAgent,
+  sanitizeErrorMessage,
+  sanitizeReferrer,
+  truncateIp,
+} from '../shared/privacy.js';
 
 const connectionString = process.env.CACTUS_TEST_DATABASE_URL;
 
+function replaceDatabaseName(url: string, dbName: string): string {
+  const parsed = new URL(url);
+  parsed.pathname = `/${dbName}`;
+  return parsed.toString();
+}
+
+function walkTsFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) {
+      results.push(...walkTsFiles(full));
+    } else if (entry.endsWith('.ts') && !entry.endsWith('.test.ts')) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+describe('privacy minimization and schema isolation invariants', () => {
+  test('truncateIp zeroes IPv4 last octet and IPv6 beyond /48', () => {
+    expect(truncateIp('203.0.113.42')).toBe('203.0.113.0');
+    expect(truncateIp('203.0.113.42:54321')).toBe('203.0.113.0');
+    expect(truncateIp('::ffff:198.51.100.77')).toBe('198.51.100.0');
+    expect(truncateIp('2001:db8:85a3:8d3:1319:8a2e:370:7348')).toBe('2001:db8:85a3::');
+    expect(truncateIp('[2001:0db8:0001::99]:443')).toBe('2001:db8:1::');
+    expect(truncateIp('::1')).toBe('::');
+    expect(truncateIp('')).toBe('');
+    expect(truncateIp('not-an-ip')).toBe('');
+  });
+
+  test('coarsenUserAgent extracts coarse OS, runtime/browser, and CactusClaw version', () => {
+    expect(
+      coarsenUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_1) AppleWebKit/537.36 (KHTML, like Gecko) CactusClaw/2026.12.11 Chrome/130.0.0.0 Electron/33.2.0 Safari/537.36'),
+    ).toBe('macOS | Electron 33 | CactusClaw 2026.12.11');
+    expect(
+      coarsenUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.6778.86 Safari/537.36'),
+    ).toBe('Windows | Chrome 131');
+    expect(coarsenUserAgent('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0')).toBe('Linux | Firefox 133');
+    expect(coarsenUserAgent('')).toBe('');
+  });
+
+  test('sanitizeErrorMessage scrubs secrets, emails, URLs, and OS usernames/paths', () => {
+    const raw = [
+      'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig',
+      'key=sk-ant-api03-secretvalue1234',
+      'postgres://cactus:secretpass@localhost:5432/cactus_dev',
+      'user alice.smith@example.com failed at',
+      'C:\\Users\\AliceSmith\\Documents\\secret.txt',
+      '/Users/bob/Desktop/key.pem',
+      '/home/charlie/.ssh/id_rsa',
+    ].join(' ');
+    const cleaned = sanitizeErrorMessage(raw);
+    expect(cleaned).not.toContain('eyJhbGciOiJIUzI1NiJ9');
+    expect(cleaned).not.toContain('sk-ant-api03-secretvalue1234');
+    expect(cleaned).not.toContain('secretpass');
+    expect(cleaned).not.toContain('alice.smith@example.com');
+    expect(cleaned).not.toContain('AliceSmith');
+    expect(cleaned).not.toContain('/Users/bob');
+    expect(cleaned).not.toContain('/home/charlie');
+    expect(cleaned).toContain('[REDACTED_EMAIL]');
+    expect(cleaned).toContain('[USER_HOME]');
+    expect(sanitizeReferrer('https://cactusclaw.dev/download?token=secret123#frag')).toBe('https://cactusclaw.dev/download');
+  });
+
+  test('all migrations 0001..0016 have reversible down files and strict cactusclaw table creation', () => {
+    const dir = path.resolve(import.meta.dirname, '../db/migrations');
+    const files = readdirSync(dir);
+    const upFiles = files.filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort();
+    expect(upFiles).toHaveLength(18);
+
+    for (const upFile of upFiles) {
+      const downFile = upFile.replace(/\.sql$/, '.down.sql');
+      expect(files).toContain(downFile);
+      const sql = readFileSync(path.join(dir, upFile), 'utf8');
+      if (upFile !== '0001_init.sql') {
+        expect(sql).not.toMatch(/CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS/i);
+        if (/CREATE\s+TABLE/i.test(sql)) {
+          expect(sql).toMatch(/CREATE\s+TABLE\s+cactusclaw\./i);
+        }
+        if (/ALTER\s+TABLE/i.test(sql)) {
+          expect(sql).toMatch(/ALTER\s+TABLE\s+cactusclaw\./i);
+        }
+      }
+    }
+  });
+
+  test('no server code reads outside cactusclaw schema or references banned shared Supabase/Redis hosts', () => {
+    const serverRoot = path.resolve(import.meta.dirname, '..');
+    const sourceDirs = ['api', 'admin', 'worker', 'shared', 'db'];
+    const files = sourceDirs.flatMap((d) => walkTsFiles(path.join(serverRoot, d)));
+
+    for (const file of files) {
+      const content = readFileSync(file, 'utf8');
+      expect(content).not.toMatch(/svqiyxjbfxllkbzvcpyq/i);
+      expect(content).not.toMatch(/pleasant-monkfish-254879/i);
+      if (!file.endsWith(path.join('shared', 'db.ts'))) {
+        expect(content).not.toMatch(/\bFROM\s+public\./i);
+        expect(content).not.toMatch(/\bJOIN\s+public\./i);
+      }
+    }
+  });
+});
+
 describe.skipIf(!connectionString)('migrated PostgreSQL customer flows', () => {
-  const schema = `test_${randomUUID().replaceAll('-', '')}`;
+  const testDbName = `cactus_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   let control: pg.Pool;
   let pool: pg.Pool;
-  let ownSchema = false;
+  let createdDb = false;
   const paidUser = randomUUID();
   const legacyUser = randomUUID();
 
   beforeAll(async () => {
+    if (!connectionString) return;
     control = new pg.Pool({ connectionString });
-    await control.query(`CREATE SCHEMA ${schema}`);
-    ownSchema = true;
-    pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
-    const dir = new URL('../db/migrations/', import.meta.url);
-    for (const file of readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
-      if (file === '0009_consolidate_user_plans.sql') {
-        await pool.query("INSERT INTO users (id, email, plan) VALUES ($1, 'paid@example.test', 'team'), ($2, 'legacy@example.test', 'pro')", [paidUser, legacyUser]);
-        await pool.query("INSERT INTO user_plans (user_id, plan_id) VALUES ($1, 'pro')", [paidUser]);
-      }
-      await pool.query(readFileSync(new URL(file, dir), 'utf8'));
-    }
-  }, 20_000);
+    await control.query(`CREATE DATABASE "${testDbName}"`);
+    createdDb = true;
+    const testDbUrl = replaceDatabaseName(connectionString, testDbName);
+    pool = createDedicatedPool(testDbUrl, { max: 10 });
+
+    // Full cycle test: up (0001..0016) -> down all (0016..0001) -> up (0001..0008) -> seed 0009 fixture -> up (0009..0016)
+    const firstUp = await migrateUp(pool);
+    expect(firstUp).toHaveLength(16);
+    await assertDedicatedDatabase(pool);
+
+    const allDown = await migrateDown(pool, Infinity);
+    expect(allDown).toHaveLength(16);
+
+    const emptyTables = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM information_schema.tables WHERE table_schema IN ('public', $1)`,
+      [CACTUSCLAW_SCHEMA],
+    );
+    expect(Number(emptyTables.rows[0].count)).toBe(0);
+
+    // Re-apply all migrations, then step down 8 migrations to 0008 so we can test 0009 backfill fixture
+    expect(await migrateUp(pool)).toHaveLength(16);
+    expect(await migrateDown(pool, 8)).toHaveLength(8);
+
+    await pool.query(
+      "INSERT INTO users (id, email, plan) VALUES ($1, 'paid@example.test', 'team'), ($2, 'legacy@example.test', 'pro')",
+      [paidUser, legacyUser],
+    );
+    await pool.query("INSERT INTO user_plans (user_id, plan_id) VALUES ($1, 'pro')", [paidUser]);
+
+    const remainingUp = await migrateUp(pool);
+    expect(remainingUp).toHaveLength(8);
+  }, 30_000);
 
   afterAll(async () => {
     await pool?.end();
-    if (ownSchema) await control.query(`DROP SCHEMA ${schema} CASCADE`);
+    if (createdDb && control) {
+      await control.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+        [testDbName],
+      ).catch(() => {});
+      await control.query(`DROP DATABASE IF EXISTS "${testDbName}"`);
+    }
     await control?.end();
+  });
+
+  test('startup guard enforces dedicated cactusclaw schema and rejects foreign tables in public or cactusclaw', async () => {
+    const sp = await pool.query<{ search_path: string }>('SHOW search_path');
+    expect(sp.rows[0].search_path).toBe(CACTUSCLAW_SCHEMA);
+
+    const schemaTablesRes = await pool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name`,
+      [CACTUSCLAW_SCHEMA],
+    );
+    const actualTables = new Set(schemaTablesRes.rows.map((r) => r.table_name));
+    expect(actualTables).toEqual(CACTUSCLAW_OWNED_TABLES);
+
+    await expect(assertDedicatedDatabase(pool)).resolves.toBeUndefined();
+
+    // Colliding table creation in cactusclaw fails loudly rather than silently skipping
+    await expect(pool.query('CREATE TABLE cactusclaw.users (id UUID PRIMARY KEY)')).rejects.toThrow(/already exists/i);
+
+    // Foreign table in public must trigger loud startup guard failure
+    await pool.query('CREATE TABLE public.supabase_foreign_profiles (id INT)');
+    try {
+      await expect(assertDedicatedDatabase(pool)).rejects.toThrow(/public\.supabase_foreign_profiles/);
+    } finally {
+      await pool.query('DROP TABLE IF EXISTS public.supabase_foreign_profiles');
+    }
+
+    // Unowned table inside cactusclaw must also fail loudly
+    await pool.query('CREATE TABLE cactusclaw.unowned_scratch (id INT)');
+    try {
+      await expect(assertDedicatedDatabase(pool)).rejects.toThrow(/cactusclaw\.unowned_scratch/);
+    } finally {
+      await pool.query('DROP TABLE IF EXISTS cactusclaw.unowned_scratch');
+    }
+
+    await expect(assertDedicatedDatabase(pool)).resolves.toBeUndefined();
+  });
+
+  test('retention cleanup purges expired telemetry rows and admin sessions while preserving active/recent rows', async () => {
+    const oldId = randomUUID();
+    const freshId = randomUUID();
+    await pool.query(
+      `INSERT INTO sign_in_events (id, email_attempted, method, success, ip_truncated, user_agent_coarse, created_at)
+       VALUES ($1, 'old@example.test', 'password', true, '203.0.113.0', 'Windows | Chrome 131', NOW() - INTERVAL '120 days'),
+              ($2, 'fresh@example.test', 'password', true, '203.0.113.0', 'Windows | Chrome 131', NOW() - INTERVAL '5 days')`,
+      [oldId, freshId],
+    );
+
+    const adminUserId = randomUUID();
+    const oldAdminSess = randomUUID();
+    const activeAdminSess = randomUUID();
+    await pool.query(
+      "INSERT INTO users (id, email, role, admin_role) VALUES ($1, 'admin-ret@example.test', 'admin', 'super_admin')",
+      [adminUserId],
+    );
+    await pool.query(
+      `INSERT INTO admin_sessions (id, user_id, admin_email, admin_role, totp_verified, idle_expires_at, absolute_expires_at, created_at)
+       VALUES ($1, $3, 'admin-ret@example.test', 'super_admin', true, NOW() - INTERVAL '40 days', NOW() - INTERVAL '39 days', NOW() - INTERVAL '40 days'),
+              ($2, $3, 'admin-ret@example.test', 'super_admin', true, NOW() + INTERVAL '30 minutes', NOW() + INTERVAL '8 hours', NOW())`,
+      [oldAdminSess, activeAdminSess, adminUserId],
+    );
+
+    const result = await runRetentionCleanup(pool, {
+      signInDays: 90,
+      downloadDays: 90,
+      installDays: 90,
+      tamperDays: 90,
+      errorDays: 90,
+      sessionDays: 30,
+    });
+    expect(result.signInEvents).toBeGreaterThanOrEqual(1);
+    expect(result.adminSessions).toBeGreaterThanOrEqual(1);
+
+    const remaining = await pool.query<{ id: string }>(
+      'SELECT id FROM sign_in_events WHERE id = ANY($1)',
+      [[oldId, freshId]],
+    );
+    expect(remaining.rows.map((r) => r.id)).toEqual([freshId]);
+
+    const remainingAdminSess = await pool.query<{ id: string }>(
+      'SELECT id FROM admin_sessions WHERE id = ANY($1)',
+      [[oldAdminSess, activeAdminSess]],
+    );
+    expect(remainingAdminSess.rows.map((r) => r.id)).toEqual([activeAdminSess]);
   });
 
   test('admin, account export, usage and billing share plans and units', async () => {
@@ -146,7 +376,6 @@ describe.skipIf(!connectionString)('migrated PostgreSQL customer flows', () => {
       expect((await sendInvoice(false)).statusCode).toBe(200);
       expect((await sendInvoice(false)).json().duplicate).toBe(true);
       expect((await submit(key, 1)).json().error).toBe('estimate_exceeds_approved_maximum');
-      // Limit this fixture to one report to force two concurrent admissions to contend for credit.
       await billing.appendCreditEntry({ userId: customer.id, deltaMicros: PILOT_REPORT_ESTIMATE_MICROS - 25_000_000,
         reason: 'pilot_refund', idempotencyKey: 'fixture:single-report-balance' });
       const keys = [key, randomUUID()];

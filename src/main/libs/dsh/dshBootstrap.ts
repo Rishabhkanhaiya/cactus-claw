@@ -46,6 +46,9 @@ import {
   OpenClawEngineErrorCode,
   OpenClawEnginePhase,
 } from '../../../shared/openclawEngine/constants';
+import { OpenClawRepairStage } from '../../../shared/openclawEngine/repair';
+import { removeTreeNoFollowSync } from '../removeTreeNoFollow';
+import { ensureDshRuntimeInstalled } from './dshRuntimeInstaller';
 import { CoworkSideChatStore } from '../../coworkSideChatStore';
 import type { CoworkForkSessionOptions, CoworkSession, CoworkStore } from '../../coworkStore';
 import { t } from '../../i18n';
@@ -556,7 +559,7 @@ function resolveDshNodeToolchain(electronPath: string): DshNodeToolchain {
 }
 
 export class DshBootstrap {
-  readonly runtimeDir: string;
+  runtimeDir: string;
   readonly hostBundleDir: string;
   readonly channelsBundleDir: string | null;
   readonly executablePath: string;
@@ -605,15 +608,19 @@ export class DshBootstrap {
 
   constructor(options: DshBootstrapOptions) {
     this.options = options;
+    const useStandaloneNode = app.isPackaged && process.platform === 'win32' && !options.executablePath;
     const bundled = options.runtimePaths ?? resolveBundledDshPaths({
       isPackaged: app.isPackaged,
       appRootDir: app.getAppPath(),
       resourcesDir: process.resourcesPath,
+      useStandaloneNode,
     });
     this.runtimeDir = bundled.runtimeDir;
     this.hostBundleDir = bundled.hostBundleDir;
     this.channelsBundleDir = bundled.channelsBundleDir;
-    this.executablePath = options.executablePath ?? getElectronNodeRuntimePath();
+    this.executablePath = useStandaloneNode
+      ? path.join(process.resourcesPath, 'node-runtime', 'node.exe')
+      : options.executablePath ?? getElectronNodeRuntimePath();
     this.nodeToolchain = resolveDshNodeToolchain(this.executablePath);
     this.workspacesDir = path.join(options.userDataDir, WORKSPACES_DIR_NAME);
 
@@ -685,7 +692,7 @@ export class DshBootstrap {
       resolveChildEnvAdditions: () => resolveDshChildEnvAdditions(this.executablePath),
       nodeToolchain: this.nodeToolchain,
       instanceId: options.instanceId,
-      skipElectronRunAsNode: options.skipElectronRunAsNode,
+      skipElectronRunAsNode: useStandaloneNode || options.skipElectronRunAsNode,
       bootTimeoutMs: options.bootTimeoutMs,
       nodeToolchainSource: () => this.resolveNodeToolchain(),
     });
@@ -1480,6 +1487,7 @@ export class DshBootstrap {
       if (typeof clearDshCleanShutdownMarker === 'function') {
         clearDshCleanShutdownMarker(this.cleanShutdownMarkerPath);
       }
+      await this.ensureRuntimeReady();
       try {
         await this.hostManager.start();
       } catch (error) {
@@ -1555,6 +1563,151 @@ export class DshBootstrap {
   }
 
   /**
+   * Multi-stage Quick Repair for the DSH AI engine:
+   * 1. Stop host & clear stale lock/pid/socket files
+   * 2. Back up profile config (`cordis.patch.yml`, `package.json`)
+   * 3. Purge stale V8 compile cache & launcher artifacts
+   * 4. Re-verify/repair profile manifest, bundle links, and `cordis.patch.yml`
+   * 5. Restart DSH; if it still fails, automatically fall back to a clean
+   *    cache + `cordis.patch.yml` reset (preserving backups) and retry once.
+   */
+  async repair(): Promise<{
+    success: boolean;
+    status: DshCompatEngineStatus;
+    backupPath?: string;
+    failedStage?: OpenClawRepairStage;
+    error?: string;
+  }> {
+    const dshHomeDir = this.hostManager.getDshHomeDir();
+    const profileDir = this.hostManager.getProfileDir();
+    let backupPath: string | undefined;
+    let currentStage: OpenClawRepairStage = OpenClawRepairStage.LockRecovery;
+
+    try {
+      // Stage 1: Stop active host & clear stale lock/socket files.
+      this.mcpOAuthRefreshScheduler.stop();
+      this.scheduler.stop();
+      this.runtimeAdapter.stopAllSessions();
+      await this.runtimeAdapter.waitForPendingStops(1_500).catch((): void => undefined);
+      await this.hostManager.stop().catch((): void => undefined);
+
+      if (fs.existsSync(dshHomeDir)) {
+        for (const entry of fs.readdirSync(dshHomeDir)) {
+          if (/\.(?:lock|pid|sock)$/i.test(entry)) {
+            try {
+              fs.rmSync(path.join(dshHomeDir, entry), { force: true });
+            } catch {
+              // ignore locked temp file
+            }
+          }
+        }
+      }
+
+      // Stage 2: Snapshot profile configuration before mutating anything.
+      currentStage = OpenClawRepairStage.Snapshot;
+      const patchPath = path.join(profileDir, 'cordis.patch.yml');
+      const manifestPath = path.join(profileDir, 'package.json');
+      if (fs.existsSync(patchPath) || fs.existsSync(manifestPath)) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const snapshotDir = path.join(dshHomeDir, 'repair-backups', stamp);
+        fs.mkdirSync(snapshotDir, { recursive: true, mode: 0o700 });
+        if (fs.existsSync(patchPath)) {
+          fs.copyFileSync(patchPath, path.join(snapshotDir, 'cordis.patch.yml'));
+        }
+        if (fs.existsSync(manifestPath)) {
+          fs.copyFileSync(manifestPath, path.join(snapshotDir, 'package.json'));
+        }
+        backupPath = snapshotDir;
+      }
+
+      // Stage 3: Clear stale V8 compile cache, generated launcher, and runtime overlay.
+      currentStage = OpenClawRepairStage.Preparation;
+      for (const stalePath of [
+        path.join(dshHomeDir, 'cache', 'node-compile-cache'),
+        path.join(dshHomeDir, 'launcher'),
+        path.join(dshHomeDir, 'cactusclaw.patch.yml'),
+      ]) {
+        if (fs.existsSync(stalePath)) {
+          removeTreeNoFollowSync(stalePath);
+        }
+      }
+
+      // Stage 4: Ensure runtime is installed, then repair profile manifest, managed bundle symlinks, and empty/corrupt patch file.
+      currentStage = OpenClawRepairStage.Configuration;
+      await this.ensureRuntimeReady();
+      this.hostManager.ensureProfileIntegrity();
+      if (fs.existsSync(patchPath)) {
+        const rawPatch = fs.readFileSync(patchPath, 'utf8');
+        const trimmedPatch = rawPatch
+          .split(/\r?\n/)
+          .filter((line) => !line.trim().startsWith('#'))
+          .join('\n')
+          .trim();
+        if (!trimmedPatch) {
+          fs.writeFileSync(patchPath, '[]\n', { mode: 0o600 });
+        }
+      }
+
+      // Stage 5: Restart and verify; if restart fails, fall back to clean cache + patch reset once.
+      currentStage = OpenClawRepairStage.Gateway;
+      let restartError: unknown = null;
+      try {
+        const status = await this.restart();
+        if (status.phase === OpenClawEnginePhase.Running) {
+          return { success: true, status, ...(backupPath ? { backupPath } : {}) };
+        }
+        if (status.errorCode === OpenClawEngineErrorCode.LoopbackBlocked) {
+          return {
+            success: false,
+            status,
+            ...(backupPath ? { backupPath } : {}),
+            failedStage: OpenClawRepairStage.Gateway,
+            error: status.message ?? 'Local loopback connections are blocked by Windows Firewall.',
+          };
+        }
+        restartError = new Error(status.message || 'AI engine did not reach running state.');
+      } catch (err) {
+        restartError = err;
+      }
+
+      // Fallback recovery: reset cordis.patch.yml to [] and purge all DSH caches, then retry once.
+      console.warn('[DshBootstrap] Primary repair restart failed; attempting clean-profile fallback:', restartError);
+      const cacheDir = path.join(dshHomeDir, 'cache');
+      if (fs.existsSync(cacheDir)) {
+        removeTreeNoFollowSync(cacheDir);
+      }
+      if (fs.existsSync(patchPath)) {
+        fs.writeFileSync(patchPath, '[]\n', { mode: 0o600 });
+      }
+      this.hostManager.ensureProfileIntegrity();
+
+      const fallbackStatus = await this.restart();
+      const succeeded = fallbackStatus.phase === OpenClawEnginePhase.Running;
+      return {
+        success: succeeded,
+        status: fallbackStatus,
+        ...(backupPath ? { backupPath } : {}),
+        ...(succeeded
+          ? {}
+          : {
+              failedStage: OpenClawRepairStage.Gateway,
+              error: fallbackStatus.message || (restartError instanceof Error ? restartError.message : 'AI engine repair failed.'),
+            }),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[DshBootstrap] Repair failed at stage ${currentStage}:`, error);
+      return {
+        success: false,
+        status: this.getEngineStatus(),
+        ...(backupPath ? { backupPath } : {}),
+        failedStage: currentStage,
+        error: message,
+      };
+    }
+  }
+
+  /**
    * Run (or join) the initial config sync against the live DSH host.
    * Deduplicates concurrent callers and allows retries when a previous attempt
    * failed or returned `{ success: false }`.
@@ -1589,6 +1742,18 @@ export class DshBootstrap {
     });
     this.initialSyncPromise = run;
     return run;
+  }
+
+  private async ensureRuntimeReady(): Promise<void> {
+    if (!app?.isPackaged || this.options.runtimePaths) return;
+    const resolved = await ensureDshRuntimeInstalled({
+      userDataDir: this.options.userDataDir,
+      appRootDir: app.getAppPath(),
+      existingRuntimeDir: this.hostManager.getRuntimeDir(),
+      onProgress: (message) => console.log(`[DshRuntimeInstaller] ${message}`),
+    });
+    this.runtimeDir = resolved;
+    this.hostManager.setRuntimeDir(resolved);
   }
 
   async restart(options?: DshBootstrapStartOptions): Promise<DshCompatEngineStatus> {
