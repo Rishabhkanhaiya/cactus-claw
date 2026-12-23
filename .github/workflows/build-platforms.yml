@@ -110,8 +110,15 @@ jobs:
           LOBSTERAI_PORTABLE_PYTHON_ARCHIVE: ${{ secrets.WINDOWS_PYTHON_ARCHIVE }}
       
       - name: Build Windows
-        run: npm run dist:win
+        shell: pwsh
+        run: |
+          if (-not $env:CSC_LINK) { Remove-Item Env:CSC_LINK, Env:CSC_KEY_PASSWORD, Env:WIN_CSC_LINK, Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue; $env:CSC_IDENTITY_AUTO_DISCOVERY = "false" }
+          npm run dist:win
         env:
+          CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
+          CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
+          LOBSTERAI_KEYFROM: official
+          LOBSTERAI_CHANNEL_BUILD: '1'
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       
