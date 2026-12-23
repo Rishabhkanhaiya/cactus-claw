@@ -28,6 +28,67 @@ interface ReleaseItem {
 
 type PlatformTab = 'windows' | 'macos' | 'linux';
 
+const PLATFORM_CONFIG: Record<
+  PlatformTab,
+  {
+    label: string;
+    platformKeys: string[];
+    endpoint: string;
+    badgeFallback: string;
+    buttonLabel: string;
+    osRequirement: string;
+    installerNote: string;
+    extLabel: string;
+    steps: string[];
+  }
+> = {
+  windows: {
+    label: 'Windows',
+    platformKeys: ['win32', 'all'],
+    endpoint: 'win32',
+    badgeFallback: 'Windows x64',
+    buttonLabel: 'Download for x64',
+    osRequirement: 'Windows 10 (64-bit) or Windows 11',
+    installerNote: 'Windows 10 (64-bit) or later · Installer: .exe (NSIS)',
+    extLabel: '.exe',
+    steps: [
+      'Download the Windows .exe installer above.',
+      'Open the file and follow the setup wizard prompts.',
+      'Launch CactusClaw and sign in with your account.',
+    ],
+  },
+  macos: {
+    label: 'macOS',
+    platformKeys: ['darwin', 'mac', 'all'],
+    endpoint: 'darwin',
+    badgeFallback: 'Apple Silicon & Intel',
+    buttonLabel: 'Download for macOS',
+    osRequirement: 'macOS 13 Ventura or later (Universal)',
+    installerNote: 'macOS 13+ · Installer: .dmg (Universal)',
+    extLabel: '.dmg',
+    steps: [
+      'Download the macOS .dmg disk image above.',
+      'Open the image and drag CactusClaw into Applications.',
+      'Launch CactusClaw and sign in with your account.',
+    ],
+  },
+  linux: {
+    label: 'Linux',
+    platformKeys: ['linux', 'all'],
+    endpoint: 'linux',
+    badgeFallback: 'Linux x64',
+    buttonLabel: 'Download for Linux',
+    osRequirement: 'Ubuntu 22.04+, Fedora 38+, or Debian 12+ (64-bit)',
+    installerNote: '64-bit Linux · Package: .AppImage / .deb',
+    extLabel: '.AppImage',
+    steps: [
+      'Download the Linux package above.',
+      'Make the AppImage executable (chmod +x) or install the package.',
+      'Launch CactusClaw and sign in with your account.',
+    ],
+  },
+};
+
 const PLATFORM_TABS: Array<{ id: PlatformTab; label: string }> = [
   { id: 'windows', label: 'Windows' },
   { id: 'macos', label: 'macOS' },
@@ -48,14 +109,19 @@ export function DownloadClient() {
       .catch(() => setReleases([]));
   }, []);
 
-  const winRelease = releases.find((r) => r.platform === 'win32' || r.platform === 'all');
-  const releaseDate = winRelease?.createdAt
-    ? new Date(winRelease.createdAt).toLocaleDateString('en-US', {
+  const currentCfg = PLATFORM_CONFIG[platform];
+  const activeRelease = releases.find((r) => currentCfg.platformKeys.includes(r.platform));
+  const releaseDate = activeRelease?.createdAt
+    ? new Date(activeRelease.createdAt).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
       })
     : null;
+
+  const downloadHref = activeRelease?.version
+    ? `${SITE_CONFIG.apiBaseUrl}/download/${currentCfg.endpoint}?version=${encodeURIComponent(activeRelease.version)}`
+    : `${SITE_CONFIG.apiBaseUrl}/download/${currentCfg.endpoint}`;
 
   function handleCopySha(hash: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -79,7 +145,7 @@ export function DownloadClient() {
             >
               <div className="inline-flex items-center gap-2.5 rounded-full border border-white bg-white py-1.5 pl-3.5 pr-2 text-xs font-medium text-[#101419] shadow-[0_6px_20px_#223b6010] sm:text-sm">
                 <span className="size-2 rounded-full bg-[#2F6FED]" aria-hidden="true" />
-                <span>CactusClaw Desktop is available for Windows 10 &amp; 11</span>
+                <span>CactusClaw Workspace is available for Windows, macOS &amp; Linux</span>
                 <Link
                   href="/releases"
                   className="inline-flex items-center gap-1 font-semibold text-[#24467d] hover:underline"
@@ -149,89 +215,49 @@ export function DownloadClient() {
 
           {/* Selected Platform Download Block */}
           <AnimatePresence mode="wait">
-            {platform === 'windows' ? (
-              <motion.div
-                key="windows"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
-                transition={{ duration: 0.25 }}
-                className="mt-8 flex flex-col items-center"
-              >
-                <div className="inline-flex items-center gap-2.5">
-                  <h2 className="text-2xl font-medium tracking-tight text-[#101419] sm:text-3xl">
-                    CactusClaw Workspace
-                  </h2>
-                  <span className="rounded-full border border-[#879dbe45] bg-white px-3 py-0.5 font-mono text-xs font-semibold text-[#24467d]">
-                    {winRelease?.version ? `v${winRelease.version}` : 'Windows x64'}
-                  </span>
-                </div>
-
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  <a
-                    href={
-                      winRelease?.version
-                        ? `${SITE_CONFIG.apiBaseUrl}/download/win32?version=${encodeURIComponent(winRelease.version)}`
-                        : `${SITE_CONFIG.apiBaseUrl}/download/win32`
-                    }
-                    className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[#101419] px-7 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(16,20,25,0.18)] transition-colors hover:bg-[#2b3540]"
-                  >
-                    <Download className="size-4" aria-hidden="true" />
-                    <span>Download for x64</span>
-                  </a>
-                </div>
-
-                <p className="mt-4 text-xs text-[#46586e] sm:text-sm">
-                  Windows 10 (64-bit) or later · Installer: <code className="font-mono text-[#101419]">.exe</code> (NSIS)
-                  {releaseDate ? ` · Released ${releaseDate}` : ''}
-                </p>
-
-                <Link
-                  href="/releases"
-                  className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#24467d] underline-offset-4 hover:underline"
-                >
-                  View previous releases <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </motion.div>
-            ) : (
-              <motion.div
-                key={platform}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
-                transition={{ duration: 0.25 }}
-                className="mx-auto mt-8 max-w-[520px] rounded-2xl border border-white bg-white p-6 shadow-[0_12px_32px_#223b600f]"
-              >
-                <span className="inline-flex rounded-full bg-[#e3effa] px-3 py-1 text-xs font-semibold text-[#24467d]">
-                  Coming soon
-                </span>
-                <h2 className="mt-3 text-xl font-semibold text-[#101419]">
-                  {platform === 'macos' ? 'macOS' : 'Linux'} builds are not available yet
+            <motion.div
+              key={platform}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
+              transition={{ duration: 0.25 }}
+              className="mt-8 flex flex-col items-center"
+            >
+              <div className="inline-flex items-center gap-2.5">
+                <h2 className="text-2xl font-medium tracking-tight text-[#101419] sm:text-3xl">
+                  CactusClaw Workspace
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#303942]">
-                  CactusClaw currently runs on Windows 10 and Windows 11 (64-bit). Manage your plan or upgrade in billing while {platform === 'macos' ? 'macOS' : 'Linux'} builds are in progress.
-                </p>
-                <div className="mt-5 flex justify-center gap-3">
-                  <a
-                    href="/portal#/billing"
-                    className="inline-flex min-h-10 items-center rounded-full bg-[#101419] px-5 text-sm font-semibold text-white hover:bg-[#2b3540]"
-                  >
-                    Go to billing
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setPlatform('windows')}
-                    className="inline-flex min-h-10 items-center rounded-full border border-[#344353]/35 bg-white px-5 text-sm font-semibold text-[#101419] hover:bg-[#f4f8ff]"
-                  >
-                    Switch to Windows
-                  </button>
-                </div>
-              </motion.div>
-            )}
+                <span className="rounded-full border border-[#879dbe45] bg-white px-3 py-0.5 font-mono text-xs font-semibold text-[#24467d]">
+                  {activeRelease?.version ? `v${activeRelease.version}` : currentCfg.badgeFallback}
+                </span>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href={downloadHref}
+                  className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[#101419] px-7 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(16,20,25,0.18)] transition-colors hover:bg-[#2b3540]"
+                >
+                  <Download className="size-4" aria-hidden="true" />
+                  <span>{currentCfg.buttonLabel}</span>
+                </a>
+              </div>
+
+              <p className="mt-4 text-xs text-[#46586e] sm:text-sm">
+                {currentCfg.installerNote}
+                {releaseDate ? ` · Released ${releaseDate}` : ''}
+              </p>
+
+              <Link
+                href="/releases"
+                className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#24467d] underline-offset-4 hover:underline"
+              >
+                View previous releases <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </motion.div>
           </AnimatePresence>
         </motion.section>
 
-        {/* White Rounded Card (matching Antigravity's secondary card below download hero) */}
+        {/* White Rounded Card */}
         <motion.section
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -239,7 +265,7 @@ export function DownloadClient() {
           className="mt-12 rounded-[28px] border border-white bg-white p-6 shadow-[0_20px_56px_#223b6012] sm:p-10"
         >
           <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-            {/* Left: Setup summary, checksum, docs link */}
+            {/* Left: Setup summary, requirements, docs link */}
             <div className="flex flex-col justify-between gap-6">
               <div>
                 <div className="inline-flex items-center gap-2.5">
@@ -247,16 +273,16 @@ export function DownloadClient() {
                     Setup &amp; Requirements
                   </h2>
                   <span className="rounded-full border border-[#d6e0ee] bg-[#f8fbff] px-2.5 py-0.5 text-xs font-semibold text-[#24467d]">
-                    64-bit
+                    {currentCfg.label}
                   </span>
                 </div>
                 <p className="mt-2.5 text-sm leading-relaxed text-[#303942]">
-                  Install CactusClaw locally on Windows to prepare spreadsheets, decks, and sourced research with full human review before sharing.
+                  Install CactusClaw locally to prepare spreadsheets, decks, and sourced research with full human review before sharing.
                 </p>
 
                 <ul className="mt-5 space-y-2.5 text-sm text-[#303942]">
                   {[
-                    'Windows 10 (64-bit) or Windows 11',
+                    currentCfg.osRequirement,
                     'At least 8 GB RAM and 3 GB free disk space',
                     'Internet connection and an active CactusClaw account',
                   ].map((req) => (
@@ -289,66 +315,32 @@ export function DownloadClient() {
             <div className="space-y-4">
               <div className="rounded-2xl border border-[#e3eaf5] bg-[#f8fbff] p-5">
                 <p className="text-xs font-semibold tracking-wider text-[#46586e] uppercase">
-                  Install steps
+                  Install steps ({currentCfg.label})
                 </p>
                 <ol className="mt-3 space-y-2 text-sm text-[#101419]">
-                  <li>
-                    <span className="font-semibold text-[#24467d]">1.</span> Download the Windows <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">.exe</code> installer above.
-                  </li>
-                  <li>
-                    <span className="font-semibold text-[#24467d]">2.</span> Open the file and follow the setup wizard prompts.
-                  </li>
-                  <li>
-                    <span className="font-semibold text-[#24467d]">3.</span> Launch CactusClaw and sign in with your account.
-                  </li>
+                  {currentCfg.steps.map((step, idx) => (
+                    <li key={step}>
+                      <span className="font-semibold text-[#24467d]">{idx + 1}.</span> {step}
+                    </li>
+                  ))}
                 </ol>
               </div>
 
-              {winRelease?.sha256 && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e3eaf5] bg-[#f8fbff] px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-[#46586e]">
-                      <ShieldCheck className="size-3.5 text-[#138a7c]" aria-hidden="true" />
-                      SHA-256 Checksum
-                    </p>
-                    <p className="mt-0.5 truncate font-mono text-xs text-[#101419]">
-                      {winRelease.sha256}
-                    </p>
+              {platform === 'windows' && (
+                <div className="rounded-2xl border border-[#f5c469] bg-[#fffbeb] p-5">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="mt-0.5 size-5 shrink-0 text-[#b45309]" aria-hidden="true" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#101419]">
+                        Windows SmartScreen notice
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[#44506a] sm:text-sm">
+                        If Windows shows &ldquo;Windows protected your PC&rdquo; during early releases, click <strong>More info</strong> and then <strong>Run anyway</strong>.
+                      </p>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopySha(winRelease.sha256)}
-                    aria-label="Copy SHA-256 checksum"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6e0ee] bg-white px-3 py-1 text-xs font-semibold text-[#24467d] hover:bg-[#eaf2ff]"
-                  >
-                    {copiedHash ? (
-                      <>
-                        <Check className="size-3 text-[#138a7c]" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3" aria-hidden="true" />
-                        Copy
-                      </>
-                    )}
-                  </button>
                 </div>
               )}
-
-              <div className="rounded-2xl border border-[#f5c469] bg-[#fffbeb] p-5">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-[#b45309]" aria-hidden="true" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#101419]">
-                      Windows SmartScreen notice
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#44506a] sm:text-sm">
-                      Our Windows installer is currently unsigned while we complete code-signing setup. If Windows shows &ldquo;Windows protected your PC&rdquo;, click <strong>More info</strong> and then <strong>Run anyway</strong>.
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </motion.section>
