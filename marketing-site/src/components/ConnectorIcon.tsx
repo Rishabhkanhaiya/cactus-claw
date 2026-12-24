@@ -1,4 +1,18 @@
-import Image from 'next/image';
+const SVG_IDS = new Set([
+  'airtable',
+  'asana',
+  'dropbox',
+  'hubspot',
+  'jira',
+  'microsoft_teams',
+  'outlook',
+  'quickbooks',
+  'salesforce',
+  'slack',
+  'stripe',
+  'zendesk',
+  'zoom',
+]);
 
 export function ConnectorIcon({ id }: { id: string }) {
   if (id === 'github-issues') {
@@ -10,5 +24,9 @@ export function ConnectorIcon({ id }: { id: string }) {
       </span>
     );
   }
-  return <Image src={`/marketplace-icons/${id}.png`} alt="" width={28} height={28} className="size-7 object-contain" />;
+  const ext = SVG_IDS.has(id) ? 'svg' : 'png';
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/marketplace-icons/${id}.${ext}`} alt="" width={28} height={28} className="size-7 object-contain" />
+  );
 }

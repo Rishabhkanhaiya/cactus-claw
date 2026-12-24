@@ -9,10 +9,16 @@ import {
   startComposioConnect,
 } from '../../services/composioConnectors';
 
+const SVG_SLUGS = new Set([
+  'airtable', 'asana', 'dropbox', 'hubspot', 'jira', 'microsoft_teams',
+  'outlook', 'quickbooks', 'salesforce', 'slack', 'stripe', 'zendesk', 'zoom',
+]);
+
 function GoogleToolkitIcon({ slug }: { slug: string }) {
+  const ext = SVG_SLUGS.has(slug) ? 'svg' : 'png';
   return (
     <img
-      src={`https://vibeguard.treliotech.com/marketplace-icons/${encodeURIComponent(slug)}.png`}
+      src={`https://vibeguard.treliotech.com/marketplace-icons/${encodeURIComponent(slug)}.${ext}`}
       alt=""
       className="h-5 w-5 object-contain"
     />
