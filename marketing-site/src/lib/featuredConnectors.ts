@@ -1,4 +1,10 @@
 export const featuredConnectors = [
+  { id: 'gmail', name: 'Gmail', access: 'Verified Google OAuth', description: 'Read, search, draft, and send Gmail messages.' },
+  { id: 'googledrive', name: 'Google Drive', access: 'Verified Google OAuth', description: 'Browse, search, and read files in Google Drive.' },
+  { id: 'googledocs', name: 'Google Docs', access: 'Verified Google OAuth', description: 'Read and create Google Docs documents.' },
+  { id: 'googlesheets', name: 'Google Sheets', access: 'Verified Google OAuth', description: 'Read and update Google Sheets spreadsheets.' },
+  { id: 'googleslides', name: 'Google Slides', access: 'Verified Google OAuth', description: 'Read and create Google Slides decks.' },
+  { id: 'googlecalendar', name: 'Google Calendar', access: 'Verified Google OAuth', description: 'View and manage Google Calendar events.' },
   { id: 'notion', name: 'Notion', access: 'Workspace sign-in', description: 'Find and read pages you can access in Notion.' },
   { id: 'github-issues', name: 'GitHub Issues', access: 'Read-only token', description: 'Search and read issues in repositories covered by your GitHub token.' },
   { id: 'linear', name: 'Linear', access: 'Workspace sign-in', description: 'Look up issues, comments, and project status in your Linear workspace.' },
