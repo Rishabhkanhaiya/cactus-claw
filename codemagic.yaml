@@ -1,0 +1,38 @@
+workflows:
+  macos-arm64:
+    name: Build CactusClaw macOS (arm64)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      node: 24
+      vars:
+        CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
+        CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
+        LOBSTERAI_KEYFROM: official
+        LOBSTERAI_CHANNEL_BUILD: "1"
+        CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: release/macos-*
+          include: true
+    scripts:
+      - name: Install dependencies & apply patches
+        script: |
+          npm ci --ignore-scripts
+          npx patch-package --error-on-fail
+      - name: Build & verify macOS DSH runtime
+        script: |
+          npm run verify:dsh-consistency
+          npm run dsh:runtime:mac-arm64
+          npm run dsh:runtime:verify
+          npm run generate:licenses
+      - name: Build macOS .dmg
+        script: |
+          npm run build
+          npm run compile:electron
+          npm run build:skills
+          npx electron-builder --mac --arm64 --config scripts/electron-builder-config.cjs
+    artifacts:
+      - release/*.dmg
