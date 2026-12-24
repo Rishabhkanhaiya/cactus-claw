@@ -36,3 +36,45 @@ workflows:
           npx electron-builder --mac --arm64 --config scripts/electron-builder-config.cjs
     artifacts:
       - release/*.dmg
+
+  linux-x64:
+    name: Build CactusClaw Linux (x64)
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      node: 24
+      vars:
+        CACTUS_BRAND_DOMAIN: vibeguard.treliotech.com
+        CACTUS_SERVER_BASE_URL: https://vibeguard.treliotech.com
+        LOBSTERAI_KEYFROM: official
+        LOBSTERAI_CHANNEL_BUILD: "1"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: release/linux-*
+          include: true
+    scripts:
+      - name: Install Linux dependencies
+        script: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libuuid1 libsecret-1-0
+      - name: Install npm dependencies & apply patches
+        script: |
+          npm ci --ignore-scripts
+          npx patch-package --error-on-fail
+      - name: Build & verify Linux DSH runtime
+        script: |
+          npm run verify:dsh-consistency
+          npm run dsh:runtime:linux-x64
+          npm run dsh:runtime:verify
+          npm run generate:licenses
+      - name: Build Linux (.AppImage & .deb)
+        script: |
+          npm run build
+          npm run compile:electron
+          npm run build:skills
+          npx electron-builder --linux --x64 --config scripts/electron-builder-config.cjs
+    artifacts:
+      - release/*.AppImage
+      - release/*.deb
