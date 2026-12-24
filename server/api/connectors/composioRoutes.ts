@@ -8,19 +8,32 @@ export interface ComposioConnectorRoutesOptions {
 
 const COMPOSIO_BASE_URL = 'https://backend.composio.dev/api/v3';
 
-export const COMPOSIO_GOOGLE_TOOLKITS = [
+export const COMPOSIO_MANAGED_TOOLKITS = [
   { slug: 'gmail', name: 'Gmail', description: 'Read, search, draft, and send Gmail messages.' },
   { slug: 'googledrive', name: 'Google Drive', description: 'Browse, search, and read files in Google Drive.' },
   { slug: 'googledocs', name: 'Google Docs', description: 'Read and create Google Docs documents.' },
   { slug: 'googlesheets', name: 'Google Sheets', description: 'Read and update Google Sheets spreadsheets.' },
   { slug: 'googleslides', name: 'Google Slides', description: 'Read and create Google Slides decks.' },
   { slug: 'googlecalendar', name: 'Google Calendar', description: 'View and manage Google Calendar events.' },
+  { slug: 'slack', name: 'Slack', description: 'Read channels, search messages, and post updates in Slack.' },
+  { slug: 'outlook', name: 'Microsoft Outlook', description: 'Read, search, and send Outlook email and calendar events.' },
+  { slug: 'microsoft_teams', name: 'Microsoft Teams', description: 'Access Teams channels, chats, and meeting updates.' },
+  { slug: 'hubspot', name: 'HubSpot', description: 'Look up CRM contacts, companies, deals, and pipelines.' },
+  { slug: 'salesforce', name: 'Salesforce', description: 'Query accounts, leads, opportunities, and CRM records.' },
+  { slug: 'jira', name: 'Jira', description: 'Search issues, sprint boards, and project tickets in Jira.' },
+  { slug: 'asana', name: 'Asana', description: 'Track tasks, projects, and team deliverables in Asana.' },
+  { slug: 'dropbox', name: 'Dropbox', description: 'Browse, search, and read shared files in Dropbox.' },
+  { slug: 'zoom', name: 'Zoom', description: 'Manage Zoom meetings, recordings, and schedules.' },
+  { slug: 'stripe', name: 'Stripe', description: 'Inspect payments, customers, invoices, and subscriptions.' },
+  { slug: 'airtable', name: 'Airtable', description: 'Query bases, tables, and structured records in Airtable.' },
+  { slug: 'zendesk', name: 'Zendesk', description: 'Review customer support tickets and helpdesk queues.' },
+  { slug: 'quickbooks', name: 'QuickBooks', description: 'Read invoices, expenses, and accounting reports.' },
 ] as const;
 
-type GoogleToolkitSlug = (typeof COMPOSIO_GOOGLE_TOOLKITS)[number]['slug'];
+type ManagedToolkitSlug = (typeof COMPOSIO_MANAGED_TOOLKITS)[number]['slug'];
 
-function isSupportedToolkit(slug: string): slug is GoogleToolkitSlug {
-  return COMPOSIO_GOOGLE_TOOLKITS.some((t) => t.slug === slug);
+function isSupportedToolkit(slug: string): slug is ManagedToolkitSlug {
+  return COMPOSIO_MANAGED_TOOLKITS.some((t) => t.slug === slug);
 }
 
 async function composioFetch<T>(apiKey: string, path: string, init: RequestInit = {}): Promise<T> {
@@ -50,7 +63,7 @@ async function composioFetch<T>(apiKey: string, path: string, init: RequestInit 
   return parsed as T;
 }
 
-async function ensureManagedAuthConfigId(apiKey: string, toolkit: GoogleToolkitSlug): Promise<string> {
+async function ensureManagedAuthConfigId(apiKey: string, toolkit: ManagedToolkitSlug): Promise<string> {
   const listRes = await composioFetch<{ items?: Array<{ id: string; toolkit?: { slug?: string }; is_composio_managed?: boolean }> }>(
     apiKey,
     `/auth_configs?toolkit_slug=${encodeURIComponent(toolkit)}`,
@@ -83,7 +96,7 @@ export async function registerComposioConnectorRoutes(
       code: 0,
       data: {
         enabled: Boolean(opts.composioApiKey),
-        toolkits: COMPOSIO_GOOGLE_TOOLKITS,
+        toolkits: COMPOSIO_MANAGED_TOOLKITS,
       },
     };
   });
