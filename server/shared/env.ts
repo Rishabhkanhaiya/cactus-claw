@@ -20,6 +20,7 @@ const RawEnvSchema = z.object({
   ENABLE_BHARATROUTER: z.enum(['true', 'false']).default('false'),
   BHARATROUTER_API_KEY: z.string().optional(),
   TAVILY_API_KEY: z.string().optional(),
+  COMPOSIO_API_KEY: z.string().optional(),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_PRO: z.string().optional(),

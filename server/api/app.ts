@@ -20,6 +20,7 @@ import { registerBillingRoutes } from './billing/routes.js';
 import { registerRazorpayRoutes } from './billing/razorpayRoutes.js';
 import { PgBillingStore } from './billing/store.js';
 import { registerStoreRoutes } from './store/routes.js';
+import { registerComposioConnectorRoutes } from './connectors/composioRoutes.js';
 import { registerDesktopToolsRoutes } from './desktopTools/routes.js';
 import { PgClientIntegrityStore, registerClientIntegrityHook } from './integrity/middleware.js';
 import { registerPilotReportRoutes } from './pilotReportRoutes.js';
@@ -182,6 +183,11 @@ export async function createApiApp(options: { serveStaticPortal?: boolean } = {}
     proxyStore,
     geminiApiKey: env.GEMINI_API_KEY,
     bharatRouterApiKey: env.BHARATROUTER_API_KEY,
+  });
+
+  await registerComposioConnectorRoutes(app, {
+    sessionSecret: env.SESSION_SECRET,
+    composioApiKey: env.COMPOSIO_API_KEY,
   });
 
   await registerRazorpayRoutes(app, {
