@@ -145,14 +145,46 @@ export async function downloadUpdate(
     }, DOWNLOAD_INACTIVITY_TIMEOUT_MS);
   };
 
+  const isTrustedGithubReleaseRedirect = (target: URL): boolean =>
+    target.protocol === 'https:'
+    && (target.hostname === 'github.com'
+      || target.hostname === 'objects.githubusercontent.com'
+      || target.hostname === 'release-assets.githubusercontent.com');
+
   try {
-    const response = await session.defaultSession.fetch(url, {
-      signal: controller.signal,
-      // Electron documents Response.url as unreliable for session.fetch().
-      // Reject Windows redirects so the validated input remains the download
-      // source without relying on that field for final-URL provenance.
-      ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
-    });
+    let fetchUrl = url;
+    let response: Response;
+    if (process.platform === 'win32' && validatedWindowsInputUrl?.hostname === 'github.com') {
+      let hops = 0;
+      while (true) {
+        response = await session.defaultSession.fetch(fetchUrl, {
+          signal: controller.signal,
+          redirect: 'manual',
+        });
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get('location');
+          if (!location || hops >= 4) {
+            throw new Error(`Download redirect failed (HTTP ${response.status})`);
+          }
+          const nextUrl = new URL(location, fetchUrl);
+          if (!isTrustedGithubReleaseRedirect(nextUrl)) {
+            throw new Error(`update-redirect-untrusted: ${nextUrl.origin}`);
+          }
+          fetchUrl = nextUrl.toString();
+          hops += 1;
+          continue;
+        }
+        break;
+      }
+    } else {
+      response = await session.defaultSession.fetch(url, {
+        signal: controller.signal,
+        // Electron documents Response.url as unreliable for session.fetch().
+        // Reject Windows redirects so the validated input remains the download
+        // source without relying on that field for final-URL provenance.
+        ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
+      });
+    }
 
     console.log(`[AppUpdate] HTTP response: ${response.status} ${response.statusText}`);
 

@@ -26,7 +26,7 @@
         "size": 0
       },
       "win-x64": {
-        "url": "https://wxpmxcyzgohsqpge.public.blob.vercel-storage.com/runtimes/dsh-runtime-0.2.2-rc.5-win-x64.tar.gz",
+        "url": "https://github.com/Rishabhkanhaiya/cactus-claw-releases/releases/download/v2026.12.28/dsh-runtime-0.2.2-rc.5-win-x64.tar.gz",
         "sha256": "a339677ddc7a95c681f19fe6707351000cb38ce631fc5775c06d3257189b86a9",
         "size": 67292529
       }
