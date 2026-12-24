@@ -4148,6 +4148,7 @@ const getMcpRuntime = (): McpRuntime => {
       registerQuestion: (...args) => getCoworkEngineRouter().registerQuestion(...args),
       settleQuestion: (...args) => getCoworkEngineRouter().settleQuestion(...args),
       getMailToken: id => dshBootstrap?.mcpOAuthManager.getToken(id) ?? null,
+      getAccessToken: () => getAuthTokens()?.accessToken ?? null,
       getStore,
       syncOpenClawConfig,
       bridgeSecret: getOpenClawLoopbackState().mcpBridgeSecret,

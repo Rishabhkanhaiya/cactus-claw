@@ -171,6 +171,62 @@ export async function registerComposioConnectorRoutes(
     });
   });
 
+  app.get('/api/connectors/composio/tools', async (req, reply) => {
+    const auth = await authenticateRequest(req, reply, opts.sessionSecret);
+    if (!auth) return;
+    if (!opts.composioApiKey) {
+      return reply.status(503).send({ code: 50301, error: 'Composio connectors not configured on server' });
+    }
+
+    const connsRes = await composioFetch<{
+      items?: Array<{ status?: string; toolkit?: { slug?: string } }>;
+    }>(opts.composioApiKey, `/connected_accounts?user_ids=${encodeURIComponent(auth.sub)}&statuses=ACTIVE`);
+
+    const activeSlugs = Array.from(new Set(
+      (connsRes.items ?? [])
+        .filter((c) => c.status === 'ACTIVE' && c.toolkit?.slug && isSupportedToolkit(c.toolkit.slug))
+        .map((c) => c.toolkit!.slug!),
+    ));
+
+    if (activeSlugs.length === 0) {
+      return reply.send({ code: 0, data: { activeToolkits: [], tools: [] } });
+    }
+
+    const toolGroups = await Promise.all(
+      activeSlugs.map(async (slug) => {
+        try {
+          const res = await composioFetch<{
+            items?: Array<{
+              slug?: string;
+              name?: string;
+              description?: string;
+              input_parameters?: Record<string, unknown>;
+            }>;
+          }>(opts.composioApiKey!, `/tools?toolkit_slug=${encodeURIComponent(slug)}&limit=25`);
+          return (res.items ?? [])
+            .filter((t) => Boolean(t.slug))
+            .map((t) => ({
+              slug: t.slug!,
+              name: t.name ?? t.slug!,
+              description: t.description ?? '',
+              toolkit: slug,
+              inputSchema: t.input_parameters ?? { type: 'object', properties: {} },
+            }));
+        } catch {
+          return [];
+        }
+      }),
+    );
+
+    return reply.send({
+      code: 0,
+      data: {
+        activeToolkits: activeSlugs,
+        tools: toolGroups.flat(),
+      },
+    });
+  });
+
   app.post('/api/connectors/composio/execute', async (req, reply) => {
     const auth = await authenticateRequest(req, reply, opts.sessionSecret);
     if (!auth) return;

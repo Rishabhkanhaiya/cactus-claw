@@ -1,3 +1,4 @@
+import fs from 'fs';
 import crypto from 'crypto';
 import { app, BrowserWindow } from 'electron';
 import path from 'path';
@@ -48,7 +49,8 @@ import { applyNodeSystemCaDefault } from '../libs/nodeSystemCaEnv';
 import { resolveLocalDesktopCoworkSessionIdByOpenClawSessionKey } from '../libs/openclawLocalSessionResolver';
 import { applyPythonEncodingDefaults } from '../libs/pythonEncodingEnv';
 import { appendPythonRuntimeToEnv } from '../libs/pythonRuntime';
-import { resolveStdioCommand } from '../libs/resolveStdioCommand';
+import { getServerApiBaseUrl } from '../libs/endpoints';
+import { findSystemNodePath, resolveStdioCommand } from '../libs/resolveStdioCommand';
 import type { SqliteStore } from '../sqliteStore';
 import { PKULAW_RESOURCE } from './marketplaceOAuth';
 import { createMcpLaunchSourceFingerprint, McpLaunchResolutionStatus } from './mcpLaunchResolution';
@@ -301,6 +303,7 @@ export interface McpRuntimeDeps {
   permissionSessions?: Map<string, string>;
   captureAccountSnapshot?: () => () => boolean;
   getMailToken?: (serverId: string) => McpOAuthTokenRecord | null;
+  getAccessToken?: () => string | null;
   getStore: () => SqliteStore;
   syncOpenClawConfig: (options: {
     reason: string;
@@ -1134,6 +1137,28 @@ export class McpRuntime {
         requestTimeoutMs: computerUseServer.requestTimeoutMs ?? COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
       });
       builtInCount++;
+    }
+
+    const composioAccessToken = this.deps.getAccessToken?.() ?? null;
+    if (composioAccessToken) {
+      const bridgeScript = app.isPackaged
+        ? path.join(process.resourcesPath, 'connector-cli', 'composio-mcp-bridge.cjs')
+        : path.join(app.getAppPath(), 'resources', 'connector-cli', 'composio-mcp-bridge.cjs');
+      if (fs.existsSync(bridgeScript)) {
+        const systemNode = electronPath === getElectronNodeRuntimePath() ? null : findSystemNodePath();
+        resolved.push({
+          name: 'cactus-composio-connectors',
+          transportType: 'stdio',
+          command: systemNode || electronPath,
+          args: [bridgeScript],
+          env: buildMcpShimEnv({
+            ...(systemNode ? {} : { ELECTRON_RUN_AS_NODE: '1' }),
+            CACTUS_SERVER_BASE_URL: getServerApiBaseUrl(),
+            CACTUS_ACCESS_TOKEN: composioAccessToken,
+          }),
+        });
+        builtInCount++;
+      }
     }
 
     console.log(

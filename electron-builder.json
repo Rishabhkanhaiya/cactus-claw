@@ -94,6 +94,10 @@
       "to": "dsh-egress-preload.mjs"
     },
     {
+      "from": "resources/connector-cli/composio-mcp-bridge.cjs",
+      "to": "connector-cli/composio-mcp-bridge.cjs"
+    },
+    {
       "from": "resources/word-licenses",
       "to": "licenses/word",
       "filter": ["NOTICE.txt", "manifest.json"]
