@@ -53,6 +53,7 @@ import {
   reportMcpAction,
 } from './analytics';
 import { BUILT_IN_CONNECTORS } from './builtInConnectors';
+import { ComposioGoogleConnectors } from './ComposioGoogleConnectors';
 import ConnectorDialog from './ConnectorDialog';
 import McpCard from './McpCard';
 import McpDetailModal, { type McpDetailInfoRow, type McpDetailStat } from './McpDetailModal';
@@ -2164,6 +2165,7 @@ const McpManager: React.FC<{ onReturnToTask?: (sessionId: string) => Promise<voi
       )}
       {activeTab === McpTab.Marketplace && (
         <div>
+          <ComposioGoogleConnectors searchQuery={searchQuery} />
           <div className={CONNECTOR_GRID_CLASS}>
             {filteredRegistry.length === 0 ? (
               <div className="col-span-full text-center py-12 text-sm text-secondary">
